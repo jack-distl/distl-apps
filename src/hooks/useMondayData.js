@@ -2,10 +2,11 @@ import { useState, useCallback } from 'react'
 import { SCOPE_OPTIONS } from '../lib/taskLibrary'
 import { apiFetch } from '../lib/apiFetch'
 
-// ─── Hook: list active client items from the Monday SEO board ───
-// Fetched lazily (on demand) since it hits the live Monday API.
+// ─── Hook: list active client items from a service's Monday board ───
+// Fetched lazily (on demand) since it hits the live Monday API. The SEO
+// board when no service is named.
 
-export function useMondayClientItems() {
+export function useMondayClientItems(service = 'seo') {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -14,7 +15,7 @@ export function useMondayClientItems() {
     setLoading(true)
     setError(null)
     try {
-      const res = await apiFetch('/api/monday/clients')
+      const res = await apiFetch(`/api/monday/clients?service=${encodeURIComponent(service)}`)
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to load Monday clients')
       setItems(data.items || [])
@@ -25,7 +26,7 @@ export function useMondayClientItems() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [service])
 
   return { items, loading, error, fetchItems }
 }
@@ -58,12 +59,14 @@ export function useMondayStaff() {
 }
 
 // ─── Push a period's tasks to Monday as subitems ───────────────
+// `service` picks the board (SEO when left out); `specialistPersonId` is the
+// SEO specialist on the SEO board and the service's specialist elsewhere.
 
-export async function pushPeriodToMonday({ parentItemId, period, tasks, amPersonId, seoPersonId }) {
+export async function pushPeriodToMonday({ service = 'seo', parentItemId, period, tasks, amPersonId, seoPersonId, specialistPersonId }) {
   const res = await apiFetch('/api/monday/push', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ parentItemId, period, tasks, amPersonId, seoPersonId }),
+    body: JSON.stringify({ service, parentItemId, period, tasks, amPersonId, specialistPersonId: specialistPersonId || seoPersonId }),
   })
   const data = await res.json()
   if (!res.ok) throw new Error(data.error || 'Push to Monday failed')
