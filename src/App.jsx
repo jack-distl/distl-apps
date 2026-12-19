@@ -7,7 +7,6 @@ import { useSidebarCollapsed } from './hooks/useSidebarCollapsed'
 import { supabase } from './lib/supabase'
 import { cn } from './lib/utils'
 import { TemplateProvider } from './contexts/TemplateContext'
-import Dashboard from './features/hub/Dashboard'
 import Clients from './features/hub/Clients'
 import ClientOverview from './features/hub/ClientOverview'
 import OkrPlanner from './features/okr/OkrPlanner'
@@ -98,7 +97,7 @@ export default function App() {
             <AnimatePresence mode="wait">
               <motion.div key={location.pathname} {...pageTransition}>
                 <Routes location={location}>
-                  <Route path="/" element={<Dashboard />} />
+                  <Route path="/" element={<Navigate to="/clients" replace />} />
                   <Route path="/clients" element={<Clients />} />
                   <Route path="/clients/:clientRef" element={<ClientOverview />} />
                   <Route path="/clients/:clientRef/blueprint" element={<Gate feature="blueprint"><ClientPage /></Gate>} />

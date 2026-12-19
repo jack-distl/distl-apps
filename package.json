@@ -15,7 +15,8 @@
     "test:results": "node scripts/results.test.mjs",
     "test:example": "node scripts/example-client.test.mjs",
     "test:monday": "node scripts/plan-hours-monday.test.mjs",
-    "test": "pnpm test:sitemap && pnpm test:planner && pnpm test:blueprint && pnpm test:routes && pnpm test:results && pnpm test:example && pnpm test:monday"
+    "test:overview": "node scripts/client-summary.test.mjs",
+    "test": "pnpm test:sitemap && pnpm test:planner && pnpm test:blueprint && pnpm test:routes && pnpm test:results && pnpm test:example && pnpm test:monday && pnpm test:overview"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

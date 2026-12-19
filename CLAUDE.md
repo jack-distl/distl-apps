@@ -141,32 +141,22 @@ pnpm preview     # Preview the production build locally
 
 ---
 
-## The Hub (Central Dashboard)
+## Clients (the home page)
 
-The hub is where users land after login. The sidebar lists every active client at the bottom: the client name opens their overview, the chevron expands their tools. On desktop the sidebar collapses to an icon rail (Collapse at its foot, remembered per browser, `hooks/useSidebarCollapsed.js`). New clients are added from the Clients list or the Sitemap Tool home (shared `NewClientModal`). Every client screen has the same tab row: Overview, SEO plan, Sitemap (`components/ClientTabs.jsx`, `lib/clientTools.js`).
-
-The hub shows platform-wide numbers pulled from both apps (`useHubStats`, which pages past Supabase's 1000-row cap):
-
-1. **Delivered** — tasks delivered (tasks inside objectives marked Working on it), active clients, pages improved
-2. **Latest reviews** — priority keywords improved, keywords improved, Search Console clicks and impressions with change, comparing each client's latest review to the one before
-3. **App launcher**
-
-Money and hour figures stay out of the hub; they live in the SEO plan where they are planned.
+There is no Hub any more: `/` opens the Clients list (`features/hub/Clients.jsx`), clients first, then prospects and past clients. The sidebar lists every active client at the bottom: the client name opens their Overview, the chevron expands their tools. On desktop the sidebar collapses to an icon rail (Collapse at its foot, remembered per browser, `hooks/useSidebarCollapsed.js`). New clients are added from the Clients list or the Sitemap Tool home (shared `NewClientModal`). Every client screen has the same tab row (`components/ClientTabs.jsx`, `lib/clientTools.js`).
 
 ### Client Overview (`/clients/:client`)
 
-The CEO view of one client: every sitemap review period side by side with clicks, impressions, average position across all tracked keywords and across priority keywords, the SEO plan's objectives and tasks whose months overlap that review, and the pages that moved underneath. Each period links into the SEO plan (`?period=`). Reviews and SEO plan periods are matched by overlapping dates, so the two line up without being locked together; periods with no counterpart still appear.
+The big picture of one client for the team, not day to day: the CEO numbers and the internal documentation. Built in `lib/clientSummary.js` (tested by `pnpm test:overview`) from what the other screens already keep; it writes nothing.
 
-Clicks are Search Console clicks, not GA4 sessions. "Tasks" counts tasks in objectives; objectives show those worked on of those planned, since tasks carry no individual completion flag.
+- **Where they're at:** stage, when they signed on (the Blueprint's journey), when planned work started, and the Blueprint's goal and summary
+- **The numbers:** retainer a month (each service's retainer from Edit client; a period's own retainer in the SEO plan or a plan wins), hours a month at $180, a year, and media budgets of the plans running
+- **What they're on and why:** one row per piece of ongoing work (SEO with AI search, then each plan's service): the Blueprint items behind it and their why, the period running now (month x of y, goal, tier, objectives), the latest result, its retainer and hours, the process doc and the way into the plan. Running Blueprint items with no plan are listed as projects
+- **Timeline:** every SEO plan and plan period on one month axis (two years at most), coloured by result, today marked
+- **What we could help with next:** the Blueprint's next moves, then Later items by impact
+- **Internal notes:** the latest from the Blueprint
 
-### Client View in Hub
-
-Each client card shows:
-
-- Client name and abbreviation
-- Monthly retainer
-- Which apps have data for this client (icon badges)
-- Quick links to jump into each app for that client
+Internal only: `overview` is in `INTERNAL_TABS`, and in Client view the page hands over to the Blueprint. Every period's numbers live on Results.
 
 ---
 
@@ -326,9 +316,9 @@ wp_archive (table_name, rows jsonb)   -- every WordPress table as exported on th
 ## URL Structure
 
 ```
-/                     # Hub (dashboard)
+/                     # Redirects to /clients
 /clients              # All clients list
-/clients/:client      # Client overview (what we did vs what moved)
+/clients/:client      # Client overview (the big picture: services and why, retainers, now, results)
 /okr                  # Redirects to /clients: the SEO plan is reached from the client
 /okr/templates        # Objective templates
 /okr/:client          # SEO plan for a client (?period=<id> opens one period)
@@ -364,7 +354,7 @@ wp_archive (table_name, rows jsonb)   -- every WordPress table as exported on th
 
 - [x] SEO plan (formerly OKR Planner) — connected to Supabase, in step with the WordPress build
 - [x] Security — Auth gate, RLS policies, security headers
-- [ ] Hub — Basic dashboard exists, needs work
+- [x] Hub — removed; Clients is the home page and each client's Overview is the big picture
 - [x] Sitemap Tool — Built (SEO Foundations sitemap, keyword clusters, reviews, WordPress export)
 - [x] Team access — Jack is admin; per-person and Everyone switches for each feature, beta features start hidden
 - [ ] Full authentication — Login works, needs polish
