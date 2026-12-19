@@ -7,34 +7,16 @@ import { cn } from '../../../lib/utils'
 
 const pctInputCls = 'w-14 h-7 px-1.5 text-sm text-center tabular-nums rounded-lg border border-sage-line bg-white text-ink focus:outline-none focus:border-ink focus:ring-2 focus:ring-pink/30'
 
-/**
- * One line ("32h a month · 96h this period · Specialist 70h · AM 26h"), with
- * the workings on demand: the retainer, the two buffers and the split.
- */
-export function HoursPanel({ calc, onSetting }) {
+/** The workings behind the hours: the retainer, the two buffers and the split. */
+export function HoursWorkings({ calc, onSetting }) {
   if (!calc) return null
   const { split } = calc
   const amShare = Math.round(split.am * 100)
   const specialistShare = Math.round(split.specialist * 100)
   return (
-    <details className="rounded-2xl border border-sage-line bg-white">
-      <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-6 gap-y-1 px-5 py-4 [&::-webkit-details-marker]:hidden">
-        <span className="flex items-baseline gap-2">
-          <span className="text-2xl font-light tabular-nums text-ink">{formatHours(calc.availablePerMonth)}</span>
-          <span className="text-sm text-ink-soft">a month</span>
-        </span>
-        <span className="text-sm tabular-nums text-ink-soft">
-          {formatHours(calc.availableHours)} this period
-          {split.specialist > 0 && ` · ${split.specialistLabel} ${formatHours(calc.specialistHours)}`} · AM {formatHours(calc.amHours)}
-        </span>
-        <span className="text-sm tabular-nums text-ink-faint">
-          {calc.retainerAmount ? `${formatCurrency(calc.retainerAmount)}/mo × ${calc.months} mo` : 'No retainer set'}
-        </span>
-        <span className="ml-auto text-xs font-medium text-pink">Show workings</span>
-      </summary>
-      <div className="border-t border-sage-line px-5 py-5">
+      <div>
         {!calc.retainerAmount && (
-          <p className="mb-4 text-sm text-amber-700">No retainer for this service yet. Set one in Commercials and settings, or on the client under Edit client.</p>
+          <p className="mb-4 text-sm text-amber-700">No retainer for this service yet. Set one under Edit on the plan, or on the client under Edit client.</p>
         )}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3 md:divide-x md:divide-sage-line md:[&>*]:px-6 md:[&>*:first-child]:pl-0 md:[&>*:last-child]:pr-0">
           <div>
@@ -99,6 +81,5 @@ export function HoursPanel({ calc, onSetting }) {
           </StatRow>
         </section>
       </div>
-    </details>
   )
 }

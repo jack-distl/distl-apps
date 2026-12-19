@@ -10,18 +10,18 @@ import { useClientRetainers } from '../../hooks/useClientRetainers'
 import { useClientView } from '../../hooks/useClientView'
 import { useServicePlans, uploadPlanFile, deletePlanMedia } from '../../hooks/useServicePlans'
 import {
-  getService, getPlannerApp, planPeriodLabel, planMonths,
+  getService, getPlannerApp, planPeriodLabel, PLAN_RESULTS, optionLabel,
   createBlankPlan, rolloverPlan, suggestResult, createAttachment,
 } from '../../lib/servicePlanner'
 import { clientPath } from '../../lib/clientRoutes'
 import PlanClientView from './PlanClientView'
-import { buildExamplePlan, isExamplePlan, withGoal } from '../../lib/planExamples'
+import { buildExamplePlan, isExamplePlan } from '../../lib/planExamples'
 import {
-  Panel, Field, MetricsEditor, ItemsEditor, LogEditor, ResultPicker, CommercialsRow, VisualsEditor, inputCls, smallInputCls,
+  MetricsEditor, ItemsEditor, LogEditor, ResultPicker, VisualsEditor, Section, AutoText, smallInputCls,
 } from './components/PlanEditorParts'
+import { PlanOverview } from './components/PlanOverview'
 import { cn } from '../../lib/utils'
 import { planHours } from '../../lib/planHours'
-import { HoursPanel } from './components/PlanHours'
 import { ProcessButton } from '../processes/ProcessButton'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -305,43 +305,17 @@ export default function ServicePlanner({ appId }) {
           )}
 
           {current && (
-            <div className="space-y-6">
-              {/* The plan: dates, goal, strategy; commercials folded underneath */}
-              <Panel>
-                <div className="space-y-4">
-                  <div className="flex flex-wrap gap-4">
-                    <Field label="Start">
-                      <div className="flex gap-2">
-                        <select value={current.startMonth} onChange={e => updatePlan({ startMonth: Number(e.target.value) })} className={smallInputCls}>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select>
-                        <input type="number" value={current.startYear} onChange={e => updatePlan({ startYear: Number(e.target.value) })} className={cn(smallInputCls, 'w-20')} />
-                      </div>
-                    </Field>
-                    <Field label="End">
-                      <div className="flex gap-2">
-                        <select value={current.endMonth} onChange={e => updatePlan({ endMonth: Number(e.target.value) })} className={smallInputCls}>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select>
-                        <input type="number" value={current.endYear} onChange={e => updatePlan({ endYear: Number(e.target.value) })} className={cn(smallInputCls, 'w-20')} />
-                      </div>
-                    </Field>
-                    <div className="self-end text-xs text-ink-faint pb-2">{planMonths(current)} month{planMonths(current) === 1 ? '' : 's'}</div>
-                  </div>
-                  <Field label="Goal" hint={service.goalHint}>
-                    <input type="text" value={current.goal} onChange={e => updatePlan(p => withGoal(p, e.target.value))} placeholder={service.goalPlaceholder} className={inputCls} />
-                    {!current.goal && (
-                      <div className="flex flex-wrap gap-1.5 mt-2">
-                        {service.goalExamples.map(g => <button key={g} type="button" onClick={() => updatePlan(p => withGoal(p, g))} className="rounded-full border border-sage-line px-2.5 py-1 text-xs text-ink-soft transition-colors hover:border-ink hover:text-ink">{g}</button>)}
-                      </div>
-                    )}
-                  </Field>
-                  <Field label={service.strategyLabel} hint="A few sentences the client reads under the goal. Strategy, not tasks.">
-                    <textarea rows={3} value={current.strategy} onChange={e => updatePlan({ strategy: e.target.value })} placeholder={service.strategyPlaceholder} className={cn(inputCls, 'resize-y')} />
-                  </Field>
-                  <div className="border-t border-sage-line pt-4">
-                    <CommercialsRow key={current.id} service={service} plan={current} clientRetainer={clientRetainer} onChange={updatePlan} />
-                  </div>
-                </div>
-              </Panel>
-
-              <HoursPanel calc={hours} onSetting={setPlanSetting} />
+            <div className="space-y-10 pb-10">
+              {/* The plan at a glance: goal and strategy, hours, and the commercials as a strip of boxes */}
+              <PlanOverview
+                service={service}
+                plan={current}
+                hours={hours}
+                clientRetainer={clientRetainer}
+                client={client}
+                onChange={updatePlan}
+                onSetting={setPlanSetting}
+              />
 
               <MetricsEditor
                 service={service}
@@ -373,12 +347,17 @@ export default function ServicePlanner({ appId }) {
                 onRemove={id => removeWithUndo('log', id, 'Note removed')}
               />
 
-              <Panel title="How the period landed" hint="Set at the review. Drives the badge on the client view and the history strip; the metrics suggest an answer but the team decides.">
-                <div className="space-y-3">
+              <Section
+                id="result"
+                title="How the period landed"
+                hint="Set at the review. Drives the badge on the client view and the history strip; the metrics suggest an answer but the team decides."
+                summary={optionLabel(PLAN_RESULTS, current.result || 'pending')}
+              >
+                <div className="space-y-3 rounded-2xl border border-sage-line bg-white p-5">
                   <ResultPicker value={current.result || 'pending'} suggested={suggested} onChange={result => updatePlan({ result })} />
-                  <textarea rows={2} value={current.summary} onChange={e => updatePlan({ summary: e.target.value })} placeholder="One or two sentences summing the period up for the client." className={cn(inputCls, 'resize-y')} />
+                  <AutoText value={current.summary} onChange={summary => updatePlan({ summary })} placeholder="One or two sentences summing the period up for the client." className="text-sm leading-relaxed" />
                 </div>
-              </Panel>
+              </Section>
             </div>
           )}
         </div>
