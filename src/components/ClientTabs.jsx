@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useClientView } from '../hooks/useClientView'
 import { clientTabs, activeTab } from '../lib/clientTools'
+import { useAccess } from '../hooks/useAccess'
 
 /**
  * The row of tabs at the top of every client screen: Overview, SEO plan,
@@ -12,8 +13,9 @@ import { clientTabs, activeTab } from '../lib/clientTools'
 export function ClientTabs({ client, className }) {
   const { pathname } = useLocation()
   const { clientView } = useClientView()
+  const { can } = useAccess()
   if (!client) return null
-  const tabs = clientTabs(client, { clientView })
+  const tabs = clientTabs(client, { clientView, can })
   const current = activeTab(tabs, pathname)
   return (
     <nav aria-label={`${client.name}`} className={cn('mb-6 flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-sage-line print:hidden', className)}>

@@ -21,6 +21,7 @@ import { fetchClientSitemapPages } from '../../hooks/useSitemapData'
 import { Hint, Stat, StatRow, AddTile, SortableList, SortableItem, DragHandle, DragPreview, PeriodPills, periodOrder } from '../../components'
 import { useClientRoute } from '../../hooks'
 import { useClientView } from '../../hooks/useClientView'
+import { useAccess } from '../../hooks/useAccess'
 import { ClientTabs } from '../../components/ClientTabs'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import {
@@ -81,6 +82,7 @@ function buildObjectiveFromTemplate(template) {
 
 export default function OkrPlanner() {
   const { client, clientId, clients, clientsLoading, updateClient, deleteClient } = useClientRoute()
+  const { can } = useAccess()
 
   // ─── Data from Supabase ──────────────────────────────────
   const {
@@ -135,7 +137,7 @@ export default function OkrPlanner() {
   const [futureAdd, setFutureAdd] = useState(null)
   const [futureAddTaskObjId, setFutureAddTaskObjId] = useState(null)
 
-  const isFutureView = !isClientView && viewMode === 'future'
+  const isFutureView = !isClientView && viewMode === 'future' && can('future_tasks')
 
   // Select first period when data loads, or the one the link names
   // (/okr/:client?period=<id>, from Results), in both views.
@@ -817,26 +819,26 @@ export default function OkrPlanner() {
               <TabsTrigger value="internal" title="The period's objectives, tasks and hours.">
                 Plan
               </TabsTrigger>
-              <TabsTrigger
+              {can('future_tasks') && <TabsTrigger
                 value="future"
                 title="Everything we might do for this client, by category. Pull from it when creating a period or adding an objective."
               >
                 Future tasks
-              </TabsTrigger>
+              </TabsTrigger>}
             </TabsList>
           </Tabs>
 
           {/* Action Buttons (internal only) */}
           {viewMode === 'internal' && currentPeriod && (
             <>
-              <button
+              {can('monday_push') && <button
                 onClick={openMondayPush}
                 title="Create this period's tasks on the SEO Project Management board in Monday"
                 className="inline-flex items-center gap-1.5 h-9 px-4 text-sm font-medium rounded-full bg-ink text-white hover:bg-ink/80 transition-colors"
               >
                 <Upload size={16} />
                 Push to Monday
-              </button>
+              </button>}
               <SharedSwitch
                 on={!!currentPeriod.isPublished}
                 onChange={newVal => {
@@ -1482,7 +1484,7 @@ export default function OkrPlanner() {
       {showNewPeriodModal && (
         <NewPeriodModal
           periods={periods}
-          futureObjectives={future.objectives}
+          futureObjectives={can('future_tasks') ? future.objectives : []}
           onAdd={addPeriod}
           onDuplicate={duplicatePeriod}
           onClose={() => setShowNewPeriodModal(false)}
@@ -1821,7 +1823,8 @@ function AddObjectiveModal({ onAdd, onClose, futureObjectives, onAddFuture, forF
   // Task-type filter. Nothing selected means every type is shown. Opened
   // from a Future tasks section, it starts on that section's templates.
   const [activeTypes, setActiveTypes] = useState(() => new Set(presetCategory && categories.includes(presetCategory) ? [presetCategory] : []))
-  const showFutureSource = !forFuture && Array.isArray(futureObjectives)
+  const canFuture = useAccess().can('future_tasks')
+  const showFutureSource = canFuture && !forFuture && Array.isArray(futureObjectives)
   const q = search.toLowerCase()
   const typeOptions = [...categories, ...(templates.some(t => !t.category) ? ['Uncategorised'] : [])]
   const filtered = templates.filter(t => {
@@ -1877,7 +1880,7 @@ function AddObjectiveModal({ onAdd, onClose, futureObjectives, onAddFuture, forF
         <Tabs value={source} onValueChange={setSource} className="mb-3">
           <TabsList>
             <TabsTrigger value="templates">Templates</TabsTrigger>
-            <TabsTrigger value="future">Future tasks ({futureObjectives.length})</TabsTrigger>
+            {canFuture && <TabsTrigger value="future">Future tasks ({futureObjectives.length})</TabsTrigger>}
           </TabsList>
         </Tabs>
       )}

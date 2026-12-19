@@ -1,6 +1,7 @@
 import { Menu, LogOut, User, Eye, EyeOff } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { useClientView } from '../hooks/useClientView'
+import { Feature } from '../hooks/useAccess'
 import { Avatar, AvatarFallback } from './ui/avatar'
 import {
   DropdownMenu,
@@ -65,7 +66,7 @@ export function Header({ onMenuToggle, user, onSignOut }) {
       </div>
 
       <div className="flex items-center gap-3 sm:gap-4">
-      <ClientViewSwitch />
+      <Feature name="client_view"><ClientViewSwitch /></Feature>
       {user && (
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-2.5 outline-none">

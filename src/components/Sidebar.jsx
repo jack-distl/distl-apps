@@ -1,19 +1,21 @@
 import { useState } from 'react'
-import { LayoutDashboard, Target, LayoutTemplate, Map, Settings, Users, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { LayoutDashboard, Target, LayoutTemplate, Map, ShieldCheck, Users, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { Separator } from './ui/separator'
 import { useClients } from '../hooks/useClients'
 import { clientPath, findClientByRef } from '../lib/clientRoutes'
+import { useAccess } from '../hooks/useAccess'
 
 const navItems = [
   { label: 'Hub', href: '/', icon: LayoutDashboard },
-  { label: 'Sitemap Tool', href: '/sitemap', icon: Map },
+  { label: 'Sitemap Tool', href: '/sitemap', icon: Map, feature: 'sitemap' },
   // The SEO plan lives on each client (Clients, then its tab); its shared
   // objective templates are edited here.
-  { label: 'Objective templates', href: '/okr/templates', icon: LayoutTemplate },
-  { label: 'Settings', href: '/settings', icon: Settings, disabled: true },
+  { label: 'Objective templates', href: '/okr/templates', icon: LayoutTemplate, feature: 'objective_templates' },
+  // Admins only: who sees which features
+  { label: 'Team access', href: '/admin/access', icon: ShieldCheck, adminOnly: true },
 ]
 
 function isMatch(href, pathname) {
@@ -22,12 +24,14 @@ function isMatch(href, pathname) {
 
 // Per-client services linked from the sidebar client list
 const CLIENT_SERVICES = [
-  { label: 'SEO plan', href: c => clientPath('okr', c), icon: Target },
-  { label: 'Sitemap', href: c => clientPath('sitemap', c), icon: Map },
+  { label: 'SEO plan', href: c => clientPath('okr', c), icon: Target, feature: 'seo_plan' },
+  { label: 'Sitemap', href: c => clientPath('sitemap', c), icon: Map, feature: 'sitemap' },
 ]
 
 function ClientList({ pathname, onClose, collapsed }) {
   const { clients } = useClients()
+  const { can } = useAccess()
+  const services = CLIENT_SERVICES.filter(svc => can(svc.feature))
   const [openId, setOpenId] = useState(null)
   const active = clients.filter(c => c.is_active)
   // Auto-expand the client whose page is open
@@ -101,7 +105,7 @@ function ClientList({ pathname, onClose, collapsed }) {
               </div>
               {isOpen && (
                 <ul className="ml-6 mb-1 border-l border-white/10 pl-2 space-y-0.5">
-                  {CLIENT_SERVICES.map(svc => {
+                  {services.map(svc => {
                     const href = svc.href(c)
                     const on = pathname === href || pathname.startsWith(href + '/')
                     return (
@@ -129,10 +133,14 @@ function ClientList({ pathname, onClose, collapsed }) {
 
 export function Sidebar({ open = false, onClose, collapsed = false, onToggleCollapsed }) {
   const { pathname } = useLocation()
+  const { can, isAdmin } = useAccess()
 
-  // Sub-items (with a `parent`) only appear while inside that section
+  // Sub-items (with a `parent`) only appear while inside that section;
+  // features switched off for this person drop out
   const visibleItems = navItems.filter(
-    item => !item.parent || pathname.startsWith(item.parent)
+    item => (!item.parent || pathname.startsWith(item.parent))
+      && (!item.feature || can(item.feature))
+      && (!item.adminOnly || isAdmin)
   )
 
   // Highlight only the most specific matching nav item.

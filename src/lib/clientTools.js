@@ -19,13 +19,13 @@ export const INTERNAL_TABS = []
  * [{ id, label, href }] for a client. With `clientView` the internal tabs
  * are left out, which is the row the client sees in the room.
  */
-export function clientTabs(client, { clientView = false } = {}) {
+export function clientTabs(client, { clientView = false, can = () => true } = {}) {
   if (!client) return []
   const tabs = [
     { id: 'overview', label: TAB_LABELS.overview, href: clientPath('clients', client) },
     { id: 'okr', label: TAB_LABELS.okr, href: clientPath('okr', client) },
     { id: 'sitemap', label: TAB_LABELS.sitemap, href: clientPath('sitemap', client) },
-  ]
+  ].filter(t => (t.id === 'okr' ? can('seo_plan') : t.id === 'sitemap' ? can('sitemap') : true))
   return clientView ? tabs.filter(t => !INTERNAL_TABS.includes(t.id)) : tabs
 }
 
