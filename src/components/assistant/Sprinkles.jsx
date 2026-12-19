@@ -11,19 +11,23 @@ import { useEffect, useRef } from 'react'
 // its own canvas; the frame loop only runs while sprinkles are falling.
 
 const COLOURS = ['#E8806A', '#F2A090', '#7CC6E8', '#F5C542', '#8BD3A8', '#C49BE8', '#FFFFFF', '#6B4A3A']
-const COL = 4 // pile resolution in CSS pixels
-const PER_CLICK = 14
+const COL = 6 // pile resolution in CSS pixels
+const PER_CLICK = 22
 const GRAVITY = 1400 // px/s²
-const MAX_PILE = 0.3 // of the window's height
+const MAX_PILE = 0.4 // of the window's height
+const LEN = 12 // sprinkle length
+const THICK = 3.6
 
 const pile = { settled: [], heights: [] } // settled: { x, b (bottom offset), a, c }
 
-export default function Sprinkles({ on }) {
+export default function Sprinkles({ on, onBurst }) {
   const canvasRef = useRef(null)
   const pileCanvas = useRef(null)
   const falling = useRef([])
   const frame = useRef(0)
   const last = useRef(0)
+  const burstRef = useRef(onBurst)
+  burstRef.current = onBurst
 
   // Size both canvases to the window, and redraw the pile on resize
   useEffect(() => {
@@ -52,7 +56,7 @@ export default function Sprinkles({ on }) {
       if (e.button !== 0 && e.pointerType === 'mouse') return
       for (let i = 0; i < PER_CLICK; i++) {
         const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 0.9
-        const speed = 220 + Math.random() * 260
+        const speed = 240 + Math.random() * 300
         falling.current.push({
           x: e.clientX, y: e.clientY,
           vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
@@ -60,6 +64,7 @@ export default function Sprinkles({ on }) {
           c: COLOURS[(Math.random() * COLOURS.length) | 0],
         })
       }
+      burstRef.current?.()
       if (!frame.current) { last.current = performance.now(); frame.current = requestAnimationFrame(tick) }
     }
     window.addEventListener('pointerdown', burst, true)
@@ -79,12 +84,15 @@ export default function Sprinkles({ on }) {
       const left = col > 0 ? heightAt(col - 1) : Infinity
       const right = (col + 1) * COL < W ? heightAt(col + 1) : Infinity
       const low = Math.min(left, right)
-      if (here - low <= 2.5) break
+      if (here - low <= 4) break
       col = left === low && (right !== low || Math.random() < 0.5) ? col - 1 : col + 1
     }
     const b = heightAt(col)
-    pile.heights[col] = b + 1.6
-    const s = { x: col * COL + COL / 2 + (Math.random() - 0.5) * 2, b: b + 1, a: (Math.random() - 0.5) * 1.2 + (Math.random() < 0.5 ? 0 : Math.PI), c: p.c }
+    // Each sprinkle raises its spot and a little of each side, so the pile
+    // pools into soft mounds rather than spikes
+    pile.heights[col] = b + 2.6
+    for (const n of [col - 1, col + 1]) if (n >= 0) pile.heights[n] = Math.max(heightAt(n), b + 1.2)
+    const s = { x: col * COL + COL / 2 + (Math.random() - 0.5) * 4, b: b + 1.5, a: (Math.random() - 0.5) * 1.2 + (Math.random() < 0.5 ? 0 : Math.PI), c: p.c }
     pile.settled.push(s)
     drawSprinkle(pileCtx(), s.x, window.innerHeight - s.b, s.a, s.c)
   }
@@ -158,9 +166,17 @@ function drawSprinkle(ctx, x, y, angle, colour) {
   ctx.rotate(angle)
   ctx.fillStyle = colour
   ctx.beginPath()
-  if (ctx.roundRect) ctx.roundRect(-3.5, -1.1, 7, 2.2, 1.1)
-  else ctx.rect(-3.5, -1.1, 7, 2.2)
+  if (ctx.roundRect) ctx.roundRect(-LEN / 2, -THICK / 2, LEN, THICK, THICK / 2)
+  else ctx.rect(-LEN / 2, -THICK / 2, LEN, THICK)
   ctx.fill()
-  if (colour === '#FFFFFF') { ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 0.5; ctx.stroke() }
+  ctx.strokeStyle = colour === '#FFFFFF' ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.12)'
+  ctx.lineWidth = 0.6
+  ctx.stroke()
+  // A little shine along the top
+  ctx.fillStyle = 'rgba(255,255,255,0.45)'
+  ctx.beginPath()
+  if (ctx.roundRect) ctx.roundRect(-LEN / 2 + 2, -THICK / 2 + 0.6, LEN - 5, 1, 0.5)
+  else ctx.rect(-LEN / 2 + 2, -THICK / 2 + 0.6, LEN - 5, 1)
+  ctx.fill()
   ctx.restore()
 }

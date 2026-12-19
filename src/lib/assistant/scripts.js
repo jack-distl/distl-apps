@@ -372,11 +372,28 @@ async function answerBlueprint({ client, data, can }) {
   return { text: lines.join('\n'), link }
 }
 
-const stripMd = s => String(s || '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*/g, '').replace(/^#+\s*/gm, '').replace(/^\|.*$/gm, '').replace(/\n{2,}/g, '\n').trim()
+// Pipe tables become one line per row ("Retainer: Tier 1 from $2,000, Tier 2 …")
+function tablesToText(text) {
+  const out = []
+  let head = null
+  for (const line of String(text || '').split('\n')) {
+    if (!/^\s*\|/.test(line)) { head = null; out.push(line); continue }
+    const cells = line.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())
+    if (cells.every(c => /^:?-{2,}:?$/.test(c) || !c)) continue
+    if (!head) { head = cells; continue }
+    const [label, ...rest] = cells
+    out.push(`- ${label}: ${rest.map((c, i) => (head[i + 1] ? `${head[i + 1]} ${c}` : c)).join(', ')}`)
+  }
+  return out.join('\n')
+}
+
+const stripMd = s => tablesToText(s).replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*/g, '').replace(/^#+\s*/gm, '').replace(/^\[split\].*$/gm, '').replace(/\n{2,}/g, '\n').trim()
 
 async function answerProcess({ question, service, data }) {
   const pages = await data.processPages()
   const q = norm(question)
+  // "check-in email" is a kind of email, not the Email service
+  if (service?.key === 'email' && /\b(check ?in|reporting|report|welcome|onboarding|offboarding|template|quarterly|monthly) emails?\b/.test(q) && !/\b(edm|edms|newsletter|klaviyo|mailchimp)\b/.test(q)) service = null
   const asked = words(question)
   const page = (service?.process && pages.find(p => p.key === service.process)) || null
   const pool = page ? [page, ...pages.filter(p => p.key === 'general')] : pages
@@ -448,23 +465,23 @@ async function search({ question, data, can, isAdmin }) {
 }
 
 export const SUGGESTIONS = [
-  'Who is over their SEO hours?',
+  'How do we onboard a new client?',
+  'What are the SEO retainer tiers?',
+  'What goes in the quarter check-in email?',
+  'What are our retainers worth a month?',
   'Who are we running Google Ads for?',
   "What's the retainer for …?",
-  'How do we onboard a new client?',
-  'Take me to … SEO plan',
 ]
 
 function help(can) {
   const lines = [
     "I can dig through the platform for you. Try things like:",
-    '- "What\'s [client]\'s retainer?" or "total retainers"',
-    '- "Who\'s on Google Ads?" (or SEO, paid social, email…)',
   ]
-  if (can('seo_plan')) lines.push('- "Who\'s over their SEO hours?" or "hours left for [client]"', '- "What are we working on for [client]?"')
+  if (can('processes')) lines.push('- "How do we onboard a new client?" or "What are the Google Ads tiers?"', '- "What goes in the quarterly reporting email?"')
+  lines.push('- "What\'s [client]\'s retainer?" or "What are our retainers worth?"', '- "Who\'s on Google Ads?" (or SEO, paid social, email…)')
+  if (can('seo_plan')) lines.push('- "What are we working on for [client]?"')
   if (can('sitemap')) lines.push('- "How is [client] going?" for their latest Search Console review')
   if (can('blueprint')) lines.push('- "What\'s next for [client]?" for their Blueprint')
-  if (can('processes')) lines.push('- "How do we onboard a new client?" or "Google Ads monthly report email"')
   lines.push('- "Take me to [client] sitemap" and I\'ll jump you there')
   return { text: lines.join('\n') }
 }
@@ -500,13 +517,14 @@ export async function answer(question, ctx) {
     return out(await answerWhoIsOn({ service, data, can }))
   }
 
-  // Retainers and money
-  if (has(q, /\b(retainer|retainers|how much|worth|per month|a month|monthly|fee|fees|billing|revenue|budget|spend|paying|pay)\b/)) {
+  // Retainers and money (unless it's about how a retainer works: that's the process pages)
+  const aboutProcess = can('processes') && has(q, /\b(tier|tiers|included|inclusions|includes|whats in|what is in|what goes in|process|how do|how does|how are|worked out|split)\b/)
+  if (!aboutProcess && has(q, /\b(retainer|retainers|how much|worth|per month|a month|monthly|fee|fees|billing|revenue|budget|spend|paying|pay)\b/)) {
     if (client || service || has(q, /\b(total|all|everyone|overall|altogether)\b/) || !wantsNav) return out(await answerRetainer({ client, service, data }))
   }
 
   // Processes
-  if (can('processes') && has(q, /\b(process|processes|how do (we|i|you)|how to|onboard|onboarding|offboard|offboarding|steps|checklist|template email|email template|reporting email|report email|check in|checkin|inception|tier|tiers|pricing|price)\b/) && !(client && has(q, /\b(checklist|onboarding)\b/) && wantsNav)) {
+  if (can('processes') && has(q, /\b(process|processes|how do (we|i|you)|how to|onboard|onboarding|offboard|offboarding|steps|checklist|template email|email template|reporting email|report email|check in|checkin|inception|tier|tiers|pricing|price|included|includes|inclusions|whats in|what goes in|worked out|split)\b/) && !(client && has(q, /\b(checklist|onboarding)\b/) && wantsNav)) {
     const r = await answerProcess({ question, service, data })
     return out(r, wantsNav ? { path: r.link, label: 'the process page' } : null)
   }

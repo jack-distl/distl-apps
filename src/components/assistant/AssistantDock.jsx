@@ -66,6 +66,21 @@ export default function AssistantDock() {
   const [offering, setOffering] = useState(null) // 'sprinkles' | 'karts' | null
   const [karts, setKarts] = useState(false)
   const stopKarts = useCallback(() => setKarts(false), [])
+  // About ten sprinkle clicks in, Pip says how to tidy up (once a page load,
+  // which is also how long the pile lasts)
+  const [note, setNote] = useState(null)
+  const clicks = useRef(0)
+  const tidyShown = useRef(false)
+  const noteRef = useRef({})
+  noteRef.current = { collapsed, showPip }
+  const onBurst = useCallback(() => {
+    clicks.current += 1
+    const { collapsed: tucked, showPip: pip } = noteRef.current
+    if (clicks.current >= 10 && !tidyShown.current && pip && !tucked) {
+      tidyShown.current = true
+      setNote('Refresh the page to tidy up your sprinkles')
+    }
+  }, [])
 
   const toggleCollapsed = on => { setCollapsed(on); local.set(KEYS.collapsed, on ? '1' : null); if (on) setOpen(false) }
   const setSprinkles = on => { setSprinklesOn(on); local.set(KEYS.sprinkles, on ? '1' : null) }
@@ -88,6 +103,12 @@ export default function AssistantDock() {
     return () => timers.forEach(clearTimeout)
   }, [loading, showPip, showSprinkles, showKarts, sprinklesOn, karts, clientView, collapsed])
 
+  useEffect(() => {
+    if (!note) return
+    const t = setTimeout(() => setNote(null), 7000)
+    return () => clearTimeout(t)
+  }, [note])
+
   // An unanswered offer goes away by itself
   useEffect(() => {
     if (!offering) return
@@ -107,7 +128,7 @@ export default function AssistantDock() {
 
   return (
     <>
-      {showSprinkles && <Sprinkles on={sprinklesOn} />}
+      {showSprinkles && <Sprinkles on={sprinklesOn} onBurst={onBurst} />}
       {karts && showKarts && <KartMode onExit={stopKarts} />}
 
       <AnimatePresence>
@@ -121,7 +142,7 @@ export default function AssistantDock() {
             title={showPip ? 'Bring Pip back' : 'Bring Sprinkles back'}
             aria-label={showPip ? 'Bring Pip back' : 'Bring Sprinkles back'}
           >
-            {showPip ? <Penguin size={22} helmet={karts ? 'racing' : 'space'} /> : <svg width="16" height="24" viewBox="0 0 24 36" aria-hidden="true"><IceCream bare={!sprinklesOn} /></svg>}
+            {showPip ? <Penguin size={30} helmet={karts ? 'racing' : 'space'} /> : <svg width="16" height="24" viewBox="0 0 24 36" aria-hidden="true"><IceCream bare={!sprinklesOn} /></svg>}
           </motion.button>
         ) : (
           <motion.div
@@ -146,6 +167,22 @@ export default function AssistantDock() {
             </AnimatePresence>
 
             <AnimatePresence>
+              {note && !open && !offering && (
+                <motion.div
+                  key="note"
+                  initial={{ opacity: 0, y: 6, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 6, scale: 0.95 }}
+                  className="relative mr-2 flex max-w-[240px] items-start gap-2 rounded-2xl border border-sage-line bg-white px-3.5 py-2.5 text-sm text-charcoal shadow-lg"
+                >
+                  <p>{note}</p>
+                  <button type="button" onClick={() => setNote(null)} className="-mr-1 rounded-full p-0.5 text-gray-400 hover:text-charcoal" aria-label="Close">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="absolute -bottom-1.5 right-10 h-3 w-3 rotate-45 border-b border-r border-sage-line bg-white" />
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <AnimatePresence>
               {offering && !open && (
                 <motion.div
                   key="offer"
@@ -157,7 +194,7 @@ export default function AssistantDock() {
                     <button type="button" onClick={acceptOffer} className="rounded-full bg-coral px-3 py-1 text-xs font-medium text-white hover:bg-coral-dark">Yes please</button>
                     <button type="button" onClick={declineOffer} className="rounded-full px-2 py-1 text-xs text-gray-500 hover:text-charcoal">No thanks</button>
                   </div>
-                  <span className="absolute -bottom-1.5 right-8 h-3 w-3 rotate-45 border-b border-r border-sage-line bg-white" />
+                  <span className="absolute -bottom-1.5 right-10 h-3 w-3 rotate-45 border-b border-r border-sage-line bg-white" />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -173,7 +210,9 @@ export default function AssistantDock() {
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
 
-              {showSprinkles && (
+              {/* The cone only shows when Pip doesn't: otherwise sprinkles come on
+                  from Pip's offer or the line under his chat box */}
+              {showSprinkles && !showPip && (
                 <button
                   type="button"
                   onClick={() => setSprinkles(!sprinklesOn)}
@@ -198,7 +237,7 @@ export default function AssistantDock() {
                   aria-label={open ? 'Close Pip' : 'Ask Pip anything'}
                   aria-expanded={open}
                 >
-                  <Penguin size={60} offering={offering === 'sprinkles' && !open} helmet={karts || (offering === 'karts' && !open) ? 'racing' : 'space'} />
+                  <Penguin size={80} offering={offering === 'sprinkles' && !open} helmet={karts || (offering === 'karts' && !open) ? 'racing' : 'space'} />
                 </button>
               )}
             </div>
@@ -285,7 +324,7 @@ function ChatPanel({ can, isAdmin, onClose, extras = [] }) {
       aria-label="Ask Pip"
     >
       <div className="flex items-center gap-2.5 border-b border-sage-line bg-cream px-4 py-2.5">
-        <Penguin size={26} thinking={busy} />
+        <Penguin size={32} thinking={busy} />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold text-charcoal">Pip</div>
           <div className="truncate text-xs text-gray-500">{busy ? 'Having a geez…' : 'Ask me anything about the platform'}</div>
