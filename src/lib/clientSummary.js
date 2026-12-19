@@ -154,7 +154,6 @@ export function buildClientSummary({ client = null, retainers = {}, board = null
         stats: (latest.stats || []).slice(0, 3),
       },
       periodCount: periods.length,
-      doc: PLAN_SERVICES[id]?.doc || null,
     }
   })
 

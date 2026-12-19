@@ -19,7 +19,7 @@ for (const s of Object.values(m.SERVICES)) {
   check(s.settingsFields.every(f => f.key && f.label && f.type), `${s.id}: settings fields are complete`)
   check(s.itemKinds.length >= 1 && s.itemKinds.every(k => k.kind && k.plural && Array.isArray(k.fields)), `${s.id}: item kinds are complete`)
   check(s.metricPresets.length >= 4 && s.metricPresets.every(p => ['number', 'currency', 'percent', 'multiple'].includes(p.unit)), `${s.id}: metric presets use known units`)
-  check(!!s.doc?.startsWith('https://distl.monday.com/docs/'), `${s.id}: links to its Monday workflow doc`)
+  check(!s.doc, `${s.id}: no link out to Monday`)
   for (const k of s.itemKinds) {
     if (k.groupBy) check(k.fields.some(f => f.key === k.groupBy && f.type === 'select'), `${s.id}/${k.kind}: groupBy names a select field`)
   }

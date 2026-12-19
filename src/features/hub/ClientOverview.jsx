@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ExternalLink, Flag } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Flag } from 'lucide-react'
 import { LoadingSpinner, Hint, Stat, Tag } from '../../components'
 import { useClientRoute, useClientRetainers } from '../../hooks'
 import { useClientResults } from '../../hooks/useClientResults'
@@ -294,13 +294,7 @@ function LineCard({ line, client }) {
       </div>
 
       <footer className="flex flex-wrap items-center justify-end gap-x-5 gap-y-2 border-t border-sage-line px-6 py-3 text-sm">
-        {can('processes') ? (
-          <ProcessButton service={line.id} client={client} className="inline-flex items-center gap-1 text-ink-soft hover:text-ink" />
-        ) : line.doc && (
-          <a href={line.doc} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-ink-soft hover:text-ink">
-            Process <ExternalLink size={12} />
-          </a>
-        )}
+        {can('processes') && <ProcessButton service={line.id} client={client} className="inline-flex items-center gap-1 text-ink-soft hover:text-ink" />}
         <Link to={lineHref(line, client)} className="inline-flex items-center gap-1 font-medium text-pink hover:text-pink-dark">
           {planName} <ArrowRight size={14} />
         </Link>
