@@ -46,6 +46,8 @@ export const FEATURES = [
   { key: 'plan_email', group: 'plans', label: 'Email', description: 'The Email plan tab', beta: true },
 
   { key: 'client_view', group: 'general', label: 'Client view', description: 'The Client view switch in the header' },
+  { key: 'assistant', group: 'general', label: 'Pip the space penguin', description: 'Ask Pip anything about the platform, bottom right, and he takes you there', beta: true },
+  { key: 'sprinkles', group: 'general', label: 'Sprinkles', description: 'The ice cream switch bottom right: sprinkles on every click, piling up', beta: true },
 ]
 
 export const featureByKey = key => FEATURES.find(f => f.key === key) || null

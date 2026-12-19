@@ -22,6 +22,7 @@ import ProcessesPage from './features/processes/ProcessesPage'
 import { PLANNER_ROUTE_APPS } from './lib/apps'
 import { TAB_FEATURES } from './lib/clientTools'
 import { AccessProvider, useAccess } from './hooks/useAccess'
+import AssistantDock from './components/assistant/AssistantDock'
 
 const pageTransition = {
   initial: { opacity: 0, y: 8 },
@@ -130,6 +131,7 @@ export default function App() {
             </AnimatePresence>
           </main>
         </div>
+        <AssistantDock />
       </div>
     </TemplateProvider>
     </AccessProvider>
