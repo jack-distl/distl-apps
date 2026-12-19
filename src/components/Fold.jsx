@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { Tag } from './Tag'
 import { Hint } from './Hint'
 import { cn } from '@/lib/utils'
 
@@ -12,24 +11,24 @@ import { cn } from '@/lib/utils'
  * `children` is the detail behind "Show". Open or closed is never
  * remembered: each visit starts closed.
  *
- * Looks like the client view's report panels (a soft tag, a light heading on
- * a white panel), so the internal and client views read alike.
+ * Styled like the proposals (Proposal Design System): one plain heading in
+ * ExtraLight, no eyebrow above it (`kicker` is kept for callers but not
+ * drawn: Distl never puts a label over a heading), a big rounded panel.
  */
 export function Fold({ kicker, title, hint, summary, peek, action, openLabel = 'Show detail', closeLabel = 'Hide detail', defaultOpen = false, className, children }) {
   const [open, setOpen] = useState(defaultOpen)
   const hasDetail = children !== undefined && children !== null && children !== false
   return (
-    <section className={cn('rounded-3xl border border-sage-line bg-white p-5 sm:p-6 md:p-8', className)}>
+    <section className={cn('rounded-[2rem] border border-sage-line bg-white p-5 sm:p-7 md:p-9', className)}>
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
-          {kicker && <div className="mb-3"><Tag tone="soft" size="xs">{kicker}</Tag></div>}
-          <h2 className="inline-flex items-center gap-1.5 text-2xl font-light tracking-tight text-ink">
+          <h2 className="inline-flex items-center gap-1.5 text-3xl font-extralight tracking-tight text-ink">
             {hasDetail
               ? <button type="button" onClick={() => setOpen(o => !o)} className="text-left hover:text-ink-soft">{title}</button>
               : title}
             {hint && <Hint>{hint}</Hint>}
           </h2>
-          {summary && <p className="mt-1 text-sm text-ink-faint">{summary}</p>}
+          {summary && <p className="mt-1.5 text-sm text-ink-soft">{summary}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2 pt-1">
           {action}

@@ -14,8 +14,8 @@ import { ProcessButton } from '../../processes/ProcessButton'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-const Label = ({ children, hint }) => (
-  <p className="mb-1 inline-flex items-center gap-1 text-xs text-ink-faint">{children}{hint && <Hint>{hint}</Hint>}</p>
+const Label = ({ children, hint, dark }) => (
+  <p className={cn('mb-1.5 inline-flex items-center gap-1 text-sm font-medium', dark ? 'text-white/60' : 'text-ink-soft')}>{children}{hint && <Hint>{hint}</Hint>}</p>
 )
 
 /** Month and year as one pick, two years either side of the plan's year. */
@@ -29,8 +29,8 @@ function monthOptions(year) {
 function Fact({ label, hint, children }) {
   return (
     <div className="min-w-0 px-5 py-3">
-      <p className="inline-flex items-center gap-1 truncate text-xs text-ink-faint">{label}{hint && <Hint>{hint}</Hint>}</p>
-      <div className="text-sm font-medium text-ink">{children}</div>
+      <p className="inline-flex items-center gap-1 truncate text-xs text-ink-soft">{label}{hint && <Hint>{hint}</Hint>}</p>
+      <div className="mt-0.5 text-base font-medium text-ink">{children}</div>
     </div>
   )
 }
@@ -51,9 +51,9 @@ export function PlanOverview({ service, plan, hours, clientRetainer, client, onC
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Goal and strategy, as words */}
-        <div className="rounded-3xl border border-sage-line bg-white p-6 md:p-8 lg:col-span-2">
+        <div className="rounded-[2rem] border border-sage-line bg-white p-6 md:p-9 lg:col-span-2">
           <Label hint={service.goalHint}>The goal for this {service.periodNoun}</Label>
-          <InlineArea value={plan.goal} onChange={g => onChange(p => withGoal(p, g))} placeholder={service.goalPlaceholder} ariaLabel="Goal" className="text-2xl font-light leading-snug" />
+          <InlineArea value={plan.goal} onChange={g => onChange(p => withGoal(p, g))} placeholder={service.goalPlaceholder} ariaLabel="Goal" className="text-3xl font-extralight leading-snug tracking-tight" />
           {!plan.goal && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {service.goalExamples.map(g => (
@@ -67,40 +67,40 @@ export function PlanOverview({ service, plan, hours, clientRetainer, client, onC
           </div>
         </div>
 
-        {/* Hours: the number and how it splits */}
-        <div className="flex flex-col rounded-3xl border border-sage-line bg-white p-6 md:p-8">
-          <Label hint="The retainer turned into hours at $180 an hour, split between the specialist and the AM. An estimated plan, not a cap.">Hours</Label>
+        {/* Hours: the focal panel, on ink like the proposals' recommended card */}
+        <div className="flex flex-col rounded-[2rem] bg-ink p-6 text-white md:p-9">
+          <Label dark hint="The retainer turned into hours at $180 an hour, split between the specialist and the AM. An estimated plan, not a cap.">Hours</Label>
           {hours?.retainerAmount ? (
             <>
               <p className="flex items-baseline gap-2">
-                <span className="text-4xl font-light tabular-nums text-ink">{formatHours(hours.availablePerMonth)}</span>
-                <span className="text-sm text-ink-soft">a month</span>
+                <span className="text-6xl font-extralight tracking-tight tabular-nums">{formatHours(hours.availablePerMonth)}</span>
+                <span className="text-sm text-white/60">a month</span>
               </p>
-              <p className="mt-1 text-sm tabular-nums text-ink-faint">{formatHours(hours.availableHours)} over {hours.months} month{hours.months === 1 ? '' : 's'}</p>
-              <div className="mt-5">
-                <div className="flex h-2.5 overflow-hidden rounded-full bg-sage">
-                  {specialistPct > 0 && <div className="h-full border-r-2 border-white bg-pink" style={{ width: `${specialistPct}%` }} />}
-                  <div className="h-full flex-1 bg-ink" />
+              <p className="mt-1 text-sm tabular-nums text-white/60">{formatHours(hours.availableHours)} over {hours.months} month{hours.months === 1 ? '' : 's'}</p>
+              <div className="mt-6 border-t border-white/15 pt-4">
+                <div className="flex h-2.5 overflow-hidden rounded-full bg-white/10">
+                  {specialistPct > 0 && <div className="h-full border-r-2 border-ink bg-pink" style={{ width: `${specialistPct}%` }} />}
+                  <div className="h-full flex-1 bg-white/80" />
                 </div>
-                <div className="mt-2 flex justify-between text-xs tabular-nums">
+                <div className="mt-2.5 flex justify-between text-xs tabular-nums">
                   {split.specialist > 0
-                    ? <span className="inline-flex items-center gap-1.5 text-ink-soft"><span className="h-2 w-2 rounded-full bg-pink" />{split.specialistLabel} {formatHours(hours.specialistPerMonth)}/mo</span>
-                    : <span className="text-ink-faint">All account manager</span>}
-                  <span className="inline-flex items-center gap-1.5 text-ink-soft"><span className="h-2 w-2 rounded-full bg-ink" />AM {formatHours(hours.amPerMonth)}/mo</span>
+                    ? <span className="inline-flex items-center gap-1.5 text-white/80"><span className="h-2 w-2 rounded-full bg-pink" />{split.specialistLabel} {formatHours(hours.specialistPerMonth)}/mo</span>
+                    : <span className="text-white/60">All account manager</span>}
+                  <span className="inline-flex items-center gap-1.5 text-white/80"><span className="h-2 w-2 rounded-full bg-white/80" />AM {formatHours(hours.amPerMonth)}/mo</span>
                 </div>
               </div>
             </>
           ) : (
-            <p className="text-sm text-amber-700">No retainer for this service yet. Put one in the Retainer box below, or on the client under Edit client.</p>
+            <p className="text-sm text-white/80">No retainer for this service yet. Put one in the Retainer box below, or on the client under Edit client.</p>
           )}
-          <button type="button" onClick={() => setWorkings(w => !w)} aria-expanded={workings} className="mt-auto inline-flex items-center gap-1 self-start pt-5 text-xs font-medium text-pink hover:text-pink-dark">
+          <button type="button" onClick={() => setWorkings(w => !w)} aria-expanded={workings} className="mt-auto inline-flex items-center gap-1 self-start pt-6 text-xs font-medium text-pink hover:text-pink-light">
             {workings ? 'Hide workings' : 'Show workings'} <ChevronDown size={13} className={cn('transition-transform', workings && 'rotate-180')} />
           </button>
         </div>
       </div>
 
       {workings && (
-        <div className="rounded-3xl border border-sage-line bg-white p-6">
+        <div className="rounded-[2rem] border border-sage-line bg-white p-6 md:p-8">
           <HoursWorkings calc={hours} />
           <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-ink-faint">
             <span>How the hours and the WorkflowMax check work:</span>
@@ -111,7 +111,7 @@ export function PlanOverview({ service, plan, hours, clientRetainer, client, onC
       )}
 
       {/* The period and commercials, left to right, each editable where it is */}
-      <div className="rounded-3xl border border-sage-line bg-white">
+      <div className="rounded-[2rem] border border-sage-line bg-white px-2 py-2">
         <div className="grid grid-cols-2 divide-sage-line sm:grid-cols-3 lg:flex lg:flex-wrap lg:divide-x">
           <Fact label={`Period · ${months} month${months === 1 ? '' : 's'}`}>
             <span className="inline-flex items-baseline gap-1">

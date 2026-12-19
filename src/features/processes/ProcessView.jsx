@@ -245,7 +245,7 @@ export function ProcessView({ page, client, onSavePage, onResetPage, compact = f
                 <button type="button" onClick={() => toggle(id)} aria-expanded={isOpen} className="flex min-w-0 flex-1 items-start gap-3 text-left">
                   <ChevronRight size={16} className={cn('mt-1 shrink-0 text-ink-faint transition-transform', isOpen && 'rotate-90')} />
                   <span className="min-w-0">
-                    <span className="flex flex-wrap items-center gap-2 text-base font-semibold text-ink">
+                    <span className="flex flex-wrap items-center gap-2 text-xl font-light tracking-tight text-ink">
                       {s.title}
                       {s.email && <Tag size="xs" tone="soft">Client email</Tag>}
                     </span>

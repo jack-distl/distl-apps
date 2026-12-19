@@ -77,7 +77,7 @@ Building Australia's most unstoppable brands through the framework: **Differenti
 
 ### Typography
 
-- **Headings:** Clean sans-serif (Inter), often italicised for emphasis
+- **Font:** Poppins throughout, as in the client proposals (the Proposal Design System). Hierarchy comes from weight: big headings and headline numbers in ExtraLight (`font-extralight tracking-tight`), labels in Medium, body Regular
 - **Body:** System sans-serif stack
 - **Style:** Minimal, elegant, generous whitespace
 
@@ -92,7 +92,11 @@ Building Australia's most unstoppable brands through the framework: **Differenti
 
 ### Layout rule: overview first, detail on a click
 
-Every screen opens with the high-level picture and its detail closed: a panel shows a short summary (a few numbers, a bar, a line of names) and opens on a click, never remembered, so each visit starts closed (`components/Fold.jsx`). Whatever is shown is edited right where it is (`components/Inline.jsx`), not in an edit window or drawer. Internal views look like their client views, with the internal workings added. No capitals-lock labels: sentence case everywhere.
+Every screen opens with the high-level picture and its detail closed: a panel shows a short summary (a few numbers, a bar, a line of names) and opens on a click, never remembered, so each visit starts closed (`components/Fold.jsx`). Whatever is shown is edited right where it is (`components/Inline.jsx`), not in an edit window or drawer. Internal views look like their client views, with the internal workings added. No capitals-lock labels and no eyebrow over a heading: sentence case everywhere.
+
+### Proposal look
+
+Screens borrow the proposals' visual language so they don't read as plain text: one ExtraLight heading per panel, big rounded panels (`rounded-[2rem]`, tint cards `rounded-[1.75rem] bg-sage`), the focal number on an ink panel (the plan's hours), numbered things as light pink or coral numerals (01, 02), short coral dashes as bullet markers, hairline rules, no shadows. Tier tables draw as the proposals' tier cards (`components/Markdown.jsx`).
 
 ### Tone of Voice
 

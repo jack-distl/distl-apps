@@ -10,22 +10,22 @@ export function HoursWorkings({ calc }) {
   const { split } = calc
   const amShare = Math.round(split.am * 100)
   const specialistShare = Math.round(split.specialist * 100)
-  const box = 'rounded-2xl bg-sage-light px-5 py-4'
+  const box = 'rounded-[1.75rem] bg-sage px-6 py-5'
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
       <div className={box}>
-        <p className="text-xs text-ink-faint">Retainer</p>
-        <p className="mt-1 text-lg font-light tabular-nums text-ink">{calc.retainerAmount ? `${formatCurrency(calc.retainerAmount)}/mo × ${calc.months} mo` : 'Not set'}</p>
+        <p className="text-sm font-medium text-ink-soft">Retainer</p>
+        <p className="mt-1 text-2xl font-extralight tracking-tight tabular-nums text-ink">{calc.retainerAmount ? `${formatCurrency(calc.retainerAmount)}/mo × ${calc.months} mo` : 'Not set'}</p>
         <p className="text-sm tabular-nums text-ink-soft">{formatCurrency(calc.gross)} this period</p>
       </div>
       <div className={box}>
-        <p className="text-xs text-ink-faint">At ${HOURLY_RATE} an hour</p>
-        <p className="mt-1 text-lg font-light tabular-nums text-ink">{formatHours(calc.availableHours)}</p>
+        <p className="text-sm font-medium text-ink-soft">At ${HOURLY_RATE} an hour</p>
+        <p className="mt-1 text-2xl font-extralight tracking-tight tabular-nums text-ink">{formatHours(calc.availableHours)}</p>
         <p className="text-sm tabular-nums text-ink-soft">{formatHours(calc.availablePerMonth)} a month, an estimate not a cap</p>
       </div>
       <div className={box}>
-        <p className="text-xs text-ink-faint">The split</p>
-        <p className="mt-1 text-lg font-light tabular-nums text-ink">
+        <p className="text-sm font-medium text-ink-soft">The split</p>
+        <p className="mt-1 text-2xl font-extralight tracking-tight tabular-nums text-ink">
           {split.specialist > 0 ? `${split.specialistLabel} ${specialistShare}% · AM ${amShare}%` : 'All AM'}
         </p>
         <p className="text-sm tabular-nums text-ink-soft">
