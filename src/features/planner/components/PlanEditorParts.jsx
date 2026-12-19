@@ -155,9 +155,6 @@ export function CommercialsRow({ service, plan, clientRetainer, onChange }) {
           </Field>
         ))}
       </div>
-      <a href={service.doc} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 text-xs text-ink-faint hover:text-ink">
-        What each tier includes: {service.label} workflow &amp; pricing in Monday <ExternalLink size={11} />
-      </a>
     </details>
   )
 }

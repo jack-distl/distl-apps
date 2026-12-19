@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ExternalLink, Flag } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Flag } from 'lucide-react'
 import { LoadingSpinner, Hint, Stat, Tag } from '../../components'
 import { StatRow } from '../../components/Stat'
 import { useClientRoute, useClientRetainers } from '../../hooks'
@@ -345,13 +345,7 @@ function LineCard({ line, client }) {
         )}
         {cur?.mediaSpend > 0 && <span className="text-ink-soft">{formatCurrency(cur.mediaSpend)} a month media</span>}
         <span className="ml-auto flex flex-wrap items-center gap-4">
-          {can('processes') ? (
-            <ProcessButton service={line.id} client={client} className="inline-flex items-center gap-1 text-ink-soft hover:text-ink" />
-          ) : line.doc && (
-            <a href={line.doc} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-ink-soft hover:text-ink">
-              Process <ExternalLink size={12} />
-            </a>
-          )}
+          {can('processes') && <ProcessButton service={line.id} client={client} className="inline-flex items-center gap-1 text-ink-soft hover:text-ink" />}
           <Link to={lineHref(line, client)} className="inline-flex items-center gap-1 font-medium text-pink hover:text-pink-dark">
             {line.id === SEO_LINE ? 'SEO plan' : `${line.label} plan`} <ArrowRight size={14} />
           </Link>

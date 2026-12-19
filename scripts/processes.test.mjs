@@ -28,6 +28,8 @@ for (const s of cl.CHECKLIST_SERVICES) {
 }
 check(lib.processKeyForService('web') === null, 'no page for a service we left out')
 
+check(!JSON.stringify(lib.PROCESS_PAGES).includes('monday.com'), 'no links out to Monday on the process pages')
+
 console.log('Emails')
 const filled = lib.fillEmail('Hi [Contact name], about [Business name]. Your [Month] report. [Signature]', { client: { name: 'Swan River' } })
 check(filled === 'Hi [Contact name], about Swan River. Your [Month] report. [Signature]', 'fills the business name, leaves [Month], [Signature] and the rest')

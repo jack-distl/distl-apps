@@ -26,22 +26,10 @@ import {
   HOURLY_RATE, DEFAULT_ADHOC_PERCENT, DEFAULT_OFFSITE_ALLOWANCE, DEFAULT_ACCOUNT_MANAGEMENT_PERCENT,
 } from './constants.js'
 
-const MONDAY = 'https://distl.monday.com'
+// Links out of the app. The Monday docs and boards these pages came from are
+// no longer linked: the pages here are the place to read and edit them.
 export const SOURCES = {
-  seoPricing: `${MONDAY}/docs/7311281525`,
-  googleAdsPricing: `${MONDAY}/docs/7329797308`,
-  paidSocialPricing: `${MONDAY}/docs/6685226884`,
-  organicSocialPricing: `${MONDAY}/docs/7312242837`,
-  emailPricing: `${MONDAY}/docs/18392816724`,
-  seoRoadmap: `${MONDAY}/boards/9229757498`,
-  googleAdsRoadmap: `${MONDAY}/boards/9229621589`,
-  paidSocialRoadmap: `${MONDAY}/boards/9229746089`,
-  offboarding: `${MONDAY}/boards/8883654592`,
-  newClientRoadmap: `${MONDAY}/docs/8581275575`,
-  healthCheck: `${MONDAY}/boards/208440216`,
   campaignPlanCanva: 'https://www.canva.com/design/DAGgFgwoCOE/vIXGTRjFuhmB2ZkO5qlYzw/view?mode=preview',
-  paidMediaBoardTemplate: `${MONDAY}/template_center/template/11335249`,
-  edmClientsBoard: `${MONDAY}/boards/9692672105`,
 }
 
 // Steps every new retainer client goes through before the service's own set-up.
@@ -69,7 +57,7 @@ const ONBOARDING_STEPS = `### Before the inception meeting
 2. Tell Karen a new client has started so retainer invoicing gets set up (email below).
 3. Let the client know invoices go out on the 1st of each month and confirm where to send them.
 4. Set up the client's folders on the server from _FOLDER TEMPLATES.
-5. Add the client to your [DM Client Health Check](${SOURCES.healthCheck}) board.
+5. Add the client to your DM Client Health Check board.
 6. Then follow the set-up on the service's own page.`
 
 const COMMUNICATION = `Stay personable, present and proactive.
@@ -277,10 +265,6 @@ export const PROCESS_PAGES = [
     key: 'general',
     title: 'Every client',
     summary: 'How a retainer client starts, how we keep in touch, and how they leave.',
-    sources: [
-      ['New Client Roadmap', SOURCES.newClientRoadmap],
-      ['Client Off-Boarding Process', SOURCES.offboarding],
-    ],
     sections: [
       s('rate', 'The basics', `- We work out every retainer at **$${HOURLY_RATE} an hour**. This rate is for our own planning and never goes to the client.
 - Every service has three tiers. A tier gives the starting direction for the hours, how often we report and how we report. It's where the plan starts, and the plan is adjusted to suit the client.
@@ -339,10 +323,6 @@ Thank you.
     title: 'SEO',
     summary: 'The SEO retainer: tiers, hours, the quarterly OKR rhythm and reporting.',
     services: ['seo'],
-    sources: [
-      ['SEO - Retainer Pricing & Workflow', SOURCES.seoPricing],
-      ['New SEO Client Roadmap', SOURCES.seoRoadmap],
-    ],
     sections: [
       s('tiers', 'Tiers', `| | Tier 1 | Tier 2 | Tier 3 |
 | --- | --- | --- | --- |
@@ -450,10 +430,6 @@ Thank you.
     title: 'Google Ads',
     summary: 'The Google Ads retainer: tiers, set-up, weekly optimisation and reporting.',
     services: ['google_ads'],
-    sources: [
-      ['Google Ads - Retainer Pricing & Workflow', SOURCES.googleAdsPricing],
-      ['New Google Ads Client Roadmap', SOURCES.googleAdsRoadmap],
-    ],
     sections: [
       s('tiers', 'Tiers', `Month one is charged without media spend and treated as strategy and set-up.
 
@@ -543,10 +519,6 @@ If you have any questions in the meantime, please don't hesitate to reach out.
     title: 'Paid social',
     summary: 'The paid social retainer: tiers, set-up, ad rotation and reporting.',
     services: ['paid_social'],
-    sources: [
-      ['Paid Social Media - Retainer Pricing & Workflow', SOURCES.paidSocialPricing],
-      ['New Paid Social Media Client Roadmap', SOURCES.paidSocialRoadmap],
-    ],
     sections: [
       s('tiers', 'Tiers', `Month one is charged without media spend and treated as strategy and set-up. Media spend tops up the retainer and covers extra ad hoc work.
 
@@ -580,7 +552,7 @@ The hours are an estimated plan, not a limit where work stops. The plan holds ba
 3. Check the tasks have populated and are assigned to the specialist, then catch up with them on the brief: the campaign recommendation, and the creative. Has the client got usable images and video? Will they make assets, or do we, with the brand team or in Canva? If there's nothing to use, quote a photoshoot.
 4. Specialist completes the campaign plan, landing page inclusions and creative brief.
 5. AM builds the campaign plan from the [Canva template](${SOURCES.campaignPlanCanva}) and the client approves it.
-6. AM sets up the client's Monday board from the [template](${SOURCES.paidMediaBoardTemplate}), in a new folder under Individual Client Boards.
+6. AM sets up the client's Monday board from the paid media client board template, in a new folder under Individual Client Boards.
 7. Specialist builds the campaigns. Creative goes to the specialist, who drafts the launch ads in Monday.
 8. AM sends the client preview links for each ad and they give feedback in Monday. Specialist builds the ads.
 9. Launch!
@@ -632,7 +604,6 @@ If you have any questions in the meantime, please don't hesitate to reach out.
     title: 'Organic social',
     summary: 'The organic social retainer: workshop, strategy, shoots, posting and reporting.',
     services: ['organic_social'],
-    sources: [['Organic Social Media - Retainer Pricing & Workflow', SOURCES.organicSocialPricing]],
     sections: [
       s('tiers', 'Tiers', `Every tier includes a freelancer allowance.
 
@@ -691,7 +662,6 @@ The hours are an estimated plan, not a limit where work stops. The plan holds ba
     title: 'Email',
     summary: 'The EDM retainer: set-up in Stripo, monthly campaigns, reporting and pricing.',
     services: ['email'],
-    sources: [['EDMs - Retainer Pricing & Workflow', SOURCES.emailPricing]],
     sections: [
       s('tiers', 'Tiers', `| | Tier 1 | Tier 2 | Tier 3 |
 | --- | --- | --- | --- |
@@ -713,7 +683,7 @@ The hours are an estimated plan, not a limit where work stops. The plan holds ba
 For example, a $1,800 retainer is 10 AM hours.
 
 The hours are an estimated plan, not a limit where work stops. WorkflowMax is the source of truth, and our internal reporting tracks the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
-      s('setup', 'Set-up', `1. **Onboard.** Get the ESP login and store it in Keeper. No ESP? Add an hour of dev time and have the client create one: Mailchimp for lead generation, Klaviyo for eCommerce. Set up their Stripo workspace, add them to the [EDM clients board](${SOURCES.edmClientsBoard}) and gather brand guidelines, or use their website.
+      s('setup', 'Set-up', `1. **Onboard.** Get the ESP login and store it in Keeper. No ESP? Add an hour of dev time and have the client create one: Mailchimp for lead generation, Klaviyo for eCommerce. Set up their Stripo workspace, add them to the EDM clients board and gather brand guidelines, or use their website.
 2. **Design brief.** Client and industry, brand guidelines, the templates their tier includes, the modules needed (header, hero, content blocks, product grids, CTAs, footer), anything special like dark mode, and whether to lean mobile (most B2C) or desktop (most B2B). Submit it through Brand Support Requests and get the client's approval on the designs.
 3. **Templates in Stripo.** Designers build the masters as saved modules, named ClientName_ModuleType_Version, with image sizes in brackets and key content centred. Set up merge tags, test on desktop, mobile and tablet, and export to the ESP for testing and approval.
 4. **Automations.** Map the triggers the tier includes, build the flows, set timing and conditions, and test with dummy data before switching on.`),

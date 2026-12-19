@@ -76,7 +76,7 @@ check(seo.current.id === 'o2' && seo.current.month === 3 && seo.current.objectiv
 check(seo.latest.stats.length === 3 && seo.latest.label === 'Apr – Jun 2026', 'the latest review’s headline numbers, three at most')
 const gads = sum.lines[1]
 check(gads.current.id === 'g2' && gads.current.mediaSpend === 9000 && gads.current.tier === 2, 'the plan running now, its media budget and tier')
-check(gads.doc && gads.doc.startsWith('https://'), 'the plan’s process doc is linked')
+check(!('doc' in gads), 'no link out to a Monday doc: Process opens the page in the app')
 check(sum.projects.length === 1 && sum.projects[0].id === 'brand', 'running items with no plan are projects')
 
 check(sum.money.monthly === 8100 && sum.money.annual === 97200 && sum.money.hours === 45, 'monthly, annual and hours: the client’s retainers, with a period’s own retainer winning')

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, ExternalLink, Mail, Pencil, RotateCcw, X } from 'lucide-react'
+import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Mail, Pencil, RotateCcw, X } from 'lucide-react'
 import { Markdown } from '../../components/Markdown'
 import { Tag } from '../../components'
 import { useAccess } from '../../hooks/useAccess'
@@ -274,14 +274,6 @@ export function ProcessView({ page, client, onSavePage, onResetPage, compact = f
       </div>
 
       <footer className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-faint">
-        {page.sources?.length > 0 && (
-          <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-            Brought across from Monday:
-            {page.sources.map(([label, href]) => (
-              <a key={href} href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-ink">{label} <ExternalLink size={11} /></a>
-            ))}
-          </span>
-        )}
         {page.edited && (
           <span>Edited{page.updatedBy ? ` by ${page.updatedBy}` : ''}{page.updatedAt ? ` on ${new Date(page.updatedAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}.</span>
         )}
