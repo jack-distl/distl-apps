@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react'
-import { LayoutTemplate, Map, ShieldCheck, Users, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Compass, SlidersHorizontal, BookOpen } from 'lucide-react'
-import { Link, useLocation } from 'react-router-dom'
+import { LayoutTemplate, Map, ShieldCheck, Users, Plus, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Compass, SlidersHorizontal, BookOpen } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { Separator } from './ui/separator'
 import { useClients } from '../hooks/useClients'
-import { findClientByRef } from '../lib/clientRoutes'
+import { findClientByRef, clientPath } from '../lib/clientRoutes'
 import { useAccess } from '../hooks/useAccess'
-import { useActiveServices } from '../hooks/useActiveServices'
+import { useActiveServices, invalidateActiveServices } from '../hooks/useActiveServices'
+import { NewClientModal } from './NewClientModal'
 import { clientTabs, activeTab } from '../lib/clientTools'
 import { clientStage, isExample, EXAMPLE_LABEL, EXAMPLE_LINE } from '../lib/blueprint'
 
@@ -74,10 +76,12 @@ function ClientRow({ client: c, open, current, pathname, tabsFor, onToggle, onCl
 }
 
 function ClientList({ pathname, onClose, collapsed }) {
-  const { clients } = useClients()
+  const { clients, addClient } = useClients()
   const { can } = useAccess()
   const { forClient } = useActiveServices()
+  const navigate = useNavigate()
   const [openId, setOpenId] = useState(null)
+  const [adding, setAdding] = useState(false)
   const [prospectsOpen, setProspectsOpen] = useState(false)
   // The Example sits above Clients and is never counted; prospects come with the Blueprint
   const examples = useMemo(() => (can('example_client') ? clients.filter(isExample).sort(byName) : []), [clients, can])
@@ -88,6 +92,22 @@ function ClientList({ pathname, onClose, collapsed }) {
   const currentRef = pathname.match(CLIENT_PATH)?.[1] || null
   const currentId = findClientByRef(clients, currentRef)?.id || null
   const expanded = openId ?? currentId
+
+  // Add new client sits under Clients and stays put while the list scrolls
+  // In a portal, so the sidebar's own stacking doesn't sit over it
+  const addModal = createPortal(
+    <NewClientModal
+      open={adding}
+      onClose={() => setAdding(false)}
+      addClient={addClient}
+      onAdded={client => {
+        invalidateActiveServices()
+        onClose?.()
+        if (client) navigate(clientPath('clients', client))
+      }}
+    />,
+    document.body
+  )
 
   // Collapsed rail: just the Clients link, highlighted while inside a client
   if (collapsed) {
@@ -105,6 +125,16 @@ function ClientList({ pathname, onClose, collapsed }) {
         >
           <Users className={cn('w-4 h-4', on && 'text-coral')} />
         </Link>
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          title="Add new client"
+          aria-label="Add new client"
+          className="mt-1 flex w-full items-center justify-center py-1.5 rounded-lg text-white/40 transition-colors hover:bg-white/5 hover:text-white"
+        >
+          <Plus className="w-3.5 h-3.5" />
+        </button>
+        {addModal}
       </div>
     )
   }
@@ -142,6 +172,14 @@ function ClientList({ pathname, onClose, collapsed }) {
         Clients
         <span className="ml-auto text-[10px] text-white/30">{active.length}</span>
       </Link>
+      <button
+        type="button"
+        onClick={() => setAdding(true)}
+        className="shrink-0 flex w-full items-center gap-2 pl-10 pr-3 py-1 rounded-lg text-xs text-white/40 transition-colors hover:bg-white/5 hover:text-white"
+      >
+        <Plus className="w-3 h-3" /> Add new client
+      </button>
+      {addModal}
       <ul className="mt-1 min-h-0 flex-1 overflow-y-auto pr-1 space-y-0.5">
         {active.map(row)}
         {!active.length && <li className="pl-4 py-1 text-xs text-white/30">No active clients</li>}
