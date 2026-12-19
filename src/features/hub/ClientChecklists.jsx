@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { Hint } from '../../components'
+import { Inline } from '../../components/Markdown'
 import { useClientChecklists } from '../../hooks/useClientChecklists'
 import { useProcesses } from '../../hooks/useProcesses'
 import { CHECKLIST_SERVICES, checklistProgress, checklistTitle } from '../../lib/checklists'
@@ -118,7 +119,7 @@ function ChecklistCard({ row, onToggle, onSetMany, onRemove }) {
                             className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink/30 accent-[#E8806A]"
                           />
                           <span className={cn(tick ? 'text-ink-faint line-through' : 'text-ink')}>
-                            {item.text}
+                            <Inline text={item.text} />
                             {tick?.by && <span className="ml-1.5 text-[11px] text-ink-faint no-underline">({tick.by})</span>}
                           </span>
                         </label>

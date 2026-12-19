@@ -1,7 +1,7 @@
 import { parseBlocks, parseInline } from '../lib/miniMarkdown'
 import { cn } from '@/lib/utils'
 
-function Inline({ text }) {
+export function Inline({ text }) {
   return parseInline(text).map((t, i) => {
     if (t.type === 'bold') return <strong key={i} className="font-semibold text-ink">{t.text}</strong>
     if (t.type === 'link') return <a key={i} href={t.href} target="_blank" rel="noreferrer" className="font-medium text-pink underline-offset-2 hover:underline">{t.text}</a>
