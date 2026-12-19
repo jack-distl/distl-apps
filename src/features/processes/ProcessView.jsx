@@ -3,26 +3,45 @@ import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, ExternalLink
 import { Markdown } from '../../components/Markdown'
 import { Tag } from '../../components'
 import { useAccess } from '../../hooks/useAccess'
-import { getPlatform } from '../../lib/platform'
 import { fillEmail, mailtoHref } from '../../lib/processLibrary'
 import { parseBlocks, plainText } from '../../lib/miniMarkdown'
 import { cn } from '../../lib/utils'
 
 const fieldClass = 'w-full rounded-xl border border-sage-line bg-white px-3 py-2 text-sm text-ink focus:border-pink focus:outline-none'
 
-function filledLine(client, user) {
-  const filled = [client?.name, user?.name && 'your name', 'last month'].filter(Boolean)
-  const list = filled.length > 1 ? `${filled.slice(0, -1).join(', ')} and ${filled[filled.length - 1]}` : filled[0]
-  return `${list} ${filled.length > 1 ? 'are' : 'is'} filled in where the email uses them.${client ? '' : ' Open it from a client to fill in their name.'} Anything else in [brackets] is yours to fill.`
+function filledLine(client) {
+  return `${client ? `${client.name} is filled in where the email says [Business name].` : 'Open it from a client to fill in their name.'} Anything else in [brackets] is yours to fill.`
+}
+
+/** Pill tabs for a section with more than one version (the quarterly email). */
+function VariantTabs({ variants, index, onPick }) {
+  return (
+    <div className="mb-3 inline-flex rounded-full border border-sage-line bg-cream p-0.5" role="tablist">
+      {variants.map((v, i) => (
+        <button
+          key={v.label}
+          type="button"
+          role="tab"
+          aria-selected={i === index}
+          onClick={() => onPick(i)}
+          className={cn('rounded-full px-3 py-1 text-xs font-medium transition-colors', i === index ? 'bg-ink text-white' : 'text-ink-soft hover:text-ink')}
+        >
+          {v.label}
+        </button>
+      ))}
+    </div>
+  )
 }
 
 /** A client email: the text with the fields we know filled in, Copy and Open as a draft. */
 function EmailSection({ section, client }) {
   const [copied, setCopied] = useState(false)
-  const user = getPlatform()?.user
-  const ctx = { client, user: user?.name ? user : null }
-  const subject = fillEmail(section.subject || '', ctx)
-  const body = plainText(fillEmail(section.body, ctx))
+  const [index, setIndex] = useState(0)
+  const variants = section.variants?.length ? section.variants : null
+  const current = variants ? { ...section, ...variants[Math.min(index, variants.length - 1)] } : section
+  const ctx = { client }
+  const subject = fillEmail(current.subject || '', ctx)
+  const body = plainText(fillEmail(current.body, ctx))
 
   async function copy() {
     try {
@@ -34,10 +53,11 @@ function EmailSection({ section, client }) {
 
   return (
     <div>
-      {section.note && <p className="mb-3 text-sm text-ink-soft">{section.note}</p>}
+      {variants && <VariantTabs variants={variants} index={index} onPick={setIndex} />}
+      {current.note && <p className="mb-3 text-sm text-ink-soft">{current.note}</p>}
       {subject && <p className="mb-2 text-xs text-ink-faint">Subject: <span className="text-ink">{subject}</span></p>}
       <div className="rounded-2xl border border-sage-line bg-cream px-4 py-3">
-        <Markdown text={fillEmail(section.body, ctx)} />
+        <Markdown plain text={fillEmail(current.body, ctx)} />
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <a
@@ -54,7 +74,7 @@ function EmailSection({ section, client }) {
           {copied ? <><Check size={13} /> Copied</> : <><Copy size={13} /> Copy</>}
         </button>
         <span className="text-xs text-ink-faint">
-          {filledLine(client, ctx.user)}
+          {filledLine(client)}
         </span>
       </div>
     </div>
@@ -63,18 +83,25 @@ function EmailSection({ section, client }) {
 
 function SectionEditor({ section, onSave, onCancel }) {
   const [title, setTitle] = useState(section.title)
-  const [subject, setSubject] = useState(section.subject || '')
-  const [note, setNote] = useState(section.note || '')
-  const [body, setBody] = useState(section.body)
+  // An email with versions edits each version's subject, note and text; anything else is one version
+  const [versions, setVersions] = useState(() => (section.variants?.length
+    ? section.variants.map(v => ({ ...v }))
+    : [{ subject: section.subject || '', note: section.note || '', body: section.body }]))
+  const [index, setIndex] = useState(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const v = versions[index]
+  const set = (key, value) => setVersions(list => list.map((x, i) => (i === index ? { ...x, [key]: value } : x)))
 
   async function save() {
     setSaving(true)
     setError(null)
     try {
-      const next = { ...section, title: title.trim() || section.title, body }
-      if (section.email) { next.subject = subject; next.note = note.trim() || undefined }
+      const clean = versions.map(x => ({ ...x, note: x.note?.trim() || undefined }))
+      const first = clean[0]
+      const next = { ...section, title: title.trim() || section.title, body: first.body }
+      if (section.email) { next.subject = first.subject; next.note = first.note }
+      if (section.variants?.length) next.variants = clean
       await onSave(next)
     } catch (e) {
       setError(e.message || 'Could not save')
@@ -85,15 +112,16 @@ function SectionEditor({ section, onSave, onCancel }) {
   return (
     <div className="space-y-3">
       <input value={title} onChange={e => setTitle(e.target.value)} className={cn(fieldClass, 'font-semibold')} aria-label="Section title" />
+      {section.variants?.length > 1 && <VariantTabs variants={versions} index={index} onPick={setIndex} />}
       {section.email && (
         <>
-          <input value={subject} onChange={e => setSubject(e.target.value)} className={fieldClass} placeholder="Subject" aria-label="Subject" />
-          <input value={note} onChange={e => setNote(e.target.value)} className={fieldClass} placeholder="A note for whoever sends it (not copied)" aria-label="Note" />
+          <input value={v.subject || ''} onChange={e => set('subject', e.target.value)} className={fieldClass} placeholder="Subject" aria-label="Subject" />
+          <input value={v.note || ''} onChange={e => set('note', e.target.value)} className={fieldClass} placeholder="A note for whoever sends it (not copied)" aria-label="Note" />
         </>
       )}
-      <textarea value={body} onChange={e => setBody(e.target.value)} rows={Math.min(30, Math.max(8, body.split('\n').length + 2))} className={cn(fieldClass, 'font-mono text-[13px] leading-relaxed')} aria-label="Section text" />
+      <textarea value={v.body} onChange={e => set('body', e.target.value)} rows={Math.min(30, Math.max(8, v.body.split('\n').length + 2))} className={cn(fieldClass, 'font-mono text-[13px] leading-relaxed')} aria-label="Section text" />
       <p className="text-xs text-ink-faint">
-        ## or ### for a heading, - for a bullet, 1. for a step (steps in Set-up and onboarding become checklist items), **bold**, [link](https://…), and | pipe | tables |. Emails can say [Business name], [Your name] and [Month] (last month), which fill in.
+        ## or ### for a heading, - for a bullet, 1. for a step (steps in Set-up and onboarding become checklist items), **bold**, [link](https://…), and | pipe | tables |. Emails can say [Business name], which fills in from the client.
       </p>
       {error && <p className="text-sm text-red-700">{error}</p>}
       <div className="flex gap-2">
@@ -108,6 +136,7 @@ export const OPEN_EVENT = 'distl:process-open'
 
 /** One line saying what's in a closed section. */
 function summaryOf(section) {
+  if (section.email && section.variants?.length > 1) return `Two versions: ${section.variants.map(v => v.label.toLowerCase()).join(', or ')}`
   if (section.email) return section.subject ? `Subject: ${plainText(section.subject)}` : 'A client email'
   const blocks = parseBlocks(section.body)
   const heads = blocks.filter(b => b.type === 'h3').map(b => plainText(b.text))
