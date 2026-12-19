@@ -55,7 +55,7 @@ export function ClientTabs({ client, className }) {
         {isExample(client) && <ExampleLine canReset={!clientView && isAdmin} />}
         {nav}
       </div>
-      <div id={TOOLBAR_SLOT} className="flex flex-wrap items-center justify-end gap-2 px-2 py-3 empty:hidden print:hidden [&>*]:pointer-events-auto" />
+      <div id={TOOLBAR_SLOT} className="floating-tools flex flex-wrap items-center justify-end gap-2 px-2 py-3 empty:hidden print:hidden [&>*]:pointer-events-auto" />
     </div>
   )
 }

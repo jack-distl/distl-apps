@@ -1,3 +1,5 @@
+const defaultColors = require('tailwindcss/colors')
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ['class'],
@@ -79,6 +81,13 @@ export default {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
+      },
+      // Borders one step darker than the fill colours of the same name, so
+      // cards, inputs and white buttons hold their edge on cream and white.
+      // Only borders (and dividers) change; backgrounds keep the lighter shade.
+      borderColor: {
+        gray: { ...defaultColors.gray, 50: '#EEF0F2', 100: '#E5E7EB', 200: '#D1D5DB', 300: '#B8BEC6' },
+        sage: { line: '#D1D5DB', deep: '#9CA3AF' },
       },
       borderRadius: {
         lg: 'var(--radius)',

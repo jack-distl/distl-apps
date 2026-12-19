@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Flag } from 'lucide-react'
-import { Tag } from '../../components'
+import { Tag, ClientToolbar } from '../../components'
 import { Report, ReportCover, ReportPage, ReportStats, ReportTable, ReportList, ReportNote, ReportEnd, Kicker, TD } from '../../components/report'
 import { PeriodPills, periodOrder } from '../../components/PeriodPills'
 import { SCOPE_OPTIONS } from '../../lib/taskLibrary'
@@ -79,7 +79,8 @@ export default function ClientView({
 
   return (
     <Report>
-      <PeriodPills label="Period" periods={pills} value={selectedPeriodId} onChange={onPeriodChange} />
+      {/* Sticks under the tabs with the rest of the header */}
+      <ClientToolbar><div className="flex w-full"><PeriodPills label="Period" periods={pills} value={selectedPeriodId} onChange={onPeriodChange} /></div></ClientToolbar>
       <ReportCover
         kicker="Prepared by Distl · SEO plan"
         title={clientName}

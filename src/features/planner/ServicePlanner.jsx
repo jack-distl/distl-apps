@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Plus, Trash2, Loader2, Check, Circle, AlertTriangle, X, Copy } from 'lucide-react'
-import { ClientTabs } from '../../components/ClientTabs'
+import { ClientTabs, ClientToolbar } from '../../components/ClientTabs'
 import { PeriodPills, periodOrder } from '../../components/PeriodPills'
 import { UndoToast } from '../../components/UndoToast'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -224,7 +224,8 @@ export default function ServicePlanner({ appId }) {
 
       {/* Header. In Client view the report carries the name and the period, so only the tabs stay. */}
       {!isClientView && (
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+      <ClientToolbar>
+      <div className="!pointer-events-none flex w-full flex-col sm:flex-row sm:items-center justify-between gap-4 [&>*]:pointer-events-auto">
         <div className="flex items-center gap-3">
           <button onClick={() => navigate(clientPath('clients', client))} className="text-ink-faint hover:text-ink" title={`Back to ${client.name}`} aria-label={`Back to ${client.name}`}><ArrowLeft size={20} /></button>
           <h1 className="text-3xl font-light tracking-tight text-ink flex flex-wrap items-center gap-x-2">
@@ -250,6 +251,7 @@ export default function ServicePlanner({ appId }) {
           )}
         </div>
       </div>
+      </ClientToolbar>
       )}
 
       {isClientView ? (
@@ -272,8 +274,9 @@ export default function ServicePlanner({ appId }) {
         </div>
       ) : (
         <div key="internal" className="animate-in fade-in-0 duration-200">
-          {/* The periods, oldest to newest, with the next one on the end */}
-          <div className="flex flex-wrap items-center gap-3 mb-6">
+          {/* The periods, oldest to newest, with the next one on the end. They stick with the header. */}
+          <ClientToolbar>
+          <div className="!pointer-events-none flex w-full flex-wrap items-center gap-3 [&>*]:pointer-events-auto">
             <PeriodPills
               periods={[...plans].sort((a, b) => periodOrder(a) - periodOrder(b)).map(p => ({ id: p.id, label: planPeriodLabel(p), note: p.isPublished ? null : 'not shared' }))}
               value={selectedId}
@@ -286,6 +289,7 @@ export default function ServicePlanner({ appId }) {
               </button>
             )}
           </div>
+          </ClientToolbar>
 
           {!current && (
             <div className="text-center py-20 bg-white rounded-3xl border border-sage-line">
