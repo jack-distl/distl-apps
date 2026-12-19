@@ -33,7 +33,7 @@ export function FileDrop({ label, description, optional, file, error, busy, onFi
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium text-charcoal">{label}</span>
-          {optional && <span className="text-[10px] uppercase tracking-wider text-gray-400 border border-gray-200 rounded px-1">Optional</span>}
+          {optional && <span className="text-[10px] text-gray-400 border border-gray-200 rounded px-1">Optional</span>}
         </div>
         {description && !file && <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">{description}</p>}
         {file && (

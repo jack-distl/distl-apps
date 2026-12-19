@@ -83,7 +83,7 @@ export default function ClientOverview() {
         <div className="flex items-start gap-3">
           <Link to="/clients" className="text-gray-400 hover:text-gray-600 mt-1.5" title="Back to Clients"><ArrowLeft size={20} /></Link>
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-400">Client overview</div>
+            <div className="text-[11px] font-semibold text-gray-400">Client overview</div>
             <h1 className="text-2xl font-semibold text-charcoal">{client.name}</h1>
             <div className="flex flex-wrap items-center gap-3 mt-1.5 text-sm text-gray-500">
               <span>{client.abbreviation}</span>
@@ -236,7 +236,7 @@ export default function ClientOverview() {
                       <div className="border-t border-gray-100 px-4 py-3 grid grid-cols-1 lg:grid-cols-2 gap-6">
                         {/* Work */}
                         <div>
-                          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-2">Work in these months</h3>
+                          <h3 className="text-[11px] font-semibold text-gray-400 mb-2">Work in these months</h3>
                           {r.okrPeriods.length === 0 ? (
                             <p className="text-xs text-gray-400 italic">No SEO plan period overlaps this review.</p>
                           ) : (
@@ -272,7 +272,7 @@ export default function ClientOverview() {
 
                         {/* Movement */}
                         <div>
-                          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-2 inline-flex items-center gap-1">
+                          <h3 className="text-[11px] font-semibold text-gray-400 mb-2 inline-flex items-center gap-1">
                             Pages that moved
                             <Hint>Average position across each page's tracked keywords, compared with the previous review. Pages in priority hubs are flagged.</Hint>
                           </h3>

@@ -195,7 +195,7 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
                           <span className="text-gray-400 shrink-0">{kept}{kept !== s.count ? ` of ${s.count}` : ''} page{s.count === 1 ? '' : 's'}</span>
                         </label>
                         {s.key !== '' && !excluded.has(s.key) && (
-                          <label className={cn('flex items-center gap-1 text-[10px] uppercase tracking-wider cursor-pointer shrink-0', postSections.has(s.key) ? 'text-charcoal' : 'text-gray-400')}>
+                          <label className={cn('flex items-center gap-1 text-[10px] cursor-pointer shrink-0', postSections.has(s.key) ? 'text-charcoal' : 'text-gray-400')}>
                             <input type="checkbox" checked={postSections.has(s.key)} onChange={() => toggle(setPostSections, s.key)} className="accent-[#E8806A]" /> posts
                           </label>
                         )}

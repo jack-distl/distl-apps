@@ -319,7 +319,7 @@ export function NewVersionModal({ open, onClose, sitemap, existingVersion, userN
 
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-[10px] uppercase tracking-wider text-gray-400">
+              <tr className="text-[10px] text-gray-400">
                 <th className="text-left font-semibold pb-1">File</th>
                 <th className="text-right font-semibold pb-1">Rows</th>
                 <th className="text-right font-semibold pb-1">Matched</th>

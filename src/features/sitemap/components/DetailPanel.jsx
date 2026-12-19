@@ -18,7 +18,7 @@ function Section({ label, hint, children, className }) {
   return (
     <div className={cn('pt-4 mt-4 border-t border-gray-100', className)}>
       <div className="flex items-center justify-between mb-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{label}</span>
+        <span className="text-[11px] font-semibold text-gray-400">{label}</span>
         {hint && <span className="text-[11px] text-gray-400">{hint}</span>}
       </div>
       {children}
@@ -43,7 +43,7 @@ function TemplateOutline({ template, values, onOpen }) {
   if (!template || !sections.length) {
     return (
       <div className="rounded-lg border-2 border-dashed border-gray-200 px-4 py-8 text-center">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-300">Page wireframe will be added here</p>
+        <p className="text-[11px] font-semibold text-gray-300">Page wireframe will be added here</p>
         <p className="mt-1 text-xs text-gray-400">{template ? 'This template has no sections yet.' : 'Choose a template above.'}</p>
       </div>
     )
@@ -154,7 +154,7 @@ export function DetailPanel({ sitemap, version, page, onClose, onJumpTemplate, o
           ) : (
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-[10px] uppercase tracking-wider text-gray-400">
+                <tr className="text-[10px] text-gray-400">
                   <th className="text-left font-semibold pb-1.5">Query</th>
                   <th className="text-right font-semibold pb-1.5">Clicks</th>
                   <th className="text-right font-semibold pb-1.5">Imp.</th>
@@ -225,7 +225,7 @@ export function DetailPanel({ sitemap, version, page, onClose, onJumpTemplate, o
       <div className="flex items-start justify-between gap-3">
         {/* Status and post type belong to SEO Foundations (the planning version) */}
         {isReview ? (
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 pt-1">{versionPeriodLabel(version) || version?.name}</div>
+          <div className="text-[11px] font-semibold text-gray-400 pt-1">{versionPeriodLabel(version) || version?.name}</div>
         ) : readOnly ? (
           <div className="pt-1"><StatusChip status={page.status} /></div>
         ) : (
@@ -244,7 +244,7 @@ export function DetailPanel({ sitemap, version, page, onClose, onJumpTemplate, o
                 key={t}
                 type="button"
                 onClick={() => updatePage(page.id, { post_type: t }, { immediate: true })}
-                className={cn('px-1.5 py-0.5 uppercase tracking-wider', (page.post_type || 'page') === t ? 'bg-charcoal text-white' : 'text-gray-400 hover:bg-gray-50')}
+                className={cn('px-1.5 py-0.5', (page.post_type || 'page') === t ? 'bg-charcoal text-white' : 'text-gray-400 hover:bg-gray-50')}
                 title="WordPress post type"
               >
                 {t}
@@ -318,7 +318,7 @@ export function DetailPanel({ sitemap, version, page, onClose, onJumpTemplate, o
               {groupTargets.map(t => <SelectItem key={t.id} value={t.id}>{t.name} <span className="text-gray-400 font-mono">{t.url}</span></SelectItem>)}
             </SelectContent>
           </Select>
-          {page.group_parent_id && <span className="text-[10px] uppercase tracking-wider text-gray-400">grouped</span>}
+          {page.group_parent_id && <span className="text-[10px] text-gray-400">grouped</span>}
         </div>
       )}
 

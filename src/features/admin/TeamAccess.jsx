@@ -211,7 +211,7 @@ export default function TeamAccess() {
               if (!feats.length) return null
               return [
                 <tr key={group.id} className="bg-cream/60">
-                  <td colSpan={2 + sorted.length} className="sticky left-0 px-4 py-2 text-[11px] uppercase tracking-wider text-gray-400 font-medium">{group.label}</td>
+                  <td colSpan={2 + sorted.length} className="sticky left-0 px-4 py-2 text-[11px] text-gray-400 font-medium">{group.label}</td>
                 </tr>,
                 ...feats.map(f => (
                   <tr key={f.key} className="border-t border-gray-50">

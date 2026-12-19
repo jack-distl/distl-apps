@@ -126,7 +126,7 @@ function ClientList({ pathname, onClose, collapsed }) {
     <div className="px-3 pb-2 flex flex-col h-full min-h-0">
       {examples.length > 0 && (
         <div className="mb-2 shrink-0 border-b border-white/10 pb-2">
-          <p className="px-3 pb-0.5 text-[10px] font-medium uppercase tracking-wide text-white/30" title={EXAMPLE_LINE}>{EXAMPLE_LABEL}</p>
+          <p className="px-3 pb-0.5 text-[10px] font-medium text-white/30" title={EXAMPLE_LINE}>{EXAMPLE_LABEL}</p>
           <ul className="space-y-0.5">{examples.map(row)}</ul>
         </div>
       )}

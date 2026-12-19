@@ -410,7 +410,7 @@ function TemplateCard({ template: t, index, templates, used, highlighted, cardRe
             </Select>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] uppercase tracking-wider text-gray-400 mr-1">Used by {used.length} page{used.length === 1 ? '' : 's'}</span>
+            <span className="text-[10px] text-gray-400 mr-1">Used by {used.length} page{used.length === 1 ? '' : 's'}</span>
             {used.slice(0, 8).map(p => (
               <button
                 key={p.id}

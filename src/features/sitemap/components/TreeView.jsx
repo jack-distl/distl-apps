@@ -167,7 +167,7 @@ export function TreeView({ sitemap, version, selectedPageId, onSelectPage, onAdd
                 return (
                   <motion.div key={root.id} variants={fadeUp} className={cn('shrink-0 relative rounded-xl', root.is_priority ? 'w-[19rem] bg-coral-50/40 ring-1 ring-coral/20 p-2' : 'w-72')}>
                     <Connector index={index} />
-                    {root.is_priority && <div className="text-[10px] font-semibold uppercase tracking-wider text-coral mb-1.5 pl-1">Priority hub</div>}
+                    {root.is_priority && <div className="text-[10px] font-semibold text-coral mb-1.5 pl-1">Priority hub</div>}
                     <MovableCard
                       page={root}
                       selected={root.id === selectedPageId}
@@ -224,7 +224,7 @@ export function TreeView({ sitemap, version, selectedPageId, onSelectPage, onAdd
             {/* Functional column (hidden entirely when filtering to keyword focus) */}
             {!filters.hideNoKeyword && (visibleFunctional.length > 0 || (!filters.priorityOnly && !readOnly)) && (
               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="w-72 shrink-0 relative ml-4 pl-4 border-l border-dashed border-gray-300">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-2">Functional</div>
+                <div className="text-[10px] font-semibold text-gray-400 mb-2">Functional</div>
                 <div className="space-y-2">
                   {visibleFunctional.map(p => {
                     const fi = functional.indexOf(p)

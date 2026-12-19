@@ -92,7 +92,7 @@ export function DynamicFieldsModal({ open, onClose, sitemap, onSave }) {
                 </div>
                 <p className="mt-1.5 text-xs text-gray-600">{f.source}</p>
                 <div className="mt-1.5 rounded-md bg-gray-50 px-2.5 py-1.5 text-xs text-charcoal">
-                  <span className="mr-1 text-[10px] uppercase tracking-wider text-gray-400">On {sample?.name || 'this page'}:</span>
+                  <span className="mr-1 text-[10px] text-gray-400">On {sample?.name || 'this page'}:</span>
                   <Example value={values[key]} />
                 </div>
                 {key === 'main categories' && (
@@ -113,7 +113,7 @@ export function DynamicFieldsModal({ open, onClose, sitemap, onSave }) {
 
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Your own fields</span>
+            <span className="text-[11px] font-semibold text-gray-400">Your own fields</span>
             <button type="button" onClick={() => setDraft(d => ({ ...d, custom: [...(d.custom || []), { id: rid(), name: '', type: 'pages', pages: [], text: '' }] }))} className="inline-flex items-center gap-1 text-xs text-coral hover:text-coral-dark">
               <Plus size={12} /> Add a field
             </button>
