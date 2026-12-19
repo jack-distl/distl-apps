@@ -222,7 +222,9 @@ Everything the WordPress build (`DistlDev/distl-app-wp`) had now lives here, its
 - **Client stages**: `clients.stage` is prospect, active or past; `is_active` follows it
 - **Example client** (`lib/exampleClient.js`, `clients.is_example`): Saltbrook Homes, made up, above Clients in the sidebar and out of every list and count. Admins can put it back as shipped from the line above its tabs (`lib/exampleReset.js`)
 - **Uploads** (Blueprint and plan visuals) go to the public Supabase Storage bucket `attachments` (`lib/storage.js`); rows keep `storage_path`
-- **Tests**: `pnpm test` runs the sitemap tests plus the Blueprint, plans, routes, Results, Example and plan hours / Monday checks (`scripts/*.test.mjs`)
+- **Retainers and processes** (`/processes`, `/processes/:key`, `features/processes/`, `lib/processLibrary.js`, `hooks/useProcesses.js`): one page per retainer service (SEO, Google Ads, Paid social, Organic social, Email) plus Every client (rate and buffers, onboarding, adding a service, communication, offboarding), brought across from Monday in December 2026 (the "<Service> - Retainer Pricing & Workflow" docs in workspace 173018 and Andy's roadmap and off-boarding boards, linked at the foot of each page). Client emails show with Copy and Open as a draft (a `mailto:` link, so it opens in Outlook), with [Business name] and [Your name] filled in from the platform. **Process** on the SEO plan, every plan and each line of the Overview opens the service's page over the plan. Only admins edit: a section is edited in place, the page is saved whole to `process_pages` and laid over the shipped one by key; Put back as shipped deletes the row. Web and branding are left out on purpose. Never shown to clients (hidden in Client view). Written in a small Markdown (`lib/miniMarkdown.js`): `##`/`###`, `-` bullets, `1.` steps, `**bold**`, links and pipe tables. The buffers (ad hoc 10%, account management 5%, offsite 5%) are baselines to push and pull per client, and the SEO plan's and plans' hints say so
+- **Onboarding checklists** (`features/hub/ClientChecklists.jsx`, `lib/checklists.js`, `hooks/useClientChecklists.js`): on the client Overview. Adding a client asks which services they're starting on (optional): those go on the Blueprint as running and an onboarding checklist starts with the Every client onboarding steps plus each service's Set-up steps. Adding a service from the + on the tabs starts a short one (Adding a service plus that service's Set-up). Or Start a checklist on the Overview. The items are the numbered steps of those sections, copied into the checklist when it starts (`client_checklists`, so a later page edit doesn't change one under way); ticks keep who and when. Feature `onboarding`
+- **Tests**: `pnpm test` runs the sitemap tests plus the Blueprint, plans, routes, Results, Example, plan hours / Monday and processes checks (`scripts/*.test.mjs`)
 
 ### Future App Ideas
 
@@ -283,6 +285,8 @@ blueprint_log, blueprint_snapshots, blueprint_notes, blueprint_library, blueprin
 service_plans (client_id, service, period, tier, goal, strategy, result, retainer, media_spend, settings, is_published),
 service_plan_items, service_plan_metrics, service_plan_log, service_plan_attachments (storage_path)
 platform_settings (setting_key, value jsonb)   -- Settings lists; admins write
+process_pages (key, title, sections jsonb, updated_by_name)   -- Retainers and processes edits (migration 029); admins write
+client_checklists (client_id, kind onboarding|service, services, groups jsonb, ticks jsonb, started_by, completed_at)   -- migration 029
 wp_archive (table_name, rows jsonb)   -- every WordPress table as exported on the move (migration 028), no policies: service role only
 ```
 
@@ -328,6 +332,7 @@ wp_archive (table_name, rows jsonb)   -- every WordPress table as exported on th
 /clients/:client/results    # Results
 /paid-media/:client/:service, /social/:client, /email/:client   # Plans
 /blueprint/library    # Blueprint library and starting points
+/processes            # Retainers and processes (/processes/:key for one page)
 /settings             # Settings: lists and wording
 /admin/access         # Team access: who sees which features (admins only)
 ```

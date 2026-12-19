@@ -1,0 +1,74 @@
+// Tests for Retainers and processes (src/lib/processLibrary.js), the little
+// Markdown reader they're written in (src/lib/miniMarkdown.js) and the
+// onboarding checklists built from them (src/lib/checklists.js).
+//
+//   node scripts/processes.test.mjs
+
+const lib = await import('../src/lib/processLibrary.js')
+const md = await import('../src/lib/miniMarkdown.js')
+const cl = await import('../src/lib/checklists.js')
+
+let failures = 0
+const check = (c, msg) => { console.log(`  ${c ? 'ok  ' : 'FAIL'} ${msg}`); if (!c) failures++ }
+
+console.log('Library')
+check(lib.PROCESS_KEYS[0] === 'general', 'General is the first page')
+check(new Set(lib.PROCESS_KEYS).size === lib.PROCESS_KEYS.length, 'page keys are unique')
+for (const p of lib.PROCESS_PAGES) {
+  const ids = p.sections.map(s => s.id)
+  check(new Set(ids).size === ids.length, `${p.key}: section ids are unique`)
+  check(p.sections.every(s => s.title && s.body?.trim()), `${p.key}: every section has a title and text`)
+  check(p.sections.filter(s => s.email).every(s => s.subject), `${p.key}: every email has a subject`)
+  check(p.sections.every(s => !/\[(Client name|Your Name)\]/.test(s.body)), `${p.key}: placeholders use the shared names`)
+}
+for (const s of cl.CHECKLIST_SERVICES) {
+  const key = lib.processKeyForService(s.id)
+  check(!!key, `${s.label} has a process page`)
+  check(!!lib.getProcessPage(key)?.sections.find(x => x.id === 'setup'), `${s.label} page has Set-up steps`)
+}
+check(lib.processKeyForService('web') === null, 'no page for a service we left out')
+
+console.log('Emails')
+const filled = lib.fillEmail('Hi [Contact name], about [Business name]. Cheers, [Your name]', { client: { name: 'Swan River' }, user: { name: 'Jack' } })
+check(filled === 'Hi [Contact name], about Swan River. Cheers, Jack', 'fills the business and your name, leaves the rest')
+check(lib.fillEmail('[Business name]', {}) === '[Business name]', 'leaves a field it does not know')
+const href = lib.mailtoHref({ subject: 'Hello & welcome', body: 'Line one\nLine two' })
+check(href.startsWith('mailto:?subject=Hello%20%26%20welcome&body='), 'mailto encodes the subject')
+check(href.includes('Line%20one%0D%0ALine%20two') || href.includes('Line%20one%0ALine%20two'), 'mailto keeps line breaks')
+
+console.log('Markdown')
+const blocks = md.parseBlocks('## Head\n\nSome **bold** text.\n\n- one\n- two\n\n1. first\n2. second\n\n| a | b |\n| - | - |\n| 1 | 2 |')
+check(blocks.map(b => b.type).join(',') === 'h2,p,ul,ol,table', 'reads headings, paragraphs, lists and tables')
+check(md.parseInline('a **b** [c](https://x.y)').some(t => t.type === 'link' || t.href), 'reads links')
+check(md.plainText('**Bold** and [a link](https://x.y)') .includes('Bold') && !md.plainText('**Bold**').includes('**'), 'plain text drops the marks')
+const steps = md.stepsOf('### First\n1. Do a\n2. Do b\n\n### Second\n1. Do c')
+check(steps.length === 2 && steps[0].items.length === 2 && steps[1].title === 'Second', 'steps group under their headings')
+check(steps[0].items[0].id === md.slugify('Do a'), 'step ids come from their text')
+
+console.log('Checklists')
+const pages = lib.PROCESS_PAGES
+const empty = cl.buildChecklistGroups('onboarding', [], pages)
+check(empty.length > 0 && empty.every(g => g.items.length), 'a new client with no services still gets the general steps')
+for (const s of cl.CHECKLIST_SERVICES) {
+  const groups = cl.buildChecklistGroups('service', [s.id], pages)
+  check(groups.some(g => g.title.startsWith(s.label)), `adding ${s.label} gives its set-up steps`)
+  const ids = groups.flatMap(g => g.items.map(i => i.id))
+  check(new Set(ids).size === ids.length, `adding ${s.label}: item ids are unique`)
+}
+const both = cl.buildChecklistGroups('onboarding', ['seo', 'google_ads'], pages)
+check(both.some(g => g.title.startsWith('SEO')) && both.some(g => g.title.startsWith('Google Ads')), 'two services, both sets of steps')
+const row = cl.newChecklistRow({ id: 'x', clientId: 'c', kind: 'service', services: ['email'], pages, actor: { name: 'Jack' } })
+const total = cl.checklistProgress(row).total
+check(total > 0 && cl.checklistProgress(row).done === 0, 'a new checklist starts with nothing ticked')
+const allTicked = { ...row, ticks: Object.fromEntries(row.groups.flatMap(g => g.items.map(i => [i.id, { by: 'Jack' }]))) }
+check(cl.checklistProgress(allTicked).complete, 'all ticked is complete')
+check(cl.checklistTitle({ kind: 'onboarding', services: ['seo'] }) === 'New client onboarding: SEO', 'onboarding title names the services')
+
+console.log('Edits')
+const edited = lib.mergeProcessPage(lib.getProcessPage('email'), { sections: [{ id: 'setup', title: 'Set-up', body: '1. Only step' }], updated_by_name: 'Jack', updated_at: '2026-12-19' })
+check(edited.edited && edited.updatedBy === 'Jack' && edited.sections.length === 1, 'a saved edit lays over the shipped page')
+const g = cl.buildChecklistGroups('service', ['email'], [lib.getProcessPage('general'), edited])
+check(g.some(x => x.items.some(i => i.text === 'Only step')), 'an edited page flows into new checklists')
+
+console.log(failures ? `\n${failures} failed` : '\nAll passed')
+process.exit(failures ? 1 : 0)
