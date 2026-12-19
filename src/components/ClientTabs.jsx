@@ -49,10 +49,13 @@ export function ClientTabs({ client, className }) {
   // stay under the header as the page scrolls, so you never have to go back
   // to the top to move around.
   return (
-    <div ref={band} className="sticky top-14 z-20 -mx-2 -mt-3 mb-6 bg-cream px-2 pt-3 print:static print:m-0 print:p-0">
-      {isExample(client) && <ExampleLine canReset={!clientView && isAdmin} />}
-      {nav}
-      <div id={TOOLBAR_SLOT} className="flex flex-wrap items-center justify-end gap-2 py-3 empty:hidden print:hidden" />
+    <div ref={band} className="pointer-events-none sticky top-14 z-20 -mx-2 -mt-3 mb-6 print:static print:m-0">
+      {/* The tabs get a solid background; the page's tools float clear of it */}
+      <div className="pointer-events-auto bg-cream px-2 pt-3 print:p-0">
+        {isExample(client) && <ExampleLine canReset={!clientView && isAdmin} />}
+        {nav}
+      </div>
+      <div id={TOOLBAR_SLOT} className="flex flex-wrap items-center justify-end gap-2 px-2 py-3 empty:hidden print:hidden [&>*]:pointer-events-auto" />
     </div>
   )
 }
