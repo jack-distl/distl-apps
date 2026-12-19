@@ -1,33 +1,34 @@
 // POST /api/monday/push
-// Creates OKR key results as subitems under a chosen Monday parent item.
+// Creates a plan's tasks as subitems under a chosen Monday parent item, on the
+// board for the plan's service (see _lib/boards.js; today only the SEO plan's
+// SEO Project Management board).
 //
 // Body:
 //   {
+//     service: "seo",                                          // default seo
 //     parentItemId: "123456",
 //     period: { startMonth, startYear, endMonth, endYear },   // 1-based months
-//     tasks: [ { name, objectiveTitle, hours, sortIndex } ]   // pre-ordered by the frontend
+//     tasks: [ { name, objectiveTitle, hours, amHours, specialistHours, frequency, description, internalNotes } ],
+//     amPersonId, specialistPersonId,                         // optional (seoPersonId still accepted)
 //   }
 //
-// Maps each task to a subitem on board 1873344886:
-//   name    -> subitem name
-//   text    -> "Objective" column (objective title + scope detail)
-//   numbers2-> "Est. Hours" (AM + SEO total)
-//   timeline-> "Scheduled For" range, spaced evenly across the period's working days
-//   status_1-> "Scheduled"
-//   person  -> intentionally left unset (specialist not stored in the app)
-// The task's details and internal notes are posted as an update on the
-// subitem, so the specialist sees the brief in the conversation.
+// Each task becomes a subitem with its name, estimated hours (AM + specialist),
+// a Scheduled For range, the board's "Scheduled" status, its frequency where
+// the board has one, and the AM and/or specialist assigned by the task's
+// hours. One-off tasks land on single working days spread evenly across the
+// period; recurring tasks (weekly, monthly, quarterly) span the whole period.
+// What the task is for (objective, campaign, channel) goes in the Objective
+// column on the SEO board, and in the update on the others. The task's
+// details and internal notes are posted as an update on the subitem.
+//
+// A task whose name is already a subitem under the parent is skipped, so a
+// second push never doubles up.
 
 import { MondayClient } from './_lib/monday-client.js'
+import { boardFor } from './_lib/boards.js'
 import { requireUser } from '../_lib/auth.js'
 
-// Subitem board column ids (SEO Project Management subitems board 1873344886).
-const COL_OBJECTIVE = 'text'
-const COL_EST_HOURS = 'numbers2'
-const COL_TIMELINE = 'timeline'
-const COL_STATUS = 'status_1'
-const COL_ASSIGNEE = 'person'
-const DEFAULT_STATUS_LABEL = 'Scheduled'
+const RECURRING = new Set(['weekly', 'monthly', 'quarterly'])
 
 export default async function handler(req, res) {
   if (!(await requireUser(req, res))) return
@@ -36,8 +37,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { parentItemId, period, tasks, amPersonId, seoPersonId } = req.body || {}
+    const { service, parentItemId, period, tasks, amPersonId } = req.body || {}
+    const specialistPersonId = req.body?.specialistPersonId || req.body?.seoPersonId
+    const board = boardFor(service)
 
+    if (!board) return res.status(400).json({ error: 'Unknown service' })
     if (!parentItemId) {
       return res.status(400).json({ error: 'parentItemId is required' })
     }
@@ -48,35 +52,25 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'period with start/end month+year is required' })
     }
 
-    const schedule = buildSchedule(period, tasks.length)
     const client = new MondayClient()
 
+    // What is already under the client on Monday: those are skipped.
+    let existing = new Set()
+    try {
+      existing = await client.listSubitemNames(parentItemId)
+    } catch (err) {
+      // Not fatal: without the list the push just cannot skip duplicates.
+      console.warn('Could not read existing subitems:', err.message)
+    }
+
+    const plan = planSubitems(board, period, tasks, { amPersonId, specialistPersonId, existing })
     const results = []
     const errors = []
+    const skipped = plan.filter(p => p.skip).map(p => p.task.name)
 
-    // Sequential creation to respect Monday's complexity/rate limits (trial volumes are small).
-    for (let i = 0; i < tasks.length; i++) {
-      const task = tasks[i]
-      const { from, to } = schedule[i]
-      const columnValues = {
-        [COL_OBJECTIVE]: task.objectiveTitle || '',
-        [COL_EST_HOURS]: String(Number(task.hours) || 0),
-        [COL_TIMELINE]: { from, to },
-        [COL_STATUS]: { label: DEFAULT_STATUS_LABEL },
-      }
-
-      // Assign people on the subitem's "Assigned To" column based on the task's time mix:
-      // AM person if it has AM hours, SEO person if it has SEO hours, both if both.
-      const assignees = []
-      if (amPersonId && Number(task.amHours) > 0) assignees.push(amPersonId)
-      if (seoPersonId && Number(task.seoHours) > 0) assignees.push(seoPersonId)
-      const uniqueAssignees = [...new Set(assignees)]
-      if (uniqueAssignees.length > 0) {
-        columnValues[COL_ASSIGNEE] = {
-          personsAndTeams: uniqueAssignees.map(id => ({ id: Number(id), kind: 'person' })),
-        }
-      }
-
+    // Sequential creation to respect Monday's complexity/rate limits.
+    for (const { task, columnValues, skip } of plan) {
+      if (skip) continue
       try {
         const subitemId = await client.createSubitem({
           parentItemId,
@@ -86,7 +80,7 @@ export default async function handler(req, res) {
 
         // Brief the specialist in the subitem's updates. A failure here must
         // not lose the subitem, so it is reported separately.
-        const body = buildUpdateBody(task)
+        const body = buildUpdateBody(task, { withFor: !board.columns.objective })
         let updatePosted = false
         if (subitemId && body) {
           try {
@@ -107,10 +101,12 @@ export default async function handler(req, res) {
 
     res.json({
       success: errors.length === 0,
+      board: board.label,
       parentItemId: String(parentItemId),
       created: results.length,
       updatesPosted: results.filter(r => r.updatePosted).length,
-      failed: errors.length,
+      skipped,
+      failed: errors.filter(e => !e.created).length,
       results,
       errors,
     })
@@ -120,11 +116,55 @@ export default async function handler(req, res) {
   }
 }
 
+// ─── Subitems ───────────────────────────────────────────────
+// Turn the tasks into column values for one board. Pure, so the tests can
+// check every board's mapping without Monday.
+export function planSubitems(board, period, tasks, { amPersonId, specialistPersonId, existing = new Set() } = {}) {
+  const cols = board.columns
+  const span = periodSpan(period)
+  const oneOffs = tasks.filter(t => !RECURRING.has(t.frequency))
+  const schedule = buildSchedule(period, oneOffs.length)
+  let o = 0
+
+  return tasks.map(task => {
+    const recurring = RECURRING.has(task.frequency)
+    const when = recurring ? span : schedule[o++]
+    const amHours = Number(task.amHours) || 0
+    const specialistHours = Number(task.specialistHours ?? task.seoHours) || 0
+    const hours = Number(task.hours) || amHours + specialistHours
+
+    const columnValues = {
+      [cols.hours]: String(hours),
+      [cols.timeline]: { from: when.from, to: when.to },
+      [cols.status]: { label: board.statusLabel },
+    }
+    if (cols.objective) columnValues[cols.objective] = task.objectiveTitle || ''
+
+    const freqLabel = board.freqLabels?.[task.frequency || 'once']
+    if (cols.freq && freqLabel && task.frequency) columnValues[cols.freq] = { label: freqLabel }
+
+    // AM if the task has AM hours, the specialist if it has specialist hours, both if both.
+    const assignees = []
+    if (amPersonId && amHours > 0) assignees.push(amPersonId)
+    if (specialistPersonId && specialistHours > 0) assignees.push(specialistPersonId)
+    const unique = [...new Set(assignees)]
+    if (cols.assignee && unique.length) {
+      columnValues[cols.assignee] = { personsAndTeams: unique.map(id => ({ id: Number(id), kind: 'person' })) }
+    }
+
+    const skip = existing.has(String(task.name || '').trim())
+    return { task, columnValues, skip }
+  })
+}
+
 // ─── Update body ────────────────────────────────────────────
-// Monday renders updates as HTML. Both fields are optional; when neither is
-// filled in no update is posted at all.
-export function buildUpdateBody(task) {
+// Monday renders updates as HTML. Every field is optional; when none is
+// filled in no update is posted at all. `withFor` adds what the task is for
+// (on boards with no Objective column).
+export function buildUpdateBody(task, { withFor = false } = {}) {
   const parts = []
+  const forWhat = withFor ? (task.objectiveTitle || '').trim() : ''
+  if (forWhat) parts.push(`<b>For:</b> ${escapeHtml(forWhat)}`)
   const details = (task.description || '').trim()
   const notes = (task.internalNotes || '').trim()
   if (details) parts.push(`<b>Details:</b> ${escapeHtml(details)}`)
@@ -171,6 +211,23 @@ export function buildSchedule(period, n) {
     const day = workingDays[idx]
     return { from: day, to: day }
   })
+}
+
+// The whole period as one range (first working day to last), for recurring tasks.
+export function periodSpan(period) {
+  const days = workingDays(period)
+  return { from: days[0], to: days[days.length - 1] }
+}
+
+function workingDays({ startMonth, startYear, endMonth, endYear }) {
+  const start = new Date(startYear, startMonth - 1, 1)
+  const end = new Date(endYear, endMonth, 0)
+  const days = []
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const dow = d.getDay()
+    if (dow >= 1 && dow <= 5) days.push(toIso(d))
+  }
+  return days.length ? days : [toIso(start)]
 }
 
 function toIso(date) {

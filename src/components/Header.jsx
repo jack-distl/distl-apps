@@ -1,7 +1,7 @@
-import { Menu, LogOut, User, Eye, EyeOff } from 'lucide-react'
+import { Menu, LogOut, User, Eye, EyeOff, Users } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { useClientView } from '../hooks/useClientView'
-import { Feature } from '../hooks/useAccess'
+import { Feature, useAccess } from '../hooks/useAccess'
 import { Avatar, AvatarFallback } from './ui/avatar'
 import {
   DropdownMenu,
@@ -42,10 +42,80 @@ export function ClientViewSwitch({ className }) {
   )
 }
 
+/**
+ * Team view, for admins only: draws the whole platform the way the team
+ * sees it (their Team access switches), to check what they can see or to
+ * show the team without logging in as someone else. Coral while it is on,
+ * with a strip under the header saying whose view it is.
+ */
+export function TeamViewSwitch({ className }) {
+  const { realIsAdmin, viewAs, setViewAs } = useAccess()
+  if (!realIsAdmin) return null
+  const on = !!viewAs
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => setViewAs(on ? '' : 'team')}
+      title={on ? 'Team view is on: you are seeing what the team sees. Click to go back to your admin view.' : 'See the platform exactly as the team sees it, with their Team access switches.'}
+      className={cn(
+        'inline-flex h-9 items-center gap-2 rounded-full border pl-3 pr-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink/50 focus-visible:ring-offset-2',
+        on ? 'border-pink bg-pink text-white hover:bg-pink-dark hover:border-pink-dark' : 'border-sage-line bg-white text-ink-soft hover:border-ink hover:text-ink',
+        className
+      )}
+    >
+      <Users size={15} />
+      <span className="hidden sm:inline">Team view</span>
+      <span className={cn('relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors', on ? 'bg-white/30' : 'bg-sage-deep')} aria-hidden="true">
+        <span className={cn('inline-block h-4 w-4 rounded-full bg-white shadow transition-transform', on ? 'translate-x-[18px]' : 'translate-x-0.5')} />
+      </span>
+    </button>
+  )
+}
+
+/** Under the header while Team view is on: whose view it is, pick one person, or go back. */
+function TeamViewStrip() {
+  const { realIsAdmin, viewAs, setViewAs, people } = useAccess()
+  if (!realIsAdmin || !viewAs) return null
+  const person = people.find(p => p.id === viewAs)
+  return (
+    <div className="bg-pink text-white text-sm px-4 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Users size={15} className="shrink-0" />
+      <span>
+        {person
+          ? <>You’re seeing what <strong>{person.name || person.email}</strong> sees.</>
+          : <>You’re seeing what the team sees: the Everyone switches in Team access.</>}
+      </span>
+      {people.length > 0 && (
+        <label className="inline-flex items-center gap-1.5">
+          <span className="text-white/80">View as</span>
+          <select
+            value={person ? person.id : 'team'}
+            onChange={e => setViewAs(e.target.value)}
+            className="h-7 rounded-md border border-white/60 bg-white/10 px-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-white/60 [&>option]:text-charcoal"
+          >
+            <option value="team">The team (Everyone)</option>
+            {people.map(p => <option key={p.id} value={p.id}>{p.name || p.email}</option>)}
+          </select>
+        </label>
+      )}
+      <button
+        type="button"
+        onClick={() => setViewAs('')}
+        className="ml-auto rounded-full border border-white px-3 py-0.5 text-sm font-medium hover:bg-white hover:text-pink transition-colors"
+      >
+        Back to admin view
+      </button>
+    </div>
+  )
+}
+
 export function Header({ onMenuToggle, user, onSignOut }) {
   const initials = user?.name?.split(' ').map(n => n[0]).join('') || '?'
 
   return (
+    <>
     <header className="sticky top-0 z-30 h-14 bg-white border-b border-border border-t-2 border-t-coral flex items-center justify-between px-4">
       <div className="flex items-center gap-3">
         <button
@@ -66,6 +136,7 @@ export function Header({ onMenuToggle, user, onSignOut }) {
       </div>
 
       <div className="flex items-center gap-3 sm:gap-4">
+      <TeamViewSwitch />
       <Feature name="client_view"><ClientViewSwitch /></Feature>
       {user && (
         <DropdownMenu>
@@ -98,5 +169,7 @@ export function Header({ onMenuToggle, user, onSignOut }) {
       )}
       </div>
     </header>
+    <TeamViewStrip />
+    </>
   )
 }

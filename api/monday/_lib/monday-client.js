@@ -49,24 +49,47 @@ export class MondayClient {
     return json.data
   }
 
-  // List parent items in the active-clients group of the SEO board.
-  // Returns [{ id, name }].
-  async listActiveClientItems({ boardId = SEO_BOARD_ID, groupId = ACTIVE_CLIENTS_GROUP_ID } = {}) {
+  // List parent items in the active-clients group(s) of a board.
+  // Returns [{ id, name }], in board order, group by group.
+  async listActiveClientItems({ boardId = SEO_BOARD_ID, groupId = ACTIVE_CLIENTS_GROUP_ID, groupIds } = {}) {
+    const ids = groupIds?.length ? groupIds : [groupId]
     const data = await this.query(
-      `query ($boardId: [ID!], $groupId: [String]) {
+      `query ($boardId: [ID!], $groupIds: [String]) {
         boards(ids: $boardId) {
-          groups(ids: $groupId) {
-            items_page(limit: 100) {
+          groups(ids: $groupIds) {
+            id
+            items_page(limit: 200) {
               items { id name }
             }
           }
         }
       }`,
-      { boardId: [boardId], groupId: [groupId] }
+      { boardId: [boardId], groupIds: ids }
     )
 
-    const items = data?.boards?.[0]?.groups?.[0]?.items_page?.items || []
-    return items.map(i => ({ id: String(i.id), name: i.name }))
+    const groups = data?.boards?.[0]?.groups || []
+    const ordered = ids.map(id => groups.find(g => g.id === id)).filter(Boolean)
+    const seen = new Set()
+    const items = []
+    for (const g of ordered) {
+      for (const i of g.items_page?.items || []) {
+        if (seen.has(String(i.id))) continue
+        seen.add(String(i.id))
+        items.push({ id: String(i.id), name: i.name })
+      }
+    }
+    return items
+  }
+
+  // The names of the subitems already under a parent item, so a push can
+  // skip what is already there. Returns a Set of trimmed names.
+  async listSubitemNames(parentItemId) {
+    const data = await this.query(
+      `query ($ids: [ID!]) { items(ids: $ids) { subitems { name } } }`,
+      { ids: [String(parentItemId)] }
+    )
+    const subs = data?.items?.[0]?.subitems || []
+    return new Set(subs.map(s => String(s.name || '').trim()))
   }
 
   // List active staff (non-guest, ACTIVE, not deleted, not view-only service accounts).

@@ -7,7 +7,6 @@ import { useSidebarCollapsed } from './hooks/useSidebarCollapsed'
 import { supabase } from './lib/supabase'
 import { cn } from './lib/utils'
 import { TemplateProvider } from './contexts/TemplateContext'
-import Dashboard from './features/hub/Dashboard'
 import Clients from './features/hub/Clients'
 import ClientOverview from './features/hub/ClientOverview'
 import OkrPlanner from './features/okr/OkrPlanner'
@@ -19,9 +18,11 @@ import ClientPage from './features/hub/ClientPage'
 import ServicePlanner from './features/planner/ServicePlanner'
 import LibraryManager from './features/blueprint/LibraryManager'
 import PlatformSettings from './features/settings/PlatformSettings'
+import ProcessesPage from './features/processes/ProcessesPage'
 import { PLANNER_ROUTE_APPS } from './lib/apps'
 import { TAB_FEATURES } from './lib/clientTools'
 import { AccessProvider, useAccess } from './hooks/useAccess'
+import AssistantDock from './components/assistant/AssistantDock'
 
 const pageTransition = {
   initial: { opacity: 0, y: 8 },
@@ -98,7 +99,7 @@ export default function App() {
             <AnimatePresence mode="wait">
               <motion.div key={location.pathname} {...pageTransition}>
                 <Routes location={location}>
-                  <Route path="/" element={<Dashboard />} />
+                  <Route path="/" element={<Navigate to="/clients" replace />} />
                   <Route path="/clients" element={<Clients />} />
                   <Route path="/clients/:clientRef" element={<ClientOverview />} />
                   <Route path="/clients/:clientRef/blueprint" element={<Gate feature="blueprint"><ClientPage /></Gate>} />
@@ -112,6 +113,8 @@ export default function App() {
                   <Route path="/blueprint" element={<Navigate to="/clients" replace />} />
                   <Route path="/blueprint/library" element={<Gate feature="blueprint_library"><LibraryManager /></Gate>} />
                   <Route path="/blueprint/:clientRef" element={<ToBlueprint />} />
+                  <Route path="/processes" element={<Gate feature="processes"><ProcessesPage /></Gate>} />
+                  <Route path="/processes/:key" element={<Gate feature="processes"><ProcessesPage /></Gate>} />
                   <Route path="/settings" element={<Gate feature="settings"><PlatformSettings /></Gate>} />
                   {PLANNER_ROUTE_APPS.map(app => (
                     <Route key={app.id} path={app.href}>
@@ -128,6 +131,7 @@ export default function App() {
             </AnimatePresence>
           </main>
         </div>
+        <AssistantDock />
       </div>
     </TemplateProvider>
     </AccessProvider>

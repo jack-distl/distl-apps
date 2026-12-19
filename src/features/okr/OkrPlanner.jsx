@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { UndoToast } from '../../components/UndoToast'
 import { ClientEditModal } from '../../components/ClientEditModal'
-import { MondayPushModal } from './components/MondayPushModal'
+import { MondayPushModal } from '../../components/MondayPushModal'
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs'
 import { Badge } from '../../components/ui/badge'
 import {
@@ -19,7 +19,7 @@ import ClientView from './ClientView'
 import FutureTasks, { FutureTaskPicker, UNCATEGORISED } from './FutureTasks'
 import { PageLinkPicker } from './components/PageLinkPicker'
 import { fetchClientSitemapPages } from '../../hooks/useSitemapData'
-import { Hint, Stat, StatRow, AddTile, SortableList, SortableItem, DragHandle, DragPreview, PeriodPills, periodOrder } from '../../components'
+import { Hint, Stat, StatRow, AddTile, SortableList, SortableItem, DragHandle, DragPreview, PeriodPills, periodOrder, ClientToolbar } from '../../components'
 import { useClientRoute } from '../../hooks'
 import { useClientView } from '../../hooks/useClientView'
 import { useAccess } from '../../hooks/useAccess'
@@ -31,6 +31,7 @@ import {
 import { clientPath } from '../../lib/clientRoutes'
 import { useClientRetainers } from '../../hooks/useClientRetainers'
 import { useOkrData } from '../../hooks/useOkrData'
+import { ProcessButton } from '../processes/ProcessButton'
 import { useFutureTasks } from '../../hooks/useFutureTasks'
 import { useTemplates } from '../../contexts/TemplateContext'
 import { SCOPE_OPTIONS, TEMPLATE_CATEGORIES } from '../../lib/taskLibrary'
@@ -88,7 +89,7 @@ export default function OkrPlanner() {
   // ─── Data from Supabase ──────────────────────────────────
   const {
     periods, setPeriods, loading, error, saving,
-    savePeriod, setPublished, removePeriod, refetch,
+    savePeriod, removePeriod, refetch,
   } = useOkrData(clientId)
 
   const { seoRetainer: clientSeoRetainer } = useClientRetainers(clientId)
@@ -111,7 +112,8 @@ export default function OkrPlanner() {
   const { clientView: isClientView } = useClientView()
   const [viewMode, setViewMode] = useState('internal')
   const [selectedPeriodId, setSelectedPeriodId] = useState(null)
-  const [collapsedObjectives, setCollapsedObjectives] = useState({})
+  // Objectives open on a click: every page starts with the overview (the house rule), so the task lists start folded.
+  const [openObjectives, setOpenObjectives] = useState({})
   // Client view keeps its own period, so peeking at it never moves the one being edited
   const [clientPeriodId, setClientPeriodId] = useState(null)
   const [confirmDeletePeriod, setConfirmDeletePeriod] = useState(null)
@@ -132,7 +134,6 @@ export default function OkrPlanner() {
   // objectives then use the free-text scope detail alone.
   const [sitemapPages, setSitemapPages] = useState(null)
   const [linkingObjectiveId, setLinkingObjectiveId] = useState(null)
-  const [pushedPeriodIds, setPushedPeriodIds] = useState(() => new Set())
   // Future tasks tab: the Add objective modal (null = closed; category may be
   // null for "no preset") and the Add task modal's objective.
   const [futureAdd, setFutureAdd] = useState(null)
@@ -148,7 +149,7 @@ export default function OkrPlanner() {
     if (periods.length > 0 && !selectedPeriodId) {
       const wanted = wantedPeriodId && periods.find(p => p.id === wantedPeriodId)
       setSelectedPeriodId(wanted ? wanted.id : periods[0].id)
-      if (wanted?.isPublished) setClientPeriodId(wanted.id)
+      if (wanted) setClientPeriodId(wanted.id)
     }
   }, [periods, selectedPeriodId, wantedPeriodId])
 
@@ -263,7 +264,8 @@ export default function OkrPlanner() {
   const currentPeriod = periods.find(p => p.id === selectedPeriodId) || null
 
   // Client view shows shared periods only; it keeps its own selection
-  const sharedPeriods = periods.filter(p => p.isPublished)
+  // Client view shows every period: the header's Client view switch is the one control.
+  const sharedPeriods = periods
   const clientPeriod = sharedPeriods.find(p => p.id === clientPeriodId)
     || sharedPeriods.find(p => p.id === selectedPeriodId)
     || sharedPeriods[0] || null
@@ -394,6 +396,7 @@ export default function OkrPlanner() {
         ? { ...p, objectives: [...p.objectives, objective] }
         : p
     ))
+    setOpenObjectives(prev => ({ ...prev, [objective.id]: true }))
     setShowAddObjectiveModal(false)
     triggerDebouncedSave(periodId)
   }, [setPeriods, triggerDebouncedSave])
@@ -526,7 +529,7 @@ export default function OkrPlanner() {
   }, [setPeriods, triggerDebouncedSave])
 
   const toggleCollapse = useCallback((objectiveId) => {
-    setCollapsedObjectives(prev => ({
+    setOpenObjectives(prev => ({
       ...prev,
       [objectiveId]: !prev[objectiveId],
     }))
@@ -668,16 +671,9 @@ export default function OkrPlanner() {
 
   const openMondayPush = useCallback(() => {
     if (!currentPeriod) return
-    // Duplicate-push guard: Monday subitems aren't idempotent, so warn if this
-    // period was already pushed in the current session.
-    if (pushedPeriodIds.has(currentPeriod.id)) {
-      const again = window.confirm(
-        'This period was already pushed to Monday in this session. Pushing again will create duplicate subitems. Continue?'
-      )
-      if (!again) return
-    }
+    // No duplicate guard needed here: the push skips tasks already under the client on Monday.
     setShowMondayPush(true)
-  }, [currentPeriod, pushedPeriodIds])
+  }, [currentPeriod])
 
   // ─── Guard: client list still loading (the URL names the client) ──
 
@@ -770,10 +766,13 @@ export default function OkrPlanner() {
         </div>
       )}
 
-      {/* Header. In Client view the report carries the name and period, so only the tabs stay. */}
+      {/* Header. In Client view the report carries the name and period, so only the tabs stay.
+          Everything above the period pills sits in the sticky band under the tabs (ClientToolbar),
+          with no background of its own, so it follows you down the page. */}
       <ClientTabs client={client} />
       {!isClientView && (
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+      <ClientToolbar>
+      <div className="!pointer-events-none flex w-full flex-col sm:flex-row sm:items-center justify-between gap-4 [&>*]:pointer-events-auto">
         <div className="flex items-center gap-3">
           <button onClick={() => guardedNavigate(clientPath('clients', client))} className="text-ink-faint hover:text-ink-soft" aria-label={`Back to ${client.name}`}>
             <ArrowLeft size={20} />
@@ -814,6 +813,7 @@ export default function OkrPlanner() {
         </div>
 
         <div className="flex items-center gap-3">
+          <ProcessButton service="seo" client={client} />
           {/* View Toggle — shadcn Tabs */}
           <Tabs value={viewMode} onValueChange={setViewMode}>
             <TabsList>
@@ -841,24 +841,11 @@ export default function OkrPlanner() {
                 <Upload size={16} />
                 Push to Monday
               </button>}
-              <SharedSwitch
-                on={!!currentPeriod.isPublished}
-                onChange={newVal => {
-                  setPeriods(prev => prev.map(p =>
-                    p.id === currentPeriod.id ? { ...p, isPublished: newVal } : p
-                  ))
-                  setPublished(currentPeriod.id, newVal).catch(err => {
-                    console.error('Failed to change sharing:', err)
-                    setPeriods(prev => prev.map(p =>
-                      p.id === currentPeriod.id ? { ...p, isPublished: !newVal } : p
-                    ))
-                  })
-                }}
-              />
             </>
           )}
         </div>
       </div>
+      </ClientToolbar>
       )}
 
       {/* ── Future Tasks ───────────────────────────────────── */}
@@ -888,9 +875,9 @@ export default function OkrPlanner() {
               />
             ) : (
               <div className="text-center py-20 bg-white rounded-3xl border border-sage-line max-w-lg mx-auto">
-                <h3 className="text-lg font-medium text-ink mb-2">Nothing shared with the client yet</h3>
+                <h3 className="text-lg font-medium text-ink mb-2">No periods yet</h3>
                 <p className="text-ink-soft text-sm">
-                  Turn Client view off and switch on "Shared with client" for a period.
+                  Turn Client view off to plan the first period.
                 </p>
               </div>
             )}
@@ -913,13 +900,13 @@ export default function OkrPlanner() {
         </div>
       )}
 
-      {/* The periods, oldest to newest, with the next one on the end */}
-      <div className="flex flex-wrap items-center gap-3 mb-6">
+      {/* The periods, oldest to newest, with the next one on the end. They stick with the header. */}
+      <ClientToolbar>
+      <div className="!pointer-events-none flex w-full flex-wrap items-center gap-3 [&>*]:pointer-events-auto">
         <PeriodPills
           periods={[...visiblePeriods].sort((a, b) => periodOrder(a) - periodOrder(b)).map(p => ({
             id: p.id,
             label: getPeriodLabel(p.startMonth, p.startYear, p.endMonth, p.endYear),
-            note: p.isPublished ? null : 'not shared',
           }))}
           value={selectedPeriodId}
           onChange={setSelectedPeriodId}
@@ -935,6 +922,7 @@ export default function OkrPlanner() {
           </button>
         )}
       </div>
+      </ClientToolbar>
 
       {/* No period state */}
       {!currentPeriod && (
@@ -1072,7 +1060,7 @@ export default function OkrPlanner() {
                 <h3 className="text-sm font-medium text-ink mb-3">Buffers &amp; allowances</h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-soft inline-flex items-center gap-1">Offsite <Hint>Share of the retainer spent on off-site work such as link building. Taken off the dollars before they are converted to hours.</Hint></span>
+                    <span className="text-ink-soft inline-flex items-center gap-1">Offsite <Hint>Share of the retainer spent on off-site work such as link building. Taken off the dollars before they are converted to hours. 5% is a baseline: push it up when more backlinks or PR are signed off.</Hint></span>
                     <div className="flex items-center gap-2">
                       <input
                         type="number"
@@ -1087,7 +1075,7 @@ export default function OkrPlanner() {
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-soft inline-flex items-center gap-1">Ad hoc <Hint>Hours held back for unplanned requests during the period, so the objectives do not use every hour.</Hint></span>
+                    <span className="text-ink-soft inline-flex items-center gap-1">Ad hoc <Hint>Hours held back for unplanned requests during the period, so the objectives do not use every hour. 10% is a baseline: push it up when the client keeps going over with extra requests.</Hint></span>
                     <div className="flex items-center gap-2">
                       <input
                         type="number"
@@ -1102,7 +1090,7 @@ export default function OkrPlanner() {
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-soft inline-flex items-center gap-1">Account management <Hint>Hours reserved for account management, taken from the pool before the SEO plan's tasks are allocated.</Hint></span>
+                    <span className="text-ink-soft inline-flex items-center gap-1">Account management <Hint>Hours reserved for account management, taken from the pool before the SEO plan's tasks are allocated. 5% is a baseline: push it up when the account takes more AM time that isn't tied to tasks.</Hint></span>
                     <div className="flex items-center gap-2">
                       <input
                         type="number"
@@ -1185,7 +1173,7 @@ export default function OkrPlanner() {
               {currentPeriod.objectives.map(obj => {
                 const ScopeIcon = SCOPE_ICONS[obj.scope] || Globe
                 const scopeOption = SCOPE_OPTIONS.find(s => s.id === obj.scope)
-                const isCollapsed = collapsedObjectives[obj.id]
+                const isCollapsed = !openObjectives[obj.id]
                 const objTotalHours = obj.keyResults.reduce(
                   (sum, kr) => sum + kr.amHours + kr.seoHours, 0
                 )
@@ -1220,7 +1208,7 @@ export default function OkrPlanner() {
                                 <option key={s.id} value={s.id}>{s.label}</option>
                               ))}
                             </select>
-                            <span className="text-xs text-ink-faint">{formatHours(objTotalHours)}</span>
+                            <span className="text-xs text-ink-faint">{obj.keyResults.length} task{obj.keyResults.length === 1 ? '' : 's'} · {formatHours(objTotalHours)}</span>
                           </div>
                           {/* Scope detail, plus the optional link to sitemap pages */}
                           {(obj.scope === 'specific-pages' || obj.scope === 'keyword-group') && (
@@ -1583,7 +1571,6 @@ export default function OkrPlanner() {
         onClose={() => setShowMondayPush(false)}
         client={client}
         currentPeriod={currentPeriod}
-        onPushed={periodId => setPushedPeriodIds(prev => new Set(prev).add(periodId))}
       />
 
 
@@ -1591,27 +1578,6 @@ export default function OkrPlanner() {
   )
 }
 
-
-// ─── Shared with client ────────────────────────────────────────
-
-/** Whether a period shows in Client view. Off means the team is still working on it. */
-function SharedSwitch({ on, onChange }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      onClick={() => onChange(!on)}
-      title={on ? 'This period shows in Client view. Click to take it back.' : 'Only the team sees this period. Click to show it in Client view.'}
-      className="inline-flex h-9 items-center gap-2 rounded-full border border-sage-line bg-white px-3 text-sm text-ink-soft transition-colors hover:border-ink"
-    >
-      <span className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${on ? 'bg-emerald-500' : 'bg-sage-deep'}`}>
-        <span className={`inline-block h-3 w-3 rounded-full bg-white transition-transform ${on ? 'translate-x-3.5' : 'translate-x-0.5'}`} />
-      </span>
-      Shared with client
-    </button>
-  )
-}
 
 /** Month and year `n` months after the given one. */
 function addMonths(month, year, n) {

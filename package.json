@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Internal tools platform for Distl — Brand Purity. Digital Potency.",
+  "description": "Internal tools platform for Distl \u2014 Brand Purity. Digital Potency.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -14,9 +14,14 @@
     "test:routes": "node scripts/client-routes.test.mjs",
     "test:results": "node scripts/results.test.mjs",
     "test:example": "node scripts/example-client.test.mjs",
-    "test": "pnpm test:sitemap && pnpm test:planner && pnpm test:blueprint && pnpm test:routes && pnpm test:results && pnpm test:example"
+    "test:monday": "node scripts/plan-hours-monday.test.mjs",
+    "test:overview": "node scripts/client-summary.test.mjs",
+    "test:processes": "node scripts/processes.test.mjs",
+    "test": "pnpm test:sitemap && pnpm test:planner && pnpm test:blueprint && pnpm test:routes && pnpm test:results && pnpm test:example && pnpm test:monday && pnpm test:overview && pnpm test:processes && pnpm test:assistant",
+    "test:assistant": "node scripts/assistant.test.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",

@@ -1,6 +1,6 @@
 import { CheckCircle2, Circle, ArrowRight } from 'lucide-react'
 import { Badge } from '../../components/ui/badge'
-import { Tag } from '../../components'
+import { Tag, ClientToolbar } from '../../components'
 import { PeriodPills, periodOrder } from '../../components/PeriodPills'
 import { Report, ReportCover, ReportPage, ReportStats, ReportTable, ReportList, ReportNote, ReportGallery, ReportEnd, Kicker, TD } from '../../components/report'
 import {
@@ -45,7 +45,7 @@ function metricSub(m, noun) {
 export default function PlanClientView({ clientName, service, plan, plans, selectedPlanId, onPlanChange }) {
   const copy = service.clientCopy
   const primary = primaryMetric(plan)
-  const history = planHistory(plans, { publishedOnly: true })
+  const history = planHistory(plans)
   const reviewKinds = LOG_KINDS.filter(k => k.client)
   const hasReview = reviewKinds.some(k => logEntries(plan, k.id, true).length)
   const benchmarking = !!plan.settings?.benchmarking
@@ -67,7 +67,8 @@ export default function PlanClientView({ clientName, service, plan, plans, selec
 
   return (
     <Report>
-      <PeriodPills label="Period" periods={pills} value={selectedPlanId} onChange={onPlanChange} />
+      {/* Sticks under the tabs with the rest of the header */}
+      <ClientToolbar><div className="flex w-full"><PeriodPills label="Period" periods={pills} value={selectedPlanId} onChange={onPlanChange} /></div></ClientToolbar>
       <ReportCover
         kicker={`Prepared by Distl · ${service.label}`}
         title={clientName}

@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
  * the end starts the next period. The same row on the team's screen and
  * the client's, so moving back through time is one click either way.
  *
- *   periods  [{ id, label, note }]   in order; `note` is a quiet suffix ("not shared")
+ *   periods  [{ id, label, note }]   in order; `note` is an optional quiet suffix
  *   value    the current period's id
  */
 export function PeriodPills({ periods = [], value, onChange, onNew, newLabel = 'New period', label = null, className }) {

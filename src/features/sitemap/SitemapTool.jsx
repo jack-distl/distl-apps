@@ -13,7 +13,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { useClientRoute, useAuth } from '@/hooks'
 import { useClientView } from '@/hooks/useClientView'
 import { useAccess } from '@/hooks/useAccess'
-import { ClientTabs } from '@/components/ClientTabs'
+import { ClientTabs, ClientToolbar } from '@/components/ClientTabs'
 import { useSitemapData } from '@/hooks/useSitemapData'
 import { REVIEW_CADENCES } from '@/lib/sitemap/defaults'
 import { sortedVersions, versionPeriodLabel } from '@/lib/sitemap/perf'
@@ -274,7 +274,8 @@ export default function SitemapTool() {
           <h1 className="text-2xl font-semibold text-charcoal">{client.name}</h1>
         </div>
       ) : (
-      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 mb-5">
+      <ClientToolbar>
+      <div className="!pointer-events-none flex w-full flex-col lg:flex-row lg:items-start justify-between gap-4 [&>*]:pointer-events-auto">
         <div className="flex items-start gap-3">
           <Link to="/sitemap" className="text-gray-400 hover:text-gray-600 mt-1.5" title="Back to Sitemap Tool"><ArrowLeft size={20} /></Link>
           <div>
@@ -347,6 +348,7 @@ export default function SitemapTool() {
           </div>
         )}
       </div>
+      </ClientToolbar>
       )}
 
       {/* No sitemap yet */}
@@ -373,8 +375,9 @@ export default function SitemapTool() {
 
       {sitemap && (
         <>
-          {/* Toolbar: tabs + versions */}
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-4">
+          {/* Toolbar: tabs + versions. Sticks under the client's tabs with the header; the versions are its floor. */}
+          <ClientToolbar>
+          <div className="!pointer-events-none flex w-full flex-col xl:flex-row xl:items-center justify-between gap-3 [&>*]:pointer-events-auto">
             <Tabs value={tab} onValueChange={setTab}>
               <TabsList className="bg-gray-100">
                 {visibleTabs.map(t => (
@@ -393,6 +396,7 @@ export default function SitemapTool() {
               />
             )}
           </div>
+          </ClientToolbar>
 
           {isReview && !clientView && (
             <div className="mb-4">

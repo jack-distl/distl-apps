@@ -27,6 +27,8 @@ export const FEATURES = [
   { key: 'blueprint_library', group: 'apps', label: 'Blueprint library', description: 'Editing what Distl can put on a Blueprint, and the starting points', beta: true },
   { key: 'results', group: 'apps', label: 'Results', description: 'The Results tab on every client', beta: true },
   { key: 'settings', group: 'apps', label: 'Settings', description: 'The lists and wording page (only admins can change it)', beta: true },
+  { key: 'processes', group: 'apps', label: 'Retainers and processes', description: 'How each retainer works, the client emails and onboarding, plus Process on every plan (only admins edit)', beta: true },
+  { key: 'onboarding', group: 'apps', label: 'Onboarding checklists', description: 'Tick-off checklists when a client starts or adds a service', beta: true },
   { key: 'example_client', group: 'apps', label: 'Example client', description: 'The made-up Example above Clients, for demos', beta: true },
 
   { key: 'future_tasks', group: 'okr', label: 'Future tasks', description: 'The Future tasks tab in the SEO plan' },
@@ -44,6 +46,9 @@ export const FEATURES = [
   { key: 'plan_email', group: 'plans', label: 'Email', description: 'The Email plan tab', beta: true },
 
   { key: 'client_view', group: 'general', label: 'Client view', description: 'The Client view switch in the header' },
+  { key: 'assistant', group: 'general', label: 'Pip the space penguin', description: 'Ask Pip anything about the platform, bottom right, and he takes you there', beta: true },
+  { key: 'sprinkles', group: 'general', label: 'Sprinkles', description: 'The ice cream switch bottom right: sprinkles on every click, piling up', beta: true },
+  { key: 'karts', group: 'general', label: 'Bumper karts', description: 'Drive a kart round the screen with the arrow keys, Pip in the passenger seat (visual only, nothing changes)', beta: true },
 ]
 
 export const featureByKey = key => FEATURES.find(f => f.key === key) || null

@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Plus, Trash2, Loader2, Check, Circle, AlertTriangle, X, Copy } from 'lucide-react'
-import { ClientTabs } from '../../components/ClientTabs'
+import { ClientTabs, ClientToolbar } from '../../components/ClientTabs'
 import { PeriodPills, periodOrder } from '../../components/PeriodPills'
 import { UndoToast } from '../../components/UndoToast'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -10,16 +10,18 @@ import { useClientRetainers } from '../../hooks/useClientRetainers'
 import { useClientView } from '../../hooks/useClientView'
 import { useServicePlans, uploadPlanFile, deletePlanMedia } from '../../hooks/useServicePlans'
 import {
-  getService, getPlannerApp, planPeriodLabel, planMonths,
+  getService, getPlannerApp, planPeriodLabel, targetKind, syncRollups,
   createBlankPlan, rolloverPlan, suggestResult, createAttachment,
 } from '../../lib/servicePlanner'
 import { clientPath } from '../../lib/clientRoutes'
 import PlanClientView from './PlanClientView'
-import { buildExamplePlan, isExamplePlan, withGoal } from '../../lib/planExamples'
-import {
-  Panel, Field, MetricsEditor, ItemsEditor, LogEditor, ResultPicker, CommercialsRow, SharedSwitch, VisualsEditor, inputCls, smallInputCls,
-} from './components/PlanEditorParts'
+import { buildExamplePlan, isExamplePlan } from '../../lib/planExamples'
+import { VisualsEditor, smallInputCls } from './components/PlanEditorParts'
+import { ResultsPanel, ItemsPanel, NotesPanel, LandedPanel } from './components/PlanBoard'
+import { PlanOverview } from './components/PlanOverview'
 import { cn } from '../../lib/utils'
+import { planHours } from '../../lib/planHours'
+import { ProcessButton } from '../processes/ProcessButton'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
@@ -43,7 +45,7 @@ export default function ServicePlanner({ appId }) {
   const { retainers } = useClientRetainers(clientId)
   const clientRetainer = service ? retainers?.[service.retainerKey] || 0 : 0
 
-  const { plans, setPlans, loading, error, saving, savePlan, setPublished, removePlan, refetch } = useServicePlans(clientId, serviceId)
+  const { plans, setPlans, loading, error, saving, savePlan, removePlan, refetch } = useServicePlans(clientId, serviceId)
 
   const { clientView: isClientView } = useClientView()
   const [selectedId, setSelectedId] = useState(null)
@@ -63,7 +65,7 @@ export default function ServicePlanner({ appId }) {
     if (plans.length && (!selectedId || !plans.some(p => p.id === selectedId))) {
       const wanted = wantedId && plans.find(p => p.id === wantedId)
       setSelectedId(wanted ? wanted.id : plans[0].id)
-      if (wanted?.isPublished) setClientPlanId(wanted.id)
+      if (wanted) setClientPlanId(wanted.id)
     }
   }, [plans, selectedId, wantedId])
 
@@ -116,7 +118,8 @@ export default function ServicePlanner({ appId }) {
   const current = plans.find(p => p.id === selectedId) || null
   const updatePlan = useCallback((patch) => {
     if (!selectedId) return
-    setPlans(prev => prev.map(p => p.id === selectedId ? { ...p, ...(typeof patch === 'function' ? patch(p) : patch) } : p))
+    // Account targets that add up from the campaigns follow every change.
+    setPlans(prev => prev.map(p => p.id === selectedId ? syncRollups({ ...p, ...(typeof patch === 'function' ? patch(p) : patch) }) : p))
     queueSave(selectedId)
   }, [selectedId, setPlans, queueSave])
 
@@ -170,15 +173,15 @@ export default function ServicePlanner({ appId }) {
     removePlan(current.id).catch(err => setSaveError(err?.message || 'Failed to delete.'))
   }, [current, removePlan])
 
-  const setShared = useCallback((shared) => {
-    if (!current) return
-    if (shared && isExamplePlan(current)) return
-    setPublished(current.id, shared).catch(err => setSaveError(err?.message || 'Failed to change whether the client sees this period.'))
-  }, [current, setPublished])
 
-  const visiblePlans = isClientView ? plans.filter(p => p.isPublished) : plans
+  // Client view shows every plan: the header's Client view switch is the one control.
+  const visiblePlans = plans
 
   const suggested = useMemo(() => (current ? suggestResult(current) : 'pending'), [current])
+
+  // The retainer to hours maths, as on the SEO plan.
+  const hours = useMemo(() => (current && service ? planHours(current, service, clientRetainer) : null), [current, service, clientRetainer])
+  const resultsKind = service ? targetKind(service) : null
 
   // ─── Guards ────────────────────────────────────────────────
   if (!app || !service) return <p className="text-ink-soft py-20 text-center">Unknown planner.</p>
@@ -206,8 +209,8 @@ export default function ServicePlanner({ appId }) {
     )
   }
 
-  const clientPlan = isClientView ? (visiblePlans.find(p => p.id === clientPlanId) || visiblePlans.find(p => p.id === selectedId) || visiblePlans[0] || null) : null
   const example = current ? isExamplePlan(current) : false
+  const clientPlan = isClientView ? (visiblePlans.find(p => p.id === clientPlanId) || visiblePlans.find(p => p.id === selectedId) || visiblePlans[0] || null) : null
 
   return (
     <div className={isClientView ? '' : 'max-w-7xl mx-auto'}>
@@ -224,7 +227,8 @@ export default function ServicePlanner({ appId }) {
 
       {/* Header. In Client view the report carries the name and the period, so only the tabs stay. */}
       {!isClientView && (
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+      <ClientToolbar>
+      <div className="!pointer-events-none flex w-full flex-col sm:flex-row sm:items-center justify-between gap-4 [&>*]:pointer-events-auto">
         <div className="flex items-center gap-3">
           <button onClick={() => navigate(clientPath('clients', client))} className="text-ink-faint hover:text-ink" title={`Back to ${client.name}`} aria-label={`Back to ${client.name}`}><ArrowLeft size={20} /></button>
           <h1 className="text-3xl font-light tracking-tight text-ink flex flex-wrap items-center gap-x-2">
@@ -239,17 +243,9 @@ export default function ServicePlanner({ appId }) {
               : null}
           </h1>
         </div>
-        <div className="flex items-center gap-4">
-          {current && (
-            <SharedSwitch
-              checked={current.isPublished}
-              disabled={example && !current.isPublished}
-              note={example ? 'Example plan: rewrite the goal before sharing it.' : null}
-              onChange={setShared}
-            />
-          )}
-        </div>
+        <ProcessButton service={serviceId} client={client} />
       </div>
+      </ClientToolbar>
       )}
 
       {isClientView ? (
@@ -265,17 +261,18 @@ export default function ServicePlanner({ appId }) {
             />
           ) : (
             <div className="text-center py-20 bg-white rounded-3xl border border-sage-line max-w-lg mx-auto">
-              <h3 className="text-lg font-medium text-ink mb-2">Nothing shared with the client yet</h3>
-              <p className="text-ink-soft text-sm">Turn Client view off and switch on Shared with client for a period.</p>
+              <h3 className="text-lg font-medium text-ink mb-2">No periods yet</h3>
+              <p className="text-ink-soft text-sm">Turn Client view off to plan the first period.</p>
             </div>
           )}
         </div>
       ) : (
         <div key="internal" className="animate-in fade-in-0 duration-200">
-          {/* The periods, oldest to newest, with the next one on the end */}
-          <div className="flex flex-wrap items-center gap-3 mb-6">
+          {/* The periods, oldest to newest, with the next one on the end. They stick with the header. */}
+          <ClientToolbar>
+          <div className="!pointer-events-none flex w-full flex-wrap items-center gap-3 [&>*]:pointer-events-auto">
             <PeriodPills
-              periods={[...plans].sort((a, b) => periodOrder(a) - periodOrder(b)).map(p => ({ id: p.id, label: planPeriodLabel(p), note: p.isPublished ? null : 'not shared' }))}
+              periods={[...plans].sort((a, b) => periodOrder(a) - periodOrder(b)).map(p => ({ id: p.id, label: planPeriodLabel(p) }))}
               value={selectedId}
               onChange={setSelectedId}
               onNew={() => setShowNew(true)}
@@ -286,6 +283,7 @@ export default function ServicePlanner({ appId }) {
               </button>
             )}
           </div>
+          </ClientToolbar>
 
           {!current && (
             <div className="text-center py-20 bg-white rounded-3xl border border-sage-line">
@@ -297,7 +295,7 @@ export default function ServicePlanner({ appId }) {
                 </button>
                 <button
                   onClick={() => addPlan(buildExamplePlan(service.id, { retainer: clientRetainer }))}
-                  title="A complete plan with example campaigns, targets and notes, shaped to this client's retainer. Edit anything; it cannot be shared with the client until the goal is rewritten."
+                  title="A complete plan with example campaigns, targets and notes, shaped to this client's retainer. Edit anything."
                   className="inline-flex h-10 items-center gap-1.5 rounded-full border border-sage-line bg-white px-5 text-sm font-medium text-ink hover:border-ink transition-colors"
                 >
                   <Copy size={16} /> Start from an example
@@ -307,56 +305,35 @@ export default function ServicePlanner({ appId }) {
           )}
 
           {current && (
-            <div className="space-y-6">
-              {/* The plan: dates, goal, strategy; commercials folded underneath */}
-              <Panel>
-                <div className="space-y-4">
-                  <div className="flex flex-wrap gap-4">
-                    <Field label="Start">
-                      <div className="flex gap-2">
-                        <select value={current.startMonth} onChange={e => updatePlan({ startMonth: Number(e.target.value) })} className={smallInputCls}>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select>
-                        <input type="number" value={current.startYear} onChange={e => updatePlan({ startYear: Number(e.target.value) })} className={cn(smallInputCls, 'w-20')} />
-                      </div>
-                    </Field>
-                    <Field label="End">
-                      <div className="flex gap-2">
-                        <select value={current.endMonth} onChange={e => updatePlan({ endMonth: Number(e.target.value) })} className={smallInputCls}>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select>
-                        <input type="number" value={current.endYear} onChange={e => updatePlan({ endYear: Number(e.target.value) })} className={cn(smallInputCls, 'w-20')} />
-                      </div>
-                    </Field>
-                    <div className="self-end text-xs text-ink-faint pb-2">{planMonths(current)} month{planMonths(current) === 1 ? '' : 's'}</div>
-                  </div>
-                  <Field label="Goal" hint={service.goalHint}>
-                    <input type="text" value={current.goal} onChange={e => updatePlan(p => withGoal(p, e.target.value))} placeholder={service.goalPlaceholder} className={inputCls} />
-                    {!current.goal && (
-                      <div className="flex flex-wrap gap-1.5 mt-2">
-                        {service.goalExamples.map(g => <button key={g} type="button" onClick={() => updatePlan(p => withGoal(p, g))} className="rounded-full border border-sage-line px-2.5 py-1 text-xs text-ink-soft transition-colors hover:border-ink hover:text-ink">{g}</button>)}
-                      </div>
-                    )}
-                  </Field>
-                  <Field label={service.strategyLabel} hint="A few sentences the client reads under the goal. Strategy, not tasks.">
-                    <textarea rows={3} value={current.strategy} onChange={e => updatePlan({ strategy: e.target.value })} placeholder={service.strategyPlaceholder} className={cn(inputCls, 'resize-y')} />
-                  </Field>
-                  <div className="border-t border-sage-line pt-4">
-                    <CommercialsRow key={current.id} service={service} plan={current} clientRetainer={clientRetainer} onChange={updatePlan} />
-                  </div>
-                </div>
-              </Panel>
-
-              <MetricsEditor
+            <div className="space-y-6 pb-10">
+              {/* The plan at a glance: goal and strategy, hours, and the commercials as a strip of boxes */}
+              <PlanOverview
                 service={service}
-                metrics={current.metrics}
-                onChange={metrics => updatePlan({ metrics })}
-                onRemove={id => removeWithUndo('metrics', id, 'Metric removed')}
+                plan={current}
+                hours={hours}
+                clientRetainer={clientRetainer}
+                client={client}
+                onChange={updatePlan}
               />
 
-              {service.itemKinds.map(kindConfig => (
-                <ItemsEditor
+              <ResultsPanel
+                service={service}
+                plan={current}
+                kindConfig={resultsKind}
+                onChangeMetrics={metrics => updatePlan({ metrics })}
+                onRemoveMetric={id => removeWithUndo('metrics', id, 'Target removed')}
+                onChangeItems={items => updatePlan({ items })}
+                onRemoveItem={id => removeWithUndo('items', id, `${resultsKind?.label || 'Item'} removed`)}
+              />
+
+              {service.itemKinds.filter(k => k !== resultsKind).map(kindConfig => (
+                <ItemsPanel
                   key={kindConfig.kind}
+                  service={service}
+                  plan={current}
                   kindConfig={kindConfig}
-                  items={current.items}
-                  onChange={items => updatePlan({ items })}
-                  onRemove={id => removeWithUndo('items', id, `${kindConfig.label} removed`)}
+                  onChangeItems={items => updatePlan({ items })}
+                  onRemoveItem={id => removeWithUndo('items', id, `${kindConfig.label} removed`)}
                 />
               ))}
 
@@ -367,18 +344,14 @@ export default function ServicePlanner({ appId }) {
                 onRemove={id => removeWithUndo('attachments', id, 'Visual removed', a => { if (a?.kind === 'file' && a.storage_path) deletePlanMedia(a.storage_path) })}
               />
 
-              <LogEditor
+              <NotesPanel
+                service={service}
                 log={current.log}
                 onChange={log => updatePlan({ log })}
                 onRemove={id => removeWithUndo('log', id, 'Note removed')}
               />
 
-              <Panel title="How the period landed" hint="Set at the review. Drives the badge on the client view and the history strip; the metrics suggest an answer but the team decides.">
-                <div className="space-y-3">
-                  <ResultPicker value={current.result || 'pending'} suggested={suggested} onChange={result => updatePlan({ result })} />
-                  <textarea rows={2} value={current.summary} onChange={e => updatePlan({ summary: e.target.value })} placeholder="One or two sentences summing the period up for the client." className={cn(inputCls, 'resize-y')} />
-                </div>
-              </Panel>
+              <LandedPanel plan={current} suggested={suggested} onChange={updatePlan} />
             </div>
           )}
         </div>

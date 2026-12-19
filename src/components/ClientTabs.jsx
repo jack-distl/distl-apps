@@ -12,6 +12,7 @@ import { clientTabs, activeTab, PLANNER_SERVICES, TAB_FEATURES, plannerTabLabel 
 import { clientStage } from '../lib/blueprint'
 import { plannerHref } from '../lib/servicePlanner'
 import { addServiceToBlueprint } from '../lib/addService'
+import { startChecklist } from '../hooks/useClientChecklists'
 import { isExample, EXAMPLE_LABEL, EXAMPLE_LINE } from '../lib/blueprint'
 import { resetExample } from '../lib/exampleReset'
 
@@ -55,7 +56,7 @@ export function ClientTabs({ client, className }) {
         {isExample(client) && <ExampleLine canReset={!clientView && isAdmin} />}
         {nav}
       </div>
-      <div id={TOOLBAR_SLOT} className="flex flex-wrap items-center justify-end gap-2 px-2 py-3 empty:hidden print:hidden [&>*]:pointer-events-auto" />
+      <div id={TOOLBAR_SLOT} className="floating-tools flex flex-wrap items-center justify-end gap-2 px-2 py-3 empty:hidden print:hidden [&>*]:pointer-events-auto" />
     </div>
   )
 }
@@ -108,6 +109,9 @@ function AddService({ client, tabs, can }) {
     setError(null)
     try {
       await addServiceToBlueprint(client, id, plannerTabLabel(id))
+      if (can('onboarding') && !isExample(client)) {
+        try { await startChecklist(client.id, 'service', [id]) } catch { /* started from the Overview later */ }
+      }
       invalidateActiveServices()
       navigate(plannerHref(id, client))
     } catch (err) {

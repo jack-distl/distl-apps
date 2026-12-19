@@ -1,0 +1,128 @@
+// Fields that read as text and edit in place: no box until you hover or
+// click. The rule for the app's internal screens is that whatever is shown
+// can be changed right where it is, not in an edit window off to the side.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { cn } from '@/lib/utils'
+
+export const INLINE = 'rounded-lg border border-transparent bg-transparent transition-colors placeholder:text-ink-faint hover:border-sage-line hover:bg-white focus:border-ink focus:bg-white focus:outline-none focus:ring-2 focus:ring-pink/30'
+
+/** One line of text. */
+export function InlineText({ value, onChange, placeholder, className, ariaLabel, list }) {
+  return (
+    <input
+      type="text"
+      value={value ?? ''}
+      placeholder={placeholder}
+      aria-label={ariaLabel || placeholder}
+      list={list}
+      onChange={e => onChange(e.target.value)}
+      className={cn(INLINE, '-mx-1.5 w-[calc(100%+0.75rem)] min-w-0 px-1.5 py-0.5', className)}
+    />
+  )
+}
+
+/** Text over several lines that grows as it is typed. */
+export function InlineArea({ value, onChange, placeholder, className, ariaLabel }) {
+  const ref = useRef(null)
+  const fit = () => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + 2}px`
+  }
+  useLayoutEffect(fit, [value])
+  useEffect(() => {
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [])
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value ?? ''}
+      placeholder={placeholder}
+      aria-label={ariaLabel || placeholder}
+      onChange={e => onChange(e.target.value)}
+      className={cn(INLINE, '-mx-2 block w-[calc(100%+1rem)] resize-none overflow-hidden px-2 py-1', className)}
+    />
+  )
+}
+
+/**
+ * A number sized to what it holds, with an optional $ or % beside it. Reads
+ * formatted (11,000) and edits plain; empty shows a dash without the $ or %.
+ */
+export function InlineNumber({ value, onChange, placeholder = '—', prefix, suffix, className, ariaLabel, readOnly }) {
+  const [focused, setFocused] = useState(false)
+  const [draft, setDraft] = useState('')
+  const empty = value === null || value === undefined || value === ''
+  const formatted = empty ? '' : Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })
+  const shown = focused ? draft : formatted
+  const width = `${Math.max(1, (shown || placeholder).length) + 0.3}ch`
+  const affixes = !empty || focused
+  if (readOnly) {
+    return <span className={cn('tabular-nums', className)}>{empty ? placeholder : <>{prefix}{formatted}{suffix}</>}</span>
+  }
+  return (
+    <span className={cn('inline-flex items-baseline tabular-nums', className)}>
+      {prefix && affixes && <span>{prefix}</span>}
+      <input
+        type="text"
+        inputMode="decimal"
+        value={shown}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        onFocus={() => { setDraft(empty ? '' : String(value)); setFocused(true) }}
+        onBlur={() => setFocused(false)}
+        onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+        onChange={e => {
+          const raw = e.target.value.replace(/[^0-9.]/g, '')
+          setDraft(raw)
+          if (raw === '') onChange(null)
+          else if (!Number.isNaN(Number(raw)) && !raw.endsWith('.')) onChange(Number(raw))
+        }}
+        style={{ width }}
+        className={cn(INLINE, 'box-content px-0.5 py-0')}
+      />
+      {suffix && affixes && <span className="text-ink-faint">{suffix}</span>}
+    </span>
+  )
+}
+
+/** A pick from a list that looks like its label. `options` are { id, label }. */
+export function InlineSelect({ value, options, onChange, placeholder = 'Not set', className, ariaLabel }) {
+  return (
+    <select
+      value={value ?? ''}
+      aria-label={ariaLabel}
+      onChange={e => onChange(e.target.value === '' ? null : e.target.value)}
+      className={cn(INLINE, '-mx-1.5 cursor-pointer appearance-none px-1.5 py-0.5', !value && 'text-ink-faint', className)}
+    >
+      <option value="">{placeholder}</option>
+      {options.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+    </select>
+  )
+}
+
+/** One config-driven field (text, number, percent, currency, select, toggle), inline. */
+export function InlineField({ field, value, onChange, className }) {
+  switch (field.type) {
+    case 'select':
+      return <InlineSelect value={value} options={field.options || []} onChange={onChange} ariaLabel={field.label} className={className} />
+    case 'toggle':
+      return (
+        <label className={cn('inline-flex cursor-pointer items-center gap-1.5', className)}>
+          <input type="checkbox" checked={!!value} onChange={e => onChange(e.target.checked)} className="accent-pink" />
+          {value ? (field.toggleLabel || 'Yes') : 'No'}
+        </label>
+      )
+    case 'number':
+      return <InlineNumber value={value} onChange={onChange} ariaLabel={field.label} className={className} />
+    case 'percent':
+      return <InlineNumber value={value} onChange={onChange} suffix="%" ariaLabel={field.label} className={className} />
+    case 'currency':
+      return <InlineNumber value={value} onChange={onChange} prefix="$" ariaLabel={field.label} className={className} />
+    default:
+      return <InlineText value={value} onChange={onChange} placeholder={field.placeholder || 'Not set'} ariaLabel={field.label} className={className} />
+  }
+}
