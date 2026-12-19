@@ -112,7 +112,8 @@ export default function OkrPlanner() {
   const { clientView: isClientView } = useClientView()
   const [viewMode, setViewMode] = useState('internal')
   const [selectedPeriodId, setSelectedPeriodId] = useState(null)
-  const [collapsedObjectives, setCollapsedObjectives] = useState({})
+  // Objectives open on a click: every page starts with the overview (the house rule), so the task lists start folded.
+  const [openObjectives, setOpenObjectives] = useState({})
   // Client view keeps its own period, so peeking at it never moves the one being edited
   const [clientPeriodId, setClientPeriodId] = useState(null)
   const [confirmDeletePeriod, setConfirmDeletePeriod] = useState(null)
@@ -395,6 +396,7 @@ export default function OkrPlanner() {
         ? { ...p, objectives: [...p.objectives, objective] }
         : p
     ))
+    setOpenObjectives(prev => ({ ...prev, [objective.id]: true }))
     setShowAddObjectiveModal(false)
     triggerDebouncedSave(periodId)
   }, [setPeriods, triggerDebouncedSave])
@@ -527,7 +529,7 @@ export default function OkrPlanner() {
   }, [setPeriods, triggerDebouncedSave])
 
   const toggleCollapse = useCallback((objectiveId) => {
-    setCollapsedObjectives(prev => ({
+    setOpenObjectives(prev => ({
       ...prev,
       [objectiveId]: !prev[objectiveId],
     }))
@@ -1171,7 +1173,7 @@ export default function OkrPlanner() {
               {currentPeriod.objectives.map(obj => {
                 const ScopeIcon = SCOPE_ICONS[obj.scope] || Globe
                 const scopeOption = SCOPE_OPTIONS.find(s => s.id === obj.scope)
-                const isCollapsed = collapsedObjectives[obj.id]
+                const isCollapsed = !openObjectives[obj.id]
                 const objTotalHours = obj.keyResults.reduce(
                   (sum, kr) => sum + kr.amHours + kr.seoHours, 0
                 )
@@ -1206,7 +1208,7 @@ export default function OkrPlanner() {
                                 <option key={s.id} value={s.id}>{s.label}</option>
                               ))}
                             </select>
-                            <span className="text-xs text-ink-faint">{formatHours(objTotalHours)}</span>
+                            <span className="text-xs text-ink-faint">{obj.keyResults.length} task{obj.keyResults.length === 1 ? '' : 's'} · {formatHours(objTotalHours)}</span>
                           </div>
                           {/* Scope detail, plus the optional link to sitemap pages */}
                           {(obj.scope === 'specific-pages' || obj.scope === 'keyword-group') && (

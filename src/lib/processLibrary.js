@@ -476,7 +476,7 @@ Thank you.
 
 For example, a $1,500 retainer with $3,000 of planned media spend is a $1,800 management fee, so 10 hours: 7 for the specialist and 3 for the AM.
 
-The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth, and our internal reporting tracks the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
+The hours are an estimated plan, not a limit where work stops. There are no ad hoc or account management buffers on this plan: with no task list to plan against, they change nothing. WorkflowMax is the source of truth, and our internal reporting tracks the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
       s('who-for', 'Who each tier suits', `**Tier 1.** Local targeting only. One objective or campaign type. Short decision windows. One range of products or services. Not a fit for monthly one-off promotions (ads get switched on and off before they've learned), products that each need their own messaging, or targeting interstate or overseas.
 
 **Tier 2.** Several objectives or campaign types, several regions interstate, long decision windows, or several product types.
@@ -567,7 +567,7 @@ A one-off **paid media strategy** is $2,450: an account audit, platform and audi
 
 For example, a $1,500 retainer with $3,000 of planned media spend is a $1,800 management fee, so 10 hours: 7 for the specialist and 3 for the AM.
 
-The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth, and our internal reporting tracks the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
+The hours are an estimated plan, not a limit where work stops. There are no ad hoc or account management buffers on this plan: with no task list to plan against, they change nothing. WorkflowMax is the source of truth, and our internal reporting tracks the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
       s('who-for', 'Who each tier suits', `**Tier 1.** One objective. Short decision windows. One range of products. Not a fit for monthly one-off promotions, eCommerce (it needs fast ad turnover), or products that each need their own messaging.
 
 **Tier 2.** Several objectives or product types, long decision windows, or one range that needs several touchpoints. The client can supply new media at least quarterly.
@@ -656,7 +656,7 @@ If you have any questions in the meantime, please don't hesitate to reach out.
 
 For example, a $1,800 retainer is 10 hours: 7 for the specialist and 3 for the AM.
 
-The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth, and our internal reporting tracks the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
+The hours are an estimated plan, not a limit where work stops. There are no ad hoc or account management buffers on this plan: with no task list to plan against, they change nothing. WorkflowMax is the source of truth, and our internal reporting tracks the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
       s('who-for', 'Who each tier suits', `**Tier 1.** Local or small businesses who need help with their pages and content for their site. Not a fit for monthly promotions (we only shoot every six months), eCommerce, or niche industries needing research and specific copy.
 
 **Tier 2.** Small to mid-sized businesses needing regular professional photos and video, with more than one product or service to show.
