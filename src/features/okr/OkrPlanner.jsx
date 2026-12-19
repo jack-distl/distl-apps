@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
+import { isExample } from '../../lib/blueprint'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft, Plus, Copy, ChevronDown, ChevronUp,
@@ -831,7 +832,8 @@ export default function OkrPlanner() {
           {/* Action Buttons (internal only) */}
           {viewMode === 'internal' && currentPeriod && (
             <>
-              {can('monday_push') && <button
+              {/* The Example is made up: nothing of it goes to Monday. */}
+              {can('monday_push') && !isExample(client) && <button
                 onClick={openMondayPush}
                 title="Create this period's tasks on the SEO Project Management board in Monday"
                 className="inline-flex items-center gap-1.5 h-9 px-4 text-sm font-medium rounded-full bg-ink text-white hover:bg-ink/80 transition-colors"
