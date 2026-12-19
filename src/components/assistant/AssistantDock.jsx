@@ -232,7 +232,7 @@ export default function AssistantDock() {
                 <button
                   type="button"
                   onClick={() => { setOpen(o => !o); setOffering(null) }}
-                  className="rounded-full p-1 transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-coral"
+                  className={cn('rounded-full p-1 transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-coral', karts && 'invisible')}
                   title={open ? 'Close Pip' : 'Ask Pip anything'}
                   aria-label={open ? 'Close Pip' : 'Ask Pip anything'}
                   aria-expanded={open}

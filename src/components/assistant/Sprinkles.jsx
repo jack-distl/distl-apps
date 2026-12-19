@@ -11,12 +11,12 @@ import { useEffect, useRef } from 'react'
 // its own canvas; the frame loop only runs while sprinkles are falling.
 
 const COLOURS = ['#E8806A', '#F2A090', '#7CC6E8', '#F5C542', '#8BD3A8', '#C49BE8', '#FFFFFF', '#6B4A3A']
-const COL = 6 // pile resolution in CSS pixels
+const COL = 12 // pile resolution in CSS pixels
 const PER_CLICK = 22
 const GRAVITY = 1400 // px/s²
 const MAX_PILE = 0.4 // of the window's height
-const LEN = 12 // sprinkle length
-const THICK = 3.6
+const LEN = 24 // sprinkle length
+const THICK = 7.2
 
 const pile = { settled: [], heights: [] } // settled: { x, b (bottom offset), a, c }
 
@@ -84,15 +84,15 @@ export default function Sprinkles({ on, onBurst }) {
       const left = col > 0 ? heightAt(col - 1) : Infinity
       const right = (col + 1) * COL < W ? heightAt(col + 1) : Infinity
       const low = Math.min(left, right)
-      if (here - low <= 4) break
+      if (here - low <= 8) break
       col = left === low && (right !== low || Math.random() < 0.5) ? col - 1 : col + 1
     }
     const b = heightAt(col)
     // Each sprinkle raises its spot and a little of each side, so the pile
     // pools into soft mounds rather than spikes
-    pile.heights[col] = b + 2.6
-    for (const n of [col - 1, col + 1]) if (n >= 0) pile.heights[n] = Math.max(heightAt(n), b + 1.2)
-    const s = { x: col * COL + COL / 2 + (Math.random() - 0.5) * 4, b: b + 1.5, a: (Math.random() - 0.5) * 1.2 + (Math.random() < 0.5 ? 0 : Math.PI), c: p.c }
+    pile.heights[col] = b + 5.2
+    for (const n of [col - 1, col + 1]) if (n >= 0) pile.heights[n] = Math.max(heightAt(n), b + 2.4)
+    const s = { x: col * COL + COL / 2 + (Math.random() - 0.5) * 8, b: b + 3, a: (Math.random() - 0.5) * 1.2 + (Math.random() < 0.5 ? 0 : Math.PI), c: p.c }
     pile.settled.push(s)
     drawSprinkle(pileCtx(), s.x, window.innerHeight - s.b, s.a, s.c)
   }
@@ -137,7 +137,7 @@ export default function Sprinkles({ on, onBurst }) {
       if (p.x < 2) { p.x = 2; p.vx = Math.abs(p.vx) * 0.4 }
       if (p.x > W - 2) { p.x = W - 2; p.vx = -Math.abs(p.vx) * 0.4 }
       const col = Math.floor(p.x / COL)
-      const floor = H - heightAt(col) - 1
+      const floor = H - heightAt(col) - THICK / 2
       if (p.vy > 0 && p.y >= floor) {
         if (heightAt(col) < H * MAX_PILE) settle(p)
         continue
@@ -170,13 +170,13 @@ function drawSprinkle(ctx, x, y, angle, colour) {
   else ctx.rect(-LEN / 2, -THICK / 2, LEN, THICK)
   ctx.fill()
   ctx.strokeStyle = colour === '#FFFFFF' ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.12)'
-  ctx.lineWidth = 0.6
+  ctx.lineWidth = 1
   ctx.stroke()
   // A little shine along the top
   ctx.fillStyle = 'rgba(255,255,255,0.45)'
   ctx.beginPath()
-  if (ctx.roundRect) ctx.roundRect(-LEN / 2 + 2, -THICK / 2 + 0.6, LEN - 5, 1, 0.5)
-  else ctx.rect(-LEN / 2 + 2, -THICK / 2 + 0.6, LEN - 5, 1)
+  if (ctx.roundRect) ctx.roundRect(-LEN / 2 + 4, -THICK / 2 + 1.2, LEN - 10, 2, 1)
+  else ctx.rect(-LEN / 2 + 4, -THICK / 2 + 1.2, LEN - 10, 2)
   ctx.fill()
   ctx.restore()
 }
