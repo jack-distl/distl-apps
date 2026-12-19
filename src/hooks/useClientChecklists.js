@@ -74,6 +74,21 @@ export function useClientChecklists(clientId) {
     write(id, { ticks, completed_at: complete ? (row.completed_at || new Date().toISOString()) : null })
   }, [checklists, write])
 
+  // Tick (on) or untick every item in a list in one go, for a whole section.
+  // Ticks already there keep who ticked them and when.
+  const setMany = useCallback((id, itemIds, on) => {
+    const row = checklists.find(c => c.id === id)
+    if (!row) return
+    const ticks = { ...(row.ticks || {}) }
+    const stamp = { by: actorFields().actor_name, at: new Date().toISOString() }
+    for (const itemId of itemIds) {
+      if (on && !ticks[itemId]) ticks[itemId] = stamp
+      if (!on) delete ticks[itemId]
+    }
+    const { complete } = checklistProgress({ ...row, ticks })
+    write(id, { ticks, completed_at: complete ? (row.completed_at || new Date().toISOString()) : null })
+  }, [checklists, write])
+
   const remove = useCallback(async id => {
     setChecklists(list => list.filter(c => c.id !== id))
     if (!supabase) { memory[clientId] = (memory[clientId] || []).filter(c => c.id !== id); return }
@@ -83,5 +98,5 @@ export function useClientChecklists(clientId) {
 
   const start = useCallback((kind, services, pages) => startChecklist(clientId, kind, services, pages), [clientId])
 
-  return { checklists, loading, error, toggle, remove, start }
+  return { checklists, loading, error, toggle, setMany, remove, start }
 }
