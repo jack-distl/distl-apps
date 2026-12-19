@@ -20,8 +20,8 @@ import {
   Panel, Field, MetricsEditor, ItemsEditor, LogEditor, ResultPicker, CommercialsRow, VisualsEditor, inputCls, smallInputCls,
 } from './components/PlanEditorParts'
 import { cn } from '../../lib/utils'
-import { planHours } from '../../lib/planTasks'
-import { HoursPanel, TasksEditor } from './components/PlanHours'
+import { planHours } from '../../lib/planHours'
+import { HoursPanel } from './components/PlanHours'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
@@ -358,8 +358,6 @@ export default function ServicePlanner({ appId }) {
                 />
               ))}
 
-              <TasksEditor service={service} plan={current} onChange={tasks => setPlanSetting('tasks', tasks)} />
-
               <VisualsEditor
                 attachments={current.attachments || []}
                 onAdd={addVisuals}
@@ -430,7 +428,7 @@ function NewPlanModal({ service, plans, onClose, onCreate }) {
     else onCreate(createBlankPlan(service.id, { startMonth, startYear }))
   }
   const rolled = latest ? rolloverPlan(latest) : null
-  const carried = ['the strategy', 'the commercials and settings', 'the tasks and hours', keepItems && 'the structure', keepMetrics && 'the targets (without actuals)'].filter(Boolean)
+  const carried = ['the strategy', 'the commercials and settings', keepItems && 'the structure', keepMetrics && 'the targets (without actuals)'].filter(Boolean)
   const fresh = ['the goal', !keepItems && 'the structure', !keepMetrics && 'the targets', 'the notes', 'the result', 'the summary'].filter(Boolean)
 
   return (

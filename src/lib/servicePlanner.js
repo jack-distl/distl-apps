@@ -27,7 +27,6 @@
 import { getPeriodLabel, calculatePeriodMonths, generateId } from './constants.js'
 import { clientSlug } from './clientRoutes.js'
 import { resolveList } from './optionLists.js'
-import { rollTasks } from './planTasks.js'
 
 // ─── Shared vocab ─────────────────────────────────────────────
 
@@ -145,15 +144,8 @@ export const SERVICES = {
       { key: 'benchmarking', label: 'Benchmarking period', type: 'toggle', hint: 'Tick when this is one of the first 3 months of a new account and the numbers set the baseline rather than chase a target.' },
     ],
     itemKinds: [paidCampaignKind('google_ads')],
-    // Hours split from the DM Client Health Check board; task presets are the usual work, hours left to the team.
+    // The AM / specialist split of the hours, from the DM Client Health Check board.
     hours: { am: 0.3, specialistLabel: 'Specialist' },
-    taskPresets: [
-      { task: 'Weekly health check', frequency: 'weekly' },
-      { task: 'Monthly reporting', frequency: 'monthly' },
-      { task: 'Quarterly reporting and goal setting', frequency: 'quarterly' },
-      { task: 'Search terms and negatives review', frequency: 'monthly' },
-      { task: 'New ad copy', frequency: 'once' },
-    ],
     metricPresets: PAID_METRICS,
     clientCopy: { structure: 'Campaign structure', scoreboard: 'The numbers', review: 'The quarter in review', history: 'Quarter by quarter' },
   },
@@ -180,15 +172,8 @@ export const SERVICES = {
       { key: 'benchmarking', label: 'Benchmarking period', type: 'toggle', hint: 'Tick when this is one of the first 3 months of a new account.' },
     ],
     itemKinds: [paidCampaignKind('paid_social')],
-    // Hours split from the DM Client Health Check board; task presets are the usual work, hours left to the team.
+    // The AM / specialist split of the hours, from the DM Client Health Check board.
     hours: { am: 0.3, specialistLabel: 'Specialist' },
-    taskPresets: [
-      { task: 'Weekly health check', frequency: 'weekly' },
-      { task: 'Monthly reporting', frequency: 'monthly' },
-      { task: 'Quarterly reporting and goal setting', frequency: 'quarterly' },
-      { task: 'New creative round', frequency: 'monthly' },
-      { task: 'Audience refresh', frequency: 'once' },
-    ],
     metricPresets: PAID_METRICS,
     clientCopy: { structure: 'Campaign structure', scoreboard: 'The numbers', review: 'The quarter in review', history: 'Quarter by quarter' },
   },
@@ -242,15 +227,8 @@ export const SERVICES = {
         ],
       },
     ],
-    // Hours split from the DM Client Health Check board; task presets are the usual work, hours left to the team.
+    // The AM / specialist split of the hours, from the DM Client Health Check board.
     hours: { am: 0.3, specialistLabel: 'Specialist' },
-    taskPresets: [
-      { task: 'Content calendar', frequency: 'monthly' },
-      { task: 'Community management', frequency: 'weekly' },
-      { task: 'Monthly reporting', frequency: 'monthly' },
-      { task: 'Content shoot', frequency: 'once' },
-      { task: 'Strategy review', frequency: 'once' },
-    ],
     metricPresets: [
       { label: 'Followers', unit: 'number' },
       { label: 'Follower growth', unit: 'percent' },
@@ -307,15 +285,8 @@ export const SERVICES = {
         ],
       },
     ],
-    // Hours split from the DM Client Health Check board; task presets are the usual work, hours left to the team.
+    // The AM / specialist split of the hours, from the DM Client Health Check board.
     hours: { am: 1, specialistLabel: 'Specialist' },
-    taskPresets: [
-      { task: 'Campaign build and send', frequency: 'monthly' },
-      { task: 'Monthly reporting', frequency: 'monthly' },
-      { task: 'Quarterly review', frequency: 'quarterly' },
-      { task: 'Automation build', frequency: 'once' },
-      { task: 'Template build', frequency: 'once' },
-    ],
     metricPresets: [
       { label: 'Open rate', unit: 'percent' },
       { label: 'Click rate', unit: 'percent' },
@@ -520,18 +491,14 @@ export function createBlankPlan(serviceId, { startMonth, startYear } = {}) {
 
 /**
  * The next period after `plan`. Carries over the strategy, the commercials
- * and settings (the tasks and hours too), and (by default) the structure and
+ * and settings (the hours buffers too), and (by default) the structure and
  * the targets; starts with
  * no goal, no actuals, no notes, no visuals, no result or summary, not
  * shared.
  */
 export function rolloverPlan(plan, { keepItems = true, keepMetrics = true } = {}) {
   const months = planMonths(plan)
-  const itemIdMap = {}
-  const items = keepItems ? plan.items.map(i => { const id = generateId(); itemIdMap[i.id] = id; return { ...i, id } }) : []
-  // The tasks carry over (most are recurring), following their campaign, channel or flow.
-  const settings = { ...(plan.settings || {}) }
-  if (Array.isArray(settings.tasks)) settings.tasks = rollTasks(settings.tasks, itemIdMap)
+  const items = keepItems ? plan.items.map(i => ({ ...i, id: generateId() })) : []
   const startIndex = plan.endYear * 12 + (plan.endMonth - 1) + 1
   const endIndex = startIndex + months - 1
   return {
@@ -546,7 +513,6 @@ export function rolloverPlan(plan, { keepItems = true, keepMetrics = true } = {}
     result: 'pending',
     isPublished: false,
     items,
-    settings,
     metrics: keepMetrics ? plan.metrics.map(m => ({ ...m, id: generateId(), actual: null, note: '' })) : [],
     log: [],
     attachments: [],
