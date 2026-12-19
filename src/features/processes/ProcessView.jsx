@@ -1,11 +1,11 @@
-import { useState } from 'react'
-import { Check, Copy, ExternalLink, Mail, Pencil, RotateCcw, X } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, ExternalLink, Mail, Pencil, RotateCcw, X } from 'lucide-react'
 import { Markdown } from '../../components/Markdown'
 import { Tag } from '../../components'
 import { useAccess } from '../../hooks/useAccess'
 import { getPlatform } from '../../lib/platform'
 import { fillEmail, mailtoHref } from '../../lib/processLibrary'
-import { plainText } from '../../lib/miniMarkdown'
+import { parseBlocks, plainText } from '../../lib/miniMarkdown'
 import { cn } from '../../lib/utils'
 
 const fieldClass = 'w-full rounded-xl border border-sage-line bg-white px-3 py-2 text-sm text-ink focus:border-pink focus:outline-none'
@@ -104,6 +104,35 @@ function SectionEditor({ section, onSave, onCancel }) {
   )
 }
 
+export const OPEN_EVENT = 'distl:process-open'
+
+/** One line saying what's in a closed section. */
+function summaryOf(section) {
+  if (section.email) return section.subject ? `Subject: ${plainText(section.subject)}` : 'A client email'
+  const blocks = parseBlocks(section.body)
+  const heads = blocks.filter(b => b.type === 'h3').map(b => plainText(b.text))
+  const table = blocks.find(b => b.type === 'table')
+  if (blocks[0]?.type === 'table' || (table && blocks[0]?.type === 'p' && blocks[1] === table)) {
+    const cols = table.head.slice(1).map(plainText)
+    if (cols.length) return cols.join(' · ')
+  }
+  const labels = blocks.filter(b => b.type === 'p').map(b => /^\*\*([^*]+?)\.?\*\*/.exec(b.text)?.[1]).filter(Boolean)
+  if (labels.length >= 2) return labels.join(' · ')
+  const first = blocks.find(b => b.type === 'p')
+  if (first) return plainText(first.text).split(/(?<=\.)\s/)[0]
+  if (heads.length) return heads.join(' · ')
+  const list = blocks.find(b => b.type === 'ol' || b.type === 'ul')
+  return list ? `${list.items.length} ${list.type === 'ol' ? 'steps' : 'points'}` : ''
+}
+
+/** The page's hours split (the first [split] in its hours section), for the header. */
+function pageSplit(page) {
+  if (page.key === 'general') return null
+  const hours = page.sections.find(s => s.id === 'hours')
+  const line = hours?.body.split('\n').find(l => /^\[split\]/i.test(l.trim()))
+  return line ? line.trim() : null
+}
+
 /**
  * One process page: its sections, the emails with Copy and Open as a draft,
  * and where it came from. Admins edit a section in place (saved whole to
@@ -113,7 +142,31 @@ function SectionEditor({ section, onSave, onCancel }) {
 export function ProcessView({ page, client, onSavePage, onResetPage, compact = false }) {
   const { realIsAdmin } = useAccess()
   const [editing, setEditing] = useState(null)
+  const [open, setOpen] = useState(() => new Set())
   const canEdit = realIsAdmin && !!onSavePage
+  const idOf = s => `process-${page.key}-${s.id}`
+  const split = pageSplit(page)
+
+  // Sections start closed, so a page reads as a short list of what's in it.
+  // A link to a section (the list on the left, the pills, or #id in the
+  // address) opens it.
+  const openOne = useCallback(id => setOpen(prev => (prev.has(id) ? prev : new Set(prev).add(id))), [])
+  useEffect(() => {
+    const fromHash = () => { const id = decodeURIComponent(window.location.hash.slice(1)); if (id.startsWith(`process-${page.key}-`)) openOne(id) }
+    const onOpen = e => openOne(e.detail)
+    fromHash()
+    window.addEventListener('hashchange', fromHash)
+    window.addEventListener(OPEN_EVENT, onOpen)
+    return () => { window.removeEventListener('hashchange', fromHash); window.removeEventListener(OPEN_EVENT, onOpen) }
+  }, [page.key, openOne])
+
+  const toggle = id => setOpen(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next })
+  const allOpen = page.sections.every(s => open.has(idOf(s)))
+  const jump = (e, id) => {
+    e.preventDefault()
+    openOne(id)
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
 
   async function saveSection(next) {
     await onSavePage(page.key, { title: page.title, sections: page.sections.map(s => (s.id === next.id ? next : s)) })
@@ -123,43 +176,72 @@ export function ProcessView({ page, client, onSavePage, onResetPage, compact = f
   return (
     <div>
       {!compact && (
-        <header className="mb-6">
-          <h1 className="text-3xl font-light tracking-tight text-ink">{page.title}</h1>
-          {page.summary && <p className="mt-1.5 text-sm text-ink-soft">{page.summary}</p>}
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+          <div>
+            <h1 className="text-3xl font-light tracking-tight text-ink">{page.title}</h1>
+            {page.summary && <p className="mt-1.5 text-sm text-ink-soft">{page.summary}</p>}
+          </div>
+          {split && (
+            <div className="w-64">
+              <div className="mb-1.5 text-xs font-medium text-ink-faint">How the hours split</div>
+              <Markdown text={split} />
+            </div>
+          )}
         </header>
       )}
 
       {/* In a sheet the pills stay at the top as you scroll; on the page the list on the left does that job */}
-      <nav className={cn('mb-6 flex flex-wrap gap-1.5', compact && 'sticky top-0 z-10 -mx-2 -mt-2 bg-sage/95 px-2 py-2 backdrop-blur')} aria-label="Sections">
+      <nav className={cn('mb-5 flex flex-wrap items-center gap-1.5', compact && 'sticky top-0 z-10 -mx-2 -mt-2 bg-sage/95 px-2 py-2 backdrop-blur')} aria-label="Sections">
         {page.sections.map(s => (
-          <a key={s.id} href={`#process-${page.key}-${s.id}`} className="rounded-full border border-ink/20 bg-white px-3 py-1 text-xs text-ink-soft hover:border-ink hover:text-ink">
+          <a key={s.id} href={`#${idOf(s)}`} onClick={e => jump(e, idOf(s))} className="rounded-full border border-ink/20 bg-white px-3 py-1 text-xs text-ink-soft hover:border-ink hover:text-ink">
             {s.email && <Mail size={11} className="mr-1 inline -mt-0.5" />}{s.title}
           </a>
         ))}
+        <button
+          type="button"
+          onClick={() => setOpen(allOpen ? new Set() : new Set(page.sections.map(idOf)))}
+          className="ml-auto inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink-soft hover:text-ink"
+        >
+          {allOpen ? <><ChevronsDownUp size={13} /> Close all</> : <><ChevronsUpDown size={13} /> Open all</>}
+        </button>
       </nav>
 
-      <div className="space-y-5">
-        {page.sections.map(s => (
-          <section key={s.id} id={`process-${page.key}-${s.id}`} className="scroll-mt-40 rounded-3xl border border-sage-line bg-white p-6">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="inline-flex items-center gap-2 text-base font-semibold text-ink">
-                {s.title}
-                {s.email && <Tag size="xs" tone="soft">Client email</Tag>}
-              </h2>
-              {canEdit && editing !== s.id && (
-                <button type="button" onClick={() => setEditing(s.id)} className="inline-flex items-center gap-1 text-xs text-ink-faint hover:text-ink" title="Edit this section">
-                  <Pencil size={13} /> Edit
+      <div className="space-y-3">
+        {page.sections.map(s => {
+          const id = idOf(s)
+          const isOpen = open.has(id) || editing === s.id
+          return (
+            <section key={s.id} id={id} className={cn('scroll-mt-40 rounded-3xl border border-sage-line bg-white transition-shadow', isOpen ? 'shadow-sm' : 'hover:border-ink/30')}>
+              <div className="flex items-start gap-3 px-6 py-4">
+                <button type="button" onClick={() => toggle(id)} aria-expanded={isOpen} className="flex min-w-0 flex-1 items-start gap-3 text-left">
+                  <ChevronRight size={16} className={cn('mt-1 shrink-0 text-ink-faint transition-transform', isOpen && 'rotate-90')} />
+                  <span className="min-w-0">
+                    <span className="flex flex-wrap items-center gap-2 text-base font-semibold text-ink">
+                      {s.title}
+                      {s.email && <Tag size="xs" tone="soft">Client email</Tag>}
+                    </span>
+                    {!isOpen && <span className="mt-0.5 block truncate text-sm text-ink-faint">{summaryOf(s)}</span>}
+                  </span>
                 </button>
+                {isOpen && canEdit && editing !== s.id && (
+                  <button type="button" onClick={() => setEditing(s.id)} className="mt-1 inline-flex shrink-0 items-center gap-1 text-xs text-ink-faint hover:text-ink" title="Edit this section">
+                    <Pencil size={13} /> Edit
+                  </button>
+                )}
+                {editing === s.id && (
+                  <button type="button" onClick={() => setEditing(null)} className="mt-1 text-ink-faint hover:text-ink" aria-label="Stop editing"><X size={16} /></button>
+                )}
+              </div>
+              {isOpen && (
+                <div className="px-6 pb-6 pl-[3.25rem]">
+                  {editing === s.id
+                    ? <SectionEditor section={s} onSave={saveSection} onCancel={() => setEditing(null)} />
+                    : s.email ? <EmailSection section={s} client={client} /> : <Markdown text={s.body} />}
+                </div>
               )}
-              {editing === s.id && (
-                <button type="button" onClick={() => setEditing(null)} className="text-ink-faint hover:text-ink" aria-label="Stop editing"><X size={16} /></button>
-              )}
-            </div>
-            {editing === s.id
-              ? <SectionEditor section={s} onSave={saveSection} onCancel={() => setEditing(null)} />
-              : s.email ? <EmailSection section={s} client={client} /> : <Markdown text={s.body} />}
-          </section>
-        ))}
+            </section>
+          )
+        })}
       </div>
 
       <footer className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-faint">

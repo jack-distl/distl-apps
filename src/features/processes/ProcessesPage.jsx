@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { BookOpen, ChevronDown, ChevronRight, Mail } from 'lucide-react'
 import { useProcesses } from '../../hooks/useProcesses'
-import { ProcessView } from './ProcessView'
+import { ProcessView, OPEN_EVENT } from './ProcessView'
 import { cn } from '../../lib/utils'
 
 /** The section of the page in view, so the left list can mark it. */
@@ -43,10 +43,9 @@ export default function ProcessesPage() {
 
   const jump = (e, id) => {
     e.preventDefault()
-    const el = document.getElementById(id)
-    if (!el) return
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: id }))
     history.replaceState(null, '', `#${id}`)
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 
   return (
@@ -54,7 +53,7 @@ export default function ProcessesPage() {
       <div className="mb-6 flex items-center gap-2 text-sm text-ink-soft">
         <BookOpen size={16} /> Retainers and processes
       </div>
-      <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
+      <div className="grid gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
         <nav className="lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto" aria-label="Process pages">
           <ul className="flex flex-wrap gap-1.5 lg:block lg:space-y-1">
             {pages.map(p => {

@@ -4,7 +4,7 @@
 // it in Node.
 //
 // Blocks: ## and ### headings, paragraphs (lines joined), - bullets,
-// 1. steps, | pipe | tables |. Inline: **bold** and [text](https://…).
+// 1. steps, | pipe | tables |, and [split] Label 60 | Label 40 bars. Inline: **bold** and [text](https://…).
 
 const TABLE_RULE = /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/
 
@@ -32,6 +32,13 @@ export function parseBlocks(md = '') {
       continue
     }
 
+    // [split] Specialist 60 | AM 40: how hours divide, drawn as a bar
+    const split = /^\[split\]\s+(.*)$/i.exec(t)
+    if (split) {
+      const parts = split[1].split('|').map(p => /^(.*?)\s+(\d+(?:\.\d+)?)%?$/.exec(p.trim())).filter(Boolean).map(m => ({ label: m[1], pct: Number(m[2]) }))
+      if (parts.length) { blocks.push({ type: 'split', parts }); i++; continue }
+    }
+
     if (/^[-*]\s+/.test(t)) {
       const items = []
       while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) { items.push(lines[i].trim().replace(/^[-*]\s+/, '')); i++ }
@@ -51,7 +58,7 @@ export function parseBlocks(md = '') {
     i++
     while (i < lines.length) {
       const n = lines[i].trim()
-      if (!n || /^#{2,3}\s/.test(n) || /^[-*]\s+/.test(n) || /^\d+[.)]\s+/.test(n) || n.startsWith('|')) break
+      if (!n || /^\[split\]/i.test(n) || /^#{2,3}\s/.test(n) || /^[-*]\s+/.test(n) || /^\d+[.)]\s+/.test(n) || n.startsWith('|')) break
       para.push(n)
       i++
     }
