@@ -274,12 +274,14 @@ sitemap_versions (sitemap_id, name, type, period_start, period_end, ...)
 sitemap_version_uploads / _page_metrics / _keyword_positions / _queries (per version performance rows)
 ```
 
-### Authentication
+### Authentication and Team access
 
 - Supabase Auth with email/password
 - Team members only (no client logins — we present to clients)
-- Role-based: Admin, Account Manager (AM), SEO Specialist
 - All apps share the same auth session
+- **Team access** (`/admin/access`, admins only, `features/admin/TeamAccess.jsx`): one switch per feature per person. `team_members` is keyed by login email (`role` admin or member, `features` jsonb of the person's own switches, `last_seen_at`); `platform_features` holds the Everyone switch per feature. Admins see everything. Anyone else gets their own switch if set, else Everyone, which starts on, or off for a feature marked `beta`. Every new login gets a member row (trigger on `auth.users`). Migration 025
+- **The features list is `src/lib/features.js`.** A new feature or app goes in there; build it with `beta: true` so it ships hidden and Jack switches it on for testers in Team access, then for Everyone. In the UI use `useAccess().can(key)` or `<Feature name="key">` (`hooks/useAccess.jsx`), and `<Gate feature="key">` on its route in `App.jsx`. For a beta app's tables, `has_feature('key')` in the RLS policy locks the data too (switches alone only hide the UI)
+- **The API functions check the session.** Call them with `apiFetch` (`lib/apiFetch.js`), which sends the Supabase access token; each function starts with `requireUser` or `requireAdmin` (`api/_lib/auth.js`). `api/admin/invite.js` emails a Supabase invite (admins only)
 
 ---
 
@@ -309,6 +311,7 @@ sitemap_version_uploads / _page_metrics / _keyword_positions / _queries (per ver
 /okr/:client          # SEO plan for a client (?period=<id> opens one period)
 /sitemap              # Sitemap Tool home
 /sitemap/:client      # Sitemap Tool for a client
+/admin/access         # Team access: who sees which features (admins only)
 ```
 
 `:client` is the client's name as a slug (`/okr/amped-digital`), the same as the WordPress build; an id still resolves, so old links keep working (`lib/clientRoutes.js`, `hooks/useClientRoute.js`).
@@ -335,8 +338,13 @@ sitemap_version_uploads / _page_metrics / _keyword_positions / _queries (per ver
 - [x] Security — Auth gate, RLS policies, security headers
 - [ ] Hub — Basic dashboard exists, needs work
 - [x] Sitemap Tool — Built (SEO Foundations sitemap, keyword clusters, reviews, WordPress export)
+- [x] Team access — Jack is admin; per-person and Everyone switches for each feature, beta features start hidden
 - [ ] Full authentication — Login works, needs polish
+
+### Going full Vercel and Supabase (December 2026)
+
+The WordPress build (`DistlDev/distl-app-wp`) is on the back burner and left as it is. Everything runs on Vercel and Supabase from here. What the WordPress build has that this app doesn't yet, to port across one at a time, each starting as a beta feature: the Blueprint (the `bp_*` tables already exist in Supabase, empty), the service plans (Google Ads, Paid social, Organic social, Email), Results, Settings (the editable lists and wording), the Example client, and the Library manager. Supabase project `upnnzjdwygpwvahxzlya`, Vercel project `distl-apps`; Claude Code can reach both through their connectors.
 
 ---
 
-*Last updated: September 2026*
+*Last updated: December 2026*
