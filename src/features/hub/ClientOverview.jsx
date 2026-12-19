@@ -283,7 +283,6 @@ function LineCard({ line, client }) {
                 <Link to={lineHref(line, client, cur.id)} className="font-medium text-ink hover:text-pink">{cur.label}</Link>
                 <span className="text-xs text-ink-faint">{whenLabel}</span>
                 {cur.tier && <Tag size="xs" tone="soft">Tier {cur.tier}</Tag>}
-                {!cur.isPublished && <Tag size="xs" tone="soft">Not shared yet</Tag>}
               </div>
               {cur.goal ? <p className="mt-1.5 text-sm text-ink">{cur.goal}</p> : <p className="mt-1.5 text-sm text-ink-faint">No goal set for this period.</p>}
               {cur.objectives.length > 0 && (
