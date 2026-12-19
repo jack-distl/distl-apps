@@ -48,6 +48,7 @@ export const FEATURES = [
   { key: 'client_view', group: 'general', label: 'Client view', description: 'The Client view switch in the header' },
   { key: 'assistant', group: 'general', label: 'Pip the space penguin', description: 'Ask Pip anything about the platform, bottom right, and he takes you there', beta: true },
   { key: 'sprinkles', group: 'general', label: 'Sprinkles', description: 'The ice cream switch bottom right: sprinkles on every click, piling up', beta: true },
+  { key: 'karts', group: 'general', label: 'Bumper karts', description: 'Drive a kart round the screen with the arrow keys, Pip in the passenger seat (visual only, nothing changes)', beta: true },
 ]
 
 export const featureByKey = key => FEATURES.find(f => f.key === key) || null

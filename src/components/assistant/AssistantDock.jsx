@@ -5,6 +5,7 @@ import { ArrowUp, ChevronRight, RotateCcw, X } from 'lucide-react'
 import Penguin from './Penguin'
 import IceCream from './IceCream'
 import Sprinkles from './Sprinkles'
+import KartMode from './KartMode'
 import { useAccess } from '../../hooks/useAccess'
 import { useClientView } from '../../hooks/useClientView'
 import { supabase } from '../../lib/supabase'
@@ -14,13 +15,14 @@ import { cn } from '../../lib/utils'
 
 // The bottom right corner: Pip, the space penguin who answers questions
 // about the platform and takes you to the right page, and the Sprinkles
-// switch beside him. Both tuck away to a small tab (remembered per browser)
-// and both stay out of Client view, which is for the room.
+// switch beside him, and bumper karts (components/assistant/KartMode.jsx).
+// Pip and the switch tuck away to a small tab (remembered per browser) and
+// all of it stays out of Client view, which is for the room.
 //
 // Pip answers with Claude (api/assistant/chat.js) when the project has an
 // Anthropic key, and with his own scripts on live data (lib/assistant/
-// scripts.js) when it doesn't. Team access switches `assistant` and
-// `sprinkles` (lib/features.js).
+// scripts.js) when it doesn't. Team access switches `assistant`,
+// `sprinkles` and `karts` (lib/features.js).
 
 const KEYS = {
   collapsed: 'distl.pip.collapsed',
@@ -29,8 +31,14 @@ const KEYS = {
   chat: 'distl.pip.chat',
   since: 'distl.pip.since',
   offered: 'distl.pip.offered',
+  kartsDeclined: 'distl.karts.declined',
+  kartsOffered: 'distl.pip.kartsOffered',
 }
-const OFFER_AFTER_MS = 60 * 1000
+// About a minute in Pip offers sprinkles, about two minutes in bumper karts
+const OFFERS = {
+  sprinkles: { after: 60 * 1000, offered: KEYS.offered, declined: KEYS.declined, ask: 'Psst. Fancy some sprinkles?' },
+  karts: { after: 120 * 1000, offered: KEYS.kartsOffered, declined: KEYS.kartsDeclined, ask: 'Wanna play bumper karts?' },
+}
 
 const local = {
   get: k => { try { return localStorage.getItem(k) } catch { return null } },
@@ -50,44 +58,57 @@ export default function AssistantDock() {
   const { clientView } = useClientView()
   const showPip = can('assistant')
   const showSprinkles = can('sprinkles')
+  const showKarts = can('karts')
 
   const [collapsed, setCollapsed] = useState(() => local.get(KEYS.collapsed) === '1')
   const [sprinklesOn, setSprinklesOn] = useState(() => local.get(KEYS.sprinkles) === '1')
   const [open, setOpen] = useState(false)
-  const [offering, setOffering] = useState(false)
+  const [offering, setOffering] = useState(null) // 'sprinkles' | 'karts' | null
+  const [karts, setKarts] = useState(false)
+  const stopKarts = useCallback(() => setKarts(false), [])
 
   const toggleCollapsed = on => { setCollapsed(on); local.set(KEYS.collapsed, on ? '1' : null); if (on) setOpen(false) }
   const setSprinkles = on => { setSprinklesOn(on); local.set(KEYS.sprinkles, on ? '1' : null) }
 
-  // About a minute in, Pip pulls an ice cream from behind his back and
-  // offers sprinkles: once a session, never again after a "no thanks".
+  // Pip offers sprinkles (pulling an ice cream from behind his back) about a
+  // minute into the session, and bumper karts (in his driving helmet) about
+  // two minutes in: each once a session, never again after a "no thanks".
   useEffect(() => {
-    if (loading || !showPip || !showSprinkles || sprinklesOn || clientView) return
-    if (local.get(KEYS.declined) || session.get(KEYS.offered)) return
+    if (loading || !showPip || clientView || collapsed) return
     let since = Number(session.get(KEYS.since))
     if (!since) { since = Date.now(); session.set(KEYS.since, String(since)) }
-    const t = setTimeout(() => {
-      session.set(KEYS.offered, '1')
-      setOffering(true)
-    }, Math.max(0, since + OFFER_AFTER_MS - Date.now()))
-    return () => clearTimeout(t)
-  }, [loading, showPip, showSprinkles, sprinklesOn, clientView])
+    const wanted = [
+      showSprinkles && !sprinklesOn && 'sprinkles',
+      showKarts && !karts && 'karts',
+    ].filter(k => k && !local.get(OFFERS[k].declined) && !session.get(OFFERS[k].offered))
+    const timers = wanted.map(kind => setTimeout(() => {
+      session.set(OFFERS[kind].offered, '1')
+      setOffering(o => o || kind)
+    }, Math.max(0, since + OFFERS[kind].after - Date.now())))
+    return () => timers.forEach(clearTimeout)
+  }, [loading, showPip, showSprinkles, showKarts, sprinklesOn, karts, clientView, collapsed])
 
   // An unanswered offer goes away by itself
   useEffect(() => {
     if (!offering) return
-    const t = setTimeout(() => setOffering(false), 25000)
+    const t = setTimeout(() => setOffering(null), 25000)
     return () => clearTimeout(t)
   }, [offering])
 
-  if (loading || clientView || (!showPip && !showSprinkles)) return showSprinkles && sprinklesOn && !clientView ? <Sprinkles on /> : null
+  if (loading || clientView || (!showPip && !showSprinkles && !showKarts)) return null
 
-  const acceptOffer = () => { setSprinkles(true); setOffering(false) }
-  const declineOffer = () => { local.set(KEYS.declined, '1'); setOffering(false) }
+  const startKarts = () => { setOpen(false); setKarts(true) }
+  const acceptOffer = () => {
+    if (offering === 'karts') startKarts()
+    else setSprinkles(true)
+    setOffering(null)
+  }
+  const declineOffer = () => { local.set(OFFERS[offering].declined, '1'); setOffering(null) }
 
   return (
     <>
       {showSprinkles && <Sprinkles on={sprinklesOn} />}
+      {karts && showKarts && <KartMode onExit={stopKarts} />}
 
       <AnimatePresence>
         {collapsed ? (
@@ -100,16 +121,28 @@ export default function AssistantDock() {
             title={showPip ? 'Bring Pip back' : 'Bring Sprinkles back'}
             aria-label={showPip ? 'Bring Pip back' : 'Bring Sprinkles back'}
           >
-            {showPip ? <Penguin size={22} /> : <svg width="16" height="24" viewBox="0 0 24 36" aria-hidden="true"><IceCream bare={!sprinklesOn} /></svg>}
+            {showPip ? <Penguin size={22} helmet={karts ? 'racing' : 'space'} /> : <svg width="16" height="24" viewBox="0 0 24 36" aria-hidden="true"><IceCream bare={!sprinklesOn} /></svg>}
           </motion.button>
         ) : (
           <motion.div
             key="dock"
             initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }}
+            data-kart-ignore
             className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2"
           >
             <AnimatePresence>
-              {open && showPip && <ChatPanel key="panel" can={can} isAdmin={isAdmin} onClose={() => setOpen(false)} />}
+              {open && showPip && (
+                <ChatPanel
+                  key="panel"
+                  can={can}
+                  isAdmin={isAdmin}
+                  onClose={() => setOpen(false)}
+                  extras={[
+                    showSprinkles && { label: sprinklesOn ? 'Had enough sprinkles? Turn them off' : 'Do you want to add sprinkles to the app?', run: () => setSprinkles(!sprinklesOn) },
+                    showKarts && !karts && { label: 'Do you want to play bumper karts?', run: startKarts },
+                  ].filter(Boolean)}
+                />
+              )}
             </AnimatePresence>
 
             <AnimatePresence>
@@ -119,7 +152,7 @@ export default function AssistantDock() {
                   initial={{ opacity: 0, y: 6, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 6, scale: 0.95 }}
                   className="relative mr-2 max-w-[220px] rounded-2xl border border-sage-line bg-white px-3.5 py-2.5 text-sm text-charcoal shadow-lg"
                 >
-                  <p>Psst. Fancy some sprinkles?</p>
+                  <p>{OFFERS[offering].ask}</p>
                   <div className="mt-2 flex gap-2">
                     <button type="button" onClick={acceptOffer} className="rounded-full bg-coral px-3 py-1 text-xs font-medium text-white hover:bg-coral-dark">Yes please</button>
                     <button type="button" onClick={declineOffer} className="rounded-full px-2 py-1 text-xs text-gray-500 hover:text-charcoal">No thanks</button>
@@ -159,13 +192,13 @@ export default function AssistantDock() {
               {showPip && (
                 <button
                   type="button"
-                  onClick={() => { setOpen(o => !o); setOffering(false) }}
+                  onClick={() => { setOpen(o => !o); setOffering(null) }}
                   className="rounded-full p-1 transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-coral"
                   title={open ? 'Close Pip' : 'Ask Pip anything'}
                   aria-label={open ? 'Close Pip' : 'Ask Pip anything'}
                   aria-expanded={open}
                 >
-                  <Penguin size={60} offering={offering && !open} />
+                  <Penguin size={60} offering={offering === 'sprinkles' && !open} helmet={karts || (offering === 'karts' && !open) ? 'racing' : 'space'} />
                 </button>
               )}
             </div>
@@ -178,7 +211,7 @@ export default function AssistantDock() {
 
 // ─── The chat ─────────────────────────────────────────────────
 
-function ChatPanel({ can, isAdmin, onClose }) {
+function ChatPanel({ can, isAdmin, onClose, extras = [] }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [messages, setMessages] = useState(loadChat)
@@ -325,6 +358,13 @@ function ChatPanel({ can, isAdmin, onClose }) {
           <ArrowUp className="h-4 w-4" />
         </button>
       </form>
+      {extras.length > 0 && (
+        <div className="flex flex-wrap gap-x-3 gap-y-0.5 px-4 pb-2.5 text-[11px] text-gray-400">
+          {extras.map(x => (
+            <button key={x.label} type="button" onClick={x.run} className="hover:text-coral hover:underline">{x.label}</button>
+          ))}
+        </div>
+      )}
     </motion.div>
   )
 }
