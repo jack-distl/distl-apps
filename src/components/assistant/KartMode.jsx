@@ -30,6 +30,8 @@ const ROCKET_EVERY = 0.22 // seconds between your rockets while Space is held
 const BLAST = 900
 const LEVEL_EVERY = 5 // seconds between Pip's aim levels
 const MAX_LEVEL = 10
+const SPIN_TIME = 0.6 // a hit spins a kart round exactly once
+const SAFE_TIME = 1.2 // then it can't be hit again for a moment
 const PIP_START = 1.6 // seconds: the jump into his kart, then he's off
 const PIP_LINES = {
   start: "Right, you're going down!",
@@ -58,7 +60,7 @@ function collectBoxes() {
   return kept.map(({ el }) => ({ el, dx: 0, dy: 0, vx: 0, vy: 0, rot: 0, vr: 0, original: el.style.transform, transition: el.style.transition }))
 }
 
-const newCar = (x, y, angle) => ({ x, y, angle, speed: 0, vx: 0, vy: 0, spin: 0, reload: 0 })
+const newCar = (x, y, angle) => ({ x, y, angle, speed: 0, vx: 0, vy: 0, spin: 0, safe: 0, reload: 0 })
 
 export default function KartMode({ onExit }) {
   const meRef = useRef(null)
@@ -199,7 +201,8 @@ export default function KartMode({ onExit }) {
 
     // One kart's physics for a frame: throttle, drift, walls, boxes
     const drive = (s, up, down, steer, dt, ghost = false) => {
-      if (s.spin > 0) { s.spin -= dt; s.angle += 13 * dt; up = false; down = false; steer = 0 }
+      if (s.safe > 0) s.safe -= dt
+      if (s.spin > 0) { const step = Math.min(dt, s.spin); s.spin -= step; s.angle += (Math.PI * 2 / SPIN_TIME) * step; up = false; down = false; steer = 0 }
       if (up) s.speed += ACCEL * dt
       if (down) s.speed -= (s.speed > 0 ? BRAKE : ACCEL * 0.6) * dt
       s.speed -= s.speed * DRAG * dt
@@ -357,13 +360,14 @@ export default function KartMode({ onExit }) {
         puffs.push({ x: m.x, y: m.y, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 30, r: 3, grow: 14, life: 0.45, max: 0.45, c: 'smoke' })
         let hit = m.life <= 0 || m.x < -40 || m.y < -40 || m.x > W + 40 || m.y > H + 40
         const target = m.from === 'me' ? pip : me
-        if (!hit && elapsed > PIP_START && Math.hypot(m.x - target.x, m.y - target.y) < R + 4) {
+        if (!hit && elapsed > PIP_START && target.safe <= 0 && Math.hypot(m.x - target.x, m.y - target.y) < R + 4) {
           hit = true
           const v = Math.hypot(m.vx, m.vy) || 1
           target.vx += (m.vx / v) * 380
           target.vy += (m.vy / v) * 380
           target.speed *= 0.2
-          target.spin = 0.9
+          target.spin = SPIN_TIME
+          target.safe = SPIN_TIME + SAFE_TIME
           boom(audio)
           blastAt(m.x, m.y, 26)
           if (m.from === 'me') { scores.you += 1; say(pick(PIP_LINES.ouch)) } else { scores.pip += 1; say(pick(PIP_LINES.hit)) }
@@ -440,6 +444,10 @@ export default function KartMode({ onExit }) {
 
       if (meRef.current) meRef.current.style.transform = `translate(${me.x - KW / 2}px, ${me.y - KH / 2}px) rotate(${me.angle}rad)`
       if (pipRef.current) pipRef.current.style.transform = `translate(${pip.x - KW / 2}px, ${pip.y - KH / 2}px) rotate(${pip.angle}rad)`
+      // A kart that's just been hit blinks while it can't be hit again
+      const blink = c => (c.safe > 0 && c.spin <= 0 && Math.floor(elapsed * 10) % 2 ? '0.45' : '1')
+      if (meRef.current) meRef.current.style.opacity = blink(me)
+      if (pipRef.current) pipRef.current.style.opacity = blink(pip)
       if (bubbleRef.current) bubbleRef.current.style.transform = `translate(${Math.max(90, Math.min(W - 90, pip.x))}px, ${Math.max(110, pip.y - 70)}px) translate(-50%, -100%)`
       raf = requestAnimationFrame(tick)
     }
