@@ -1,12 +1,16 @@
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { RotateCcw } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { RotateCcw, Plus, Loader2 } from 'lucide-react'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel } from '@/components/ui/dropdown-menu'
 import { ConfirmDialog } from './ConfirmDialog'
 import { cn } from '@/lib/utils'
-import { useActiveServices } from '../hooks/useActiveServices'
+import { useActiveServices, invalidateActiveServices } from '../hooks/useActiveServices'
 import { useClientView } from '../hooks/useClientView'
 import { useAccess } from '../hooks/useAccess'
-import { clientTabs, activeTab } from '../lib/clientTools'
+import { clientTabs, activeTab, PLANNER_SERVICES, TAB_FEATURES, plannerTabLabel } from '../lib/clientTools'
+import { clientStage } from '../lib/blueprint'
+import { plannerHref } from '../lib/servicePlanner'
+import { addServiceToBlueprint } from '../lib/addService'
 import { isExample, EXAMPLE_LABEL, EXAMPLE_LINE } from '../lib/blueprint'
 import { resetExample } from '../lib/exampleReset'
 
@@ -36,6 +40,7 @@ export function ClientTabs({ client, className }) {
           {t.label}
         </Link>
       ))}
+      {!clientView && <AddService client={client} tabs={tabs} can={can} />}
     </nav>
   )
   if (!isExample(client)) return nav
@@ -44,6 +49,53 @@ export function ClientTabs({ client, className }) {
       <ExampleLine canReset={!clientView && isAdmin} />
       {nav}
     </>
+  )
+}
+
+/**
+ * The + at the end of the tabs: start a plan for a service the client
+ * doesn't have yet. It goes on their Blueprint as On track, which is what
+ * makes its tab show (lib/addService.js), then opens the new plan.
+ */
+function AddService({ client, tabs, can }) {
+  const navigate = useNavigate()
+  const [adding, setAdding] = useState(null)
+  const [error, setError] = useState(null)
+  const shown = new Set(tabs.map(t => t.id))
+  const options = PLANNER_SERVICES.filter(id => !shown.has(id) && can(TAB_FEATURES[id]))
+  if (!can('blueprint') || clientStage(client) === 'prospect' || !options.length) return null
+
+  async function add(id) {
+    setAdding(id)
+    setError(null)
+    try {
+      await addServiceToBlueprint(client, id, plannerTabLabel(id))
+      invalidateActiveServices()
+      navigate(plannerHref(id, client))
+    } catch (err) {
+      setError(err.message || 'Could not add it')
+    } finally {
+      setAdding(null)
+    }
+  }
+
+  return (
+    <div className="ml-auto flex items-center gap-2 pb-2">
+      {error && <span className="text-xs text-red-600">{error}</span>}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" disabled={!!adding} className="inline-flex items-center gap-1 text-sm text-ink-faint transition-colors hover:text-ink disabled:opacity-50" title="Add a service to this client and their Blueprint">
+            {adding ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuLabel className="text-xs font-normal text-ink-faint">Adds it to their Blueprint as on track</DropdownMenuLabel>
+          {options.map(id => (
+            <DropdownMenuItem key={id} onClick={() => add(id)}>{plannerTabLabel(id)}</DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   )
 }
 
