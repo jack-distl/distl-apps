@@ -174,7 +174,7 @@ Each client card shows:
 
 ### SEO plan (`src/features/okr/`)
 
-Formerly the OKR Planner. **Kept in step with the WordPress build** (`DistlDev/distl-app-wp`, `wp-content/plugins/distl-platform/app/src/features/okr/`), which both teams use alongside this app: same behaviour, same wording, this app's coral and cream look. The screens, `hooks/useOkrData.js`, `hooks/useFutureTasks.js`, `lib/taskLibrary.js` and the shared components (`Sortable`, `AddTile`, `PeriodPills`, `Stat`, `Tag`, `report/*`) copy across from there unchanged: `tailwind.config.js` maps the WordPress build's `pink` / `sage` / `ink` class names onto coral and cream, and `lib/optionLists.js` is a stub (the WordPress build's Settings lists are its defaults here). Only these differ, on purpose: Monday goes through the Vercel functions (`hooks/useMondayData.js`), and there is no Example client, Blueprint, service plans or Settings.
+Formerly the OKR Planner. **Kept in step with the WordPress build** (`DistlDev/distl-app-wp`, `wp-content/plugins/distl-platform/app/src/features/okr/`), which both teams use alongside this app: same behaviour, same wording, this app's coral and cream look. The screens, `hooks/useOkrData.js`, `hooks/useFutureTasks.js`, `lib/taskLibrary.js` and the shared components (`Sortable`, `AddTile`, `PeriodPills`, `Stat`, `Tag`, `report/*`) copy across from there unchanged: `tailwind.config.js` maps the WordPress build's `pink` / `sage` / `ink` class names onto coral and cream, and `lib/optionLists.js` lays the Settings lists over each default. Only these differ, on purpose: Monday goes through the Vercel functions (`hooks/useMondayData.js`), and Team access gates Future tasks and Push to Monday. The WordPress build is now on the back burner; this app is the one to change.
 
 **Purpose:** Plan how a client's SEO retainer hours are spent, period by period
 
@@ -220,6 +220,19 @@ Formerly the OKR Planner. **Kept in step with the WordPress build** (`DistlDev/d
 
 **Status:** Built, connected to Supabase (migrations 015 to 019, plus 022, now unused, 023 for the template tree and copywriting, 024 for dynamic field settings). Needs real-client testing.
 
+### Moved across from the WordPress build (December 2026)
+
+Everything the WordPress build (`DistlDev/distl-app-wp`) had now lives here, its data in Supabase. All of it shipped as **beta** features (`lib/features.js`), so only admins see it until Jack switches it on in Team access.
+
+- **Blueprint** (`features/blueprint/`, `hooks/useBlueprint.js`, `lib/blueprint.js`): one board per client and prospect at `/clients/:client/blueprint`, with snapshots, the journey log, notes, client view and Export PDF. **Blueprint library** at `/blueprint/library` (`lib/blueprintLibrary.js` is the shipped library and starting points)
+- **Plans** (`features/planner/`, `hooks/useServicePlans.js`, `lib/servicePlanner.js`): Google Ads and Paid social at `/paid-media/:client/:service`, Organic social at `/social/:client`, Email at `/email/:client`. A plan tab shows when the service is running on the Blueprint, the client has a retainer for it, or a plan exists. Each service has its own switch (`plan_google_ads` …)
+- **Results** (`features/hub/Results.jsx`, `lib/results.js`): `/clients/:client/results`, every service's periods in one place
+- **Settings** (`/settings`, `features/settings/PlatformSettings.jsx`, `lib/optionLists.js`): the editable lists and wording. Saved in `platform_settings` (admins only by RLS), loaded in `main.jsx` before the app imports (`lib/platformSettings.js`), because each module lays them over its defaults on import (`resolveList`). Sitemap statuses and review cadences, Blueprint services, columns, statuses, client stages and the plan lists all read from it
+- **Client stages**: `clients.stage` is prospect, active or past; `is_active` follows it
+- **Example client** (`lib/exampleClient.js`, `clients.is_example`): Saltbrook Homes, made up, above Clients in the sidebar and out of every list and count. Admins can put it back as shipped from the line above its tabs (`lib/exampleReset.js`)
+- **Uploads** (Blueprint and plan visuals) go to the public Supabase Storage bucket `attachments` (`lib/storage.js`); rows keep `storage_path`
+- **Tests**: `pnpm test` runs the sitemap tests plus the Blueprint, plans, routes, Results and Example checks (`scripts/*.test.mjs`)
+
 ### Future App Ideas
 
 - **Reporting Dashboard** — Generate monthly client reports
@@ -248,7 +261,7 @@ team_members
 ├── id (uuid, primary key)
 ├── email (text)
 ├── name (text)
-├── role (text: 'admin', 'am', 'seo')
+├── role (text: 'admin' or 'member')
 ├── avatar_url (text, nullable)
 └── created_at (timestamp)
 ```
@@ -272,6 +285,14 @@ sitemap_pages (sitemap_id, name, url, status, template_id, title_tag, meta_descr
 sitemap_keywords (page_id, keyword, volume, is_primary, ...)
 sitemap_versions (sitemap_id, name, type, period_start, period_end, ...)
 sitemap_version_uploads / _page_metrics / _keyword_positions / _queries (per version performance rows)
+
+-- Moved from the WordPress build (migration 027)
+blueprints (client_id unique, template_id, goal, summary), blueprint_elements, blueprint_attachments (storage_path),
+blueprint_log, blueprint_snapshots, blueprint_notes, blueprint_library, blueprint_templates, blueprint_template_elements
+service_plans (client_id, service, period, tier, goal, strategy, result, retainer, media_spend, settings, is_published),
+service_plan_items, service_plan_metrics, service_plan_log, service_plan_attachments (storage_path)
+platform_settings (setting_key, value jsonb)   -- Settings lists; admins write
+wp_archive (table_name, rows jsonb)   -- every WordPress table as exported on the move (migration 028), no policies: service role only
 ```
 
 ### Authentication and Team access
@@ -311,6 +332,11 @@ sitemap_version_uploads / _page_metrics / _keyword_positions / _queries (per ver
 /okr/:client          # SEO plan for a client (?period=<id> opens one period)
 /sitemap              # Sitemap Tool home
 /sitemap/:client      # Sitemap Tool for a client
+/clients/:client/blueprint  # Blueprint
+/clients/:client/results    # Results
+/paid-media/:client/:service, /social/:client, /email/:client   # Plans
+/blueprint/library    # Blueprint library and starting points
+/settings             # Settings: lists and wording
 /admin/access         # Team access: who sees which features (admins only)
 ```
 
@@ -343,7 +369,7 @@ sitemap_version_uploads / _page_metrics / _keyword_positions / _queries (per ver
 
 ### Going full Vercel and Supabase (December 2026)
 
-The WordPress build (`DistlDev/distl-app-wp`) is on the back burner and left as it is. Everything runs on Vercel and Supabase from here. What the WordPress build has that this app doesn't yet, to port across one at a time, each starting as a beta feature: the Blueprint (the `bp_*` tables already exist in Supabase, empty), the service plans (Google Ads, Paid social, Organic social, Email), Results, Settings (the editable lists and wording), the Example client, and the Library manager. Supabase project `upnnzjdwygpwvahxzlya`, Vercel project `distl-apps`; Claude Code can reach both through their connectors.
+The WordPress build (`DistlDev/distl-app-wp`) is on the back burner and left as it is. Everything runs on Vercel and Supabase from here. Everything from the WordPress build has been moved across: the code (see "Moved across from the WordPress build" above) and the live data (migrations 026 to 028; WordPress-only rows merged in by id, Supabase winning where both had a row, uploads copied into Storage, and a full copy of every WordPress table kept in `wp_archive`). Roles are admin or member (migration 026). Supabase project `upnnzjdwygpwvahxzlya`, Vercel project `distl-apps`; Claude Code can reach both through their connectors.
 
 ---
 
