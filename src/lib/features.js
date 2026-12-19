@@ -30,7 +30,7 @@ export const FEATURES = [
   { key: 'example_client', group: 'apps', label: 'Example client', description: 'The made-up Example above Clients, for demos', beta: true },
 
   { key: 'future_tasks', group: 'okr', label: 'Future tasks', description: 'The Future tasks tab in the SEO plan' },
-  { key: 'monday_push', group: 'okr', label: 'Push to Monday', description: 'Sending a period’s tasks to Monday, from the SEO plan and every plan' },
+  { key: 'monday_push', group: 'okr', label: 'Push to Monday', description: 'Sending a period’s tasks to the Monday board' },
 
   { key: 'sitemap_keywords', group: 'sitemap', label: 'Keyword Research', description: 'The Keyword Research tab' },
   { key: 'sitemap_urls', group: 'sitemap', label: 'URL Architecture', description: 'The URL Architecture tab' },

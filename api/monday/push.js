@@ -1,12 +1,11 @@
 // POST /api/monday/push
 // Creates a plan's tasks as subitems under a chosen Monday parent item, on the
-// board for the plan's service (see _lib/boards.js): the SEO plan pushes to
-// SEO Project Management, Google Ads, Paid social, Organic social and Email
-// to their own "Ongoing" boards.
+// board for the plan's service (see _lib/boards.js; today only the SEO plan's
+// SEO Project Management board).
 //
 // Body:
 //   {
-//     service: "seo" | "google_ads" | "paid_social" | "organic_social" | "email",  // default seo
+//     service: "seo",                                          // default seo
 //     parentItemId: "123456",
 //     period: { startMonth, startYear, endMonth, endYear },   // 1-based months
 //     tasks: [ { name, objectiveTitle, hours, amHours, specialistHours, frequency, description, internalNotes } ],

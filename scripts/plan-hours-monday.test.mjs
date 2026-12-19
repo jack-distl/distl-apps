@@ -54,21 +54,28 @@ check(withTasks.settings.tasks[1].itemId === item.id, 'rolling over leaves the o
 
 console.log('Monday boards')
 check(boardFor() === MONDAY_BOARDS.seo && boardFor('nope') === null, 'SEO by default, unknown service refused')
-for (const id of ['seo', ...sp.SERVICE_IDS]) {
+check(Object.keys(MONDAY_BOARDS).join() === 'seo', 'only the SEO plan pushes to Monday')
+// A board without an Objective column and with a frequency column, shaped like the Ongoing boards.
+const ONGOING = {
+  label: 'Ongoing', boardId: '1', groupIds: ['topics'],
+  columns: { hours: 'numbers', timeline: 'scheduled_for', status: 'status2', assignee: 'person', freq: 'status_13' },
+  statusLabel: 'Scheduled',
+  freqLabels: { once: 'One-Off', weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly' },
+}
+for (const id of ['seo']) {
   const b = MONDAY_BOARDS[id]
   check(b && b.boardId && b.groupIds.length && b.columns.hours && b.columns.timeline && b.columns.status && b.statusLabel, `${id}: board, groups and columns named`)
 }
 const period = { startMonth: 1, startYear: 2027, endMonth: 3, endYear: 2027 }
-const rows = push.planSubitems(MONDAY_BOARDS.google_ads, period, mt, { amPersonId: '1', specialistPersonId: '2', existing: new Set(['ABC - Ad copy - 2 of 2']) })
-const cols = MONDAY_BOARDS.google_ads.columns
+const rows = push.planSubitems(ONGOING, period, mt, { amPersonId: '1', specialistPersonId: '2', existing: new Set(['ABC - Ad copy - 2 of 2']) })
+const cols = ONGOING.columns
 check(rows[0].columnValues[cols.freq].label === 'Monthly' && rows[0].columnValues[cols.timeline].from === '2027-01-01' && rows[0].columnValues[cols.timeline].to === '2027-03-31', 'a monthly task spans the period with its frequency')
 check(rows[2].columnValues[cols.timeline].from === rows[2].columnValues[cols.timeline].to && rows[2].columnValues[cols.freq].label === 'One-Off', 'a one-off lands on one working day, marked One-Off')
-check(!('text' in rows[2].columnValues) && rows[2].columnValues[cols.hours] === '6', 'no Objective column on the Google Ads board; hours as a string')
+check(!('text' in rows[2].columnValues) && rows[2].columnValues[cols.hours] === '6', 'no Objective column: nothing written there; hours as a string')
 check(JSON.stringify(rows[0].columnValues[cols.assignee]) === JSON.stringify({ personsAndTeams: [{ id: 1, kind: 'person' }] }) && rows[2].columnValues[cols.assignee].personsAndTeams[0].id === 2, 'AM on AM hours, specialist on specialist hours')
 check(rows[3].skip && !rows[2].skip, 'a task already on Monday is skipped')
 const seo = push.planSubitems(MONDAY_BOARDS.seo, period, [{ name: 'X', objectiveTitle: 'Obj', amHours: 1, seoHours: 2 }], { specialistPersonId: '9' })
 check(seo[0].columnValues.text === 'Obj' && seo[0].columnValues.numbers2 === '3' && !('color' in seo[0].columnValues) && seo[0].columnValues.person.personsAndTeams[0].id === 9, 'SEO push unchanged: Objective column, AM + SEO hours, no frequency')
-check(MONDAY_BOARDS.organic_social.freqLabels.once === 'One-off' && push.planSubitems(MONDAY_BOARDS.email, period, [{ name: 'Y', frequency: 'once' }])[0].columnValues.dup__of_progress.label === 'One-off', "each board's own frequency labels")
 check(push.buildUpdateBody({ objectiveTitle: 'Campaign: A <b>', description: 'Do it' }, { withFor: true }) === '<b>For:</b> Campaign: A &lt;b&gt;<br/><br/><b>Details:</b> Do it', 'the update says what the task is for, escaped')
 check(push.buildUpdateBody({ objectiveTitle: 'Obj' }) === '', 'no update when there is nothing to say')
 

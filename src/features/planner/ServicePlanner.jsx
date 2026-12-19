@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Plus, Trash2, Loader2, Check, Circle, AlertTriangle, X, Copy, Upload } from 'lucide-react'
+import { ArrowLeft, Plus, Trash2, Loader2, Check, Circle, AlertTriangle, X, Copy } from 'lucide-react'
 import { ClientTabs, ClientToolbar } from '../../components/ClientTabs'
 import { PeriodPills, periodOrder } from '../../components/PeriodPills'
 import { UndoToast } from '../../components/UndoToast'
@@ -20,19 +20,8 @@ import {
   Panel, Field, MetricsEditor, ItemsEditor, LogEditor, ResultPicker, CommercialsRow, VisualsEditor, inputCls, smallInputCls,
 } from './components/PlanEditorParts'
 import { cn } from '../../lib/utils'
-import { MondayPushModal } from '../../components/MondayPushModal'
-import { useAccess } from '../../hooks/useAccess'
-import { isExample } from '../../lib/blueprint'
-import { planHours, buildPlanMondayTasks } from '../../lib/planTasks'
+import { planHours } from '../../lib/planTasks'
 import { HoursPanel, TasksEditor } from './components/PlanHours'
-
-// The Monday board each plan pushes to (api/monday/_lib/boards.js has the ids).
-const MONDAY_BOARD_LABELS = {
-  google_ads: 'Google Ads - Ongoing Campaigns',
-  paid_social: 'Paid Media - Ongoing Campaigns',
-  organic_social: 'Organic Socials - Ongoing Clients',
-  email: 'Email Direct Marketing (EDM) - Ongoing Clients',
-}
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
@@ -68,8 +57,6 @@ export default function ServicePlanner({ appId }) {
   // Client view shows shared periods only. It keeps its own selection, so
   // peeking at it never moves the period being edited.
   const [clientPlanId, setClientPlanId] = useState(null)
-  const [showMondayPush, setShowMondayPush] = useState(false)
-  const { can } = useAccess()
 
   // The first period, or the one the link names (?period=<id>, from Results).
   const [searchParams] = useSearchParams()
@@ -191,9 +178,8 @@ export default function ServicePlanner({ appId }) {
 
   const suggested = useMemo(() => (current ? suggestResult(current) : 'pending'), [current])
 
-  // The retainer to hours maths, as on the SEO plan, and the tasks for Monday.
+  // The retainer to hours maths, as on the SEO plan.
   const hours = useMemo(() => (current && service ? planHours(current, service, clientRetainer) : null), [current, service, clientRetainer])
-  const mondayTasks = useMemo(() => (current && service ? buildPlanMondayTasks(current, service, client?.abbreviation) : []), [current, service, client])
   const setPlanSetting = useCallback((key, value) => updatePlan(p => ({ settings: { ...(p.settings || {}), [key]: value } })), [updatePlan])
 
   // ─── Guards ────────────────────────────────────────────────
@@ -255,21 +241,6 @@ export default function ServicePlanner({ appId }) {
               : saveStatus === 'saved' ? <span className="ml-2 text-xs font-normal tracking-normal text-emerald-700 inline-flex items-center gap-1"><Check size={12} /> Saved</span>
               : null}
           </h1>
-        </div>
-        <div className="flex items-center gap-4">
-          {/* The Example client and example plans are made up: the button shows, but nothing of them goes to Monday. */}
-          {current && can('monday_push') && (
-            <button
-              onClick={() => setShowMondayPush(true)}
-              disabled={!mondayTasks.length || isExample(client) || example}
-              title={isExample(client) || example
-                ? 'Made-up example: nothing from it goes to Monday'
-                : mondayTasks.length ? `Create this period's tasks on the ${service.label} board in Monday` : 'Add tasks under Tasks and hours first'}
-              className="inline-flex items-center gap-1.5 h-9 px-4 text-sm font-medium rounded-full bg-ink text-white hover:bg-ink/80 transition-colors disabled:opacity-40 disabled:hover:bg-ink"
-            >
-              <Upload size={16} /> Push to Monday
-            </button>
-          )}
         </div>
       </div>
       </ClientToolbar>
@@ -419,20 +390,6 @@ export default function ServicePlanner({ appId }) {
           plans={plans}
           onClose={() => setShowNew(false)}
           onCreate={addPlan}
-        />
-      )}
-
-      {current && (
-        <MondayPushModal
-          open={showMondayPush}
-          onClose={() => setShowMondayPush(false)}
-          client={client}
-          currentPeriod={current}
-          service={service.id}
-          tasks={mondayTasks}
-          boardLabel={MONDAY_BOARD_LABELS[service.id]}
-          groupNoun={null}
-          specialistLabel={`${service.label} specialist`}
         />
       )}
 

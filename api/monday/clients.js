@@ -1,4 +1,4 @@
-// GET /api/monday/clients?service=seo|google_ads|paid_social|organic_social|email
+// GET /api/monday/clients?service=seo
 // Lists the parent items in the active-clients group(s) of the service's
 // Monday board (the SEO board when no service is named). Item IDs change over
 // time, so these are fetched live each time (no persisted mapping).
