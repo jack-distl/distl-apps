@@ -22,6 +22,7 @@ import {
 import { cn } from '../../lib/utils'
 import { planHours } from '../../lib/planHours'
 import { HoursPanel } from './components/PlanHours'
+import { ProcessButton } from '../processes/ProcessButton'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
@@ -242,6 +243,7 @@ export default function ServicePlanner({ appId }) {
               : null}
           </h1>
         </div>
+        <ProcessButton service={serviceId} client={client} />
       </div>
       </ClientToolbar>
       )}

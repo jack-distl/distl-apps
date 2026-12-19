@@ -31,6 +31,7 @@ import {
 import { clientPath } from '../../lib/clientRoutes'
 import { useClientRetainers } from '../../hooks/useClientRetainers'
 import { useOkrData } from '../../hooks/useOkrData'
+import { ProcessButton } from '../processes/ProcessButton'
 import { useFutureTasks } from '../../hooks/useFutureTasks'
 import { useTemplates } from '../../contexts/TemplateContext'
 import { SCOPE_OPTIONS, TEMPLATE_CATEGORIES } from '../../lib/taskLibrary'
@@ -810,6 +811,7 @@ export default function OkrPlanner() {
         </div>
 
         <div className="flex items-center gap-3">
+          <ProcessButton service="seo" client={client} />
           {/* View Toggle — shadcn Tabs */}
           <Tabs value={viewMode} onValueChange={setViewMode}>
             <TabsList>
@@ -1056,7 +1058,7 @@ export default function OkrPlanner() {
                 <h3 className="text-sm font-medium text-ink mb-3">Buffers &amp; allowances</h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-soft inline-flex items-center gap-1">Offsite <Hint>Share of the retainer spent on off-site work such as link building. Taken off the dollars before they are converted to hours.</Hint></span>
+                    <span className="text-ink-soft inline-flex items-center gap-1">Offsite <Hint>Share of the retainer spent on off-site work such as link building. Taken off the dollars before they are converted to hours. 5% is a baseline: push it up when more backlinks or PR are signed off.</Hint></span>
                     <div className="flex items-center gap-2">
                       <input
                         type="number"
@@ -1071,7 +1073,7 @@ export default function OkrPlanner() {
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-soft inline-flex items-center gap-1">Ad hoc <Hint>Hours held back for unplanned requests during the period, so the objectives do not use every hour.</Hint></span>
+                    <span className="text-ink-soft inline-flex items-center gap-1">Ad hoc <Hint>Hours held back for unplanned requests during the period, so the objectives do not use every hour. 10% is a baseline: push it up when the client keeps going over with extra requests.</Hint></span>
                     <div className="flex items-center gap-2">
                       <input
                         type="number"
@@ -1086,7 +1088,7 @@ export default function OkrPlanner() {
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-soft inline-flex items-center gap-1">Account management <Hint>Hours reserved for account management, taken from the pool before the SEO plan's tasks are allocated.</Hint></span>
+                    <span className="text-ink-soft inline-flex items-center gap-1">Account management <Hint>Hours reserved for account management, taken from the pool before the SEO plan's tasks are allocated. 5% is a baseline: push it up when the account takes more AM time that isn't tied to tasks.</Hint></span>
                     <div className="flex items-center gap-2">
                       <input
                         type="number"

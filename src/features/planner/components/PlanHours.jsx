@@ -55,7 +55,7 @@ export function HoursPanel({ calc, onSetting }) {
             <h3 className="text-sm font-medium text-ink mb-3">Buffers</h3>
             <div className="space-y-2 text-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-soft inline-flex items-center gap-1">Ad hoc <Hint>Hours held back for unplanned requests during the period.</Hint></span>
+                <span className="text-ink-soft inline-flex items-center gap-1">Ad hoc <Hint>Hours held back for unplanned requests during the period. 10% is a baseline: push it up when the client keeps going over with extra requests.</Hint></span>
                 <div className="flex items-center gap-2">
                   <input type="number" min={0} max={100} value={calc.adHocPercent} onChange={e => onSetting('adHocPercent', Number(e.target.value) || 0)} className={pctInputCls} aria-label="Ad hoc percent" />
                   <span className="text-xs text-ink-faint">%</span>
@@ -63,7 +63,7 @@ export function HoursPanel({ calc, onSetting }) {
                 </div>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-soft inline-flex items-center gap-1">Account management <Hint>Hours reserved for account management, taken from the AM's time.</Hint></span>
+                <span className="text-ink-soft inline-flex items-center gap-1">Account management <Hint>Hours reserved for account management, taken from the AM's time. 5% is a baseline: push it up when the account takes more AM time that isn't tied to tasks.</Hint></span>
                 <div className="flex items-center gap-2">
                   <input type="number" min={0} max={100} value={calc.accountManagementPercent} onChange={e => onSetting('accountManagementPercent', Number(e.target.value) || 0)} className={pctInputCls} aria-label="Account management percent" />
                   <span className="text-xs text-ink-faint">%</span>
