@@ -1,0 +1,92 @@
+// Tests for Results (src/lib/results.js): every service a client has, as
+// one shape, in order, with the client view keeping to what was shared.
+//
+//   node scripts/results.test.mjs
+
+const r = await import('../src/lib/results.js')
+
+let failures = 0
+const check = (c, msg) => { console.log(`  ${c ? 'ok  ' : 'FAIL'} ${msg}`); if (!c) failures++ }
+
+const plan = (id, { month, year, published = true, result = 'pending', actual = null, log = [] } = {}) => ({
+  id, service: 'google_ads', startMonth: month, startYear: year, endMonth: month + 2, endYear: year,
+  goal: `Goal ${id}`, summary: '', result, isPublished: published, mediaSpend: 9000, settings: {},
+  items: [{ id: `${id}-i1`, kind: 'campaign', title: 'Brand', detail: {}, status: 'live' }, { id: `${id}-i2`, kind: 'campaign', title: 'Non brand', detail: {}, status: 'live' }],
+  metrics: [
+    { id: `${id}-m1`, label: 'Leads', unit: 'number', target: 140, actual, lowerIsBetter: false, isPrimary: true, note: '' },
+    { id: `${id}-m2`, label: 'Cost per lead', unit: 'currency', target: 85, actual: actual == null ? null : 71.4, lowerIsBetter: true, isPrimary: false, note: '' },
+  ],
+  log,
+})
+
+console.log('Plans')
+const q2 = plan('q2', { month: 4, year: 2026, result: 'met', actual: 163, log: [
+  { id: 'l1', kind: 'action', body: 'Rebuilt the campaigns', isClient: true },
+  { id: 'l2', kind: 'outcome', body: '163 enquiries', isClient: true },
+  { id: 'l3', kind: 'recommendation', body: 'Lift the budget', isClient: true },
+  { id: 'l4', kind: 'learning', body: 'Calls convert better', isClient: false },
+  { id: 'l5', kind: 'action', body: 'Internal tidy-up', isClient: false },
+] })
+const q3 = plan('q3', { month: 7, year: 2026, published: false })
+let svc = r.buildPlanResults('google_ads', [q3, q2])
+check(svc.id === 'google_ads' && svc.label === 'Google Ads' && svc.kind === 'plan' && svc.noun === 'quarter', 'a plan service carries its label and cadence')
+check(svc.periods.map(p => p.id).join() === 'q2,q3' && svc.latest.id === 'q2', 'periods run oldest first; the latest is the last with results in, as for SEO')
+check(r.buildPlanResults('google_ads', [q3]).latest.id === 'q3', 'with no results in yet, the latest is simply the last')
+check(svc.periods[0].label === 'Apr – Jun 2026' && svc.periods[0].result === 'met' && svc.periods[0].goal === 'Goal q2' && svc.periods[1].result === null, 'label, goal and result per period (pending reads as no result)')
+check(svc.periods[0].stats[0].label === 'Leads' && svc.periods[0].stats[0].value === '163' && svc.periods[0].stats[0].accent && svc.periods[0].stats[0].change.kind === 'up' && svc.periods[0].stats[0].sub === 'Target 140', 'the headline metric leads, with its target and a change marker')
+check(svc.periods[0].stats[1].value === '$71.40' && svc.periods[0].stats[1].change.kind === 'up' && svc.periods[0].stats[1].sub === 'Target $85 or less', 'a cost metric under target counts as up')
+check(svc.periods[1].stats[0].value === '140' && svc.periods[1].stats[0].change === null && svc.periods[1].stats[0].sub.startsWith('Target 140 · awaiting'), 'an unreviewed period shows the target and no change')
+check(svc.periods[0].reviewed === true && svc.periods[1].reviewed === false, 'reviewed means at least one actual is in')
+const baseline = r.buildPlanResults('google_ads', [{ ...q2, id: 'b', metrics: [{ id: 'bm', label: 'Leads', unit: 'number', target: null, actual: 46, lowerIsBetter: false, isPrimary: true, note: '' }] }])
+check(baseline.periods[0].stats[0].value === '46' && baseline.periods[0].stats[0].sub === 'Target to come', 'a baseline quarter with results and no target reads "Target to come"')
+check(svc.periods[0].work.map(w => w.text).join('|') === 'Rebuilt the campaigns|Internal tidy-up' && svc.periods[0].work[1].sub === 'Team only', 'internally every action note shows, team-only ones marked')
+check(svc.periods[0].outcomes.length === 1 && svc.periods[0].next.length === 1 && !svc.periods[0].outcomes.some(o => /Calls/.test(o.text)), 'outcomes and next steps come from the notes; old learnings never')
+check(svc.periods[1].work.length === 1 && svc.periods[1].work[0].text === '2 campaigns running', 'a period with no action notes yet describes its structure')
+check(svc.periods[0].mediaSpend === 9000 && svc.periods[0].metrics.length === 2 && svc.periods[0].metrics[0].isPrimary, 'media spend and the full metric list ride along')
+
+svc = r.buildPlanResults('google_ads', [q3, q2], { clientView: true })
+check(svc.periods.length === 1 && svc.periods[0].id === 'q2' && svc.latest.id === 'q2', 'the client view keeps to shared periods')
+check(svc.periods[0].work.map(w => w.text).join() === 'Rebuilt the campaigns' && svc.periods[0].work[0].sub === null, 'and to the notes marked for the client')
+check(r.buildPlanResults('nope', []) === null && r.buildPlanResults('email', []).periods.length === 0, 'unknown service is null; no plans is empty')
+
+console.log('SEO')
+const okr = [
+  { id: 'p1', startMonth: 1, startYear: 2026, endMonth: 3, endYear: 2026, isPublished: false, goal: 'Q1 goal', objectives: [{ id: 'o1', title: 'Technical fixes', isActioned: true, keyResults: [{ amHours: 1, seoHours: 3 }] }, { id: 'o2', title: 'Parked', isActioned: false, keyResults: [] }] },
+  { id: 'p2', startMonth: 4, startYear: 2026, endMonth: 6, endYear: 2026, isPublished: true, goal: 'Q2 goal', objectives: [{ id: 'o3', title: 'Wills content', isActioned: true, keyResults: [{ amHours: 0, seoHours: 5 }, { amHours: 0, seoHours: 2 }] }] },
+]
+const sitemap = {
+  pages: [{ id: 'pg1', name: 'Home', keywords: [{ id: 'k1' }], is_priority: false }, { id: 'pg2', name: 'Wills', keywords: [{ id: 'k2' }], is_priority: true }],
+  versions: [
+    { id: 'v1', type: 'review', name: 'Q1', period_start: '2026-01', period_end: '2026-03', sort_order: 1, pageMetrics: { pg1: { clicks: 100, impressions: 1000 }, pg2: { clicks: 50, impressions: 500 } }, keywordPositions: { k1: { position: 12 }, k2: { position: 20 } } },
+    { id: 'v2', type: 'review', name: 'Q2', period_start: '2026-04', period_end: '2026-06', sort_order: 2, pageMetrics: { pg1: { clicks: 140, impressions: 1200 }, pg2: { clicks: 90, impressions: 900 } }, keywordPositions: { k1: { position: 9 }, k2: { position: 6 } } },
+  ],
+}
+let seo = r.buildSeoResults(sitemap, okr)
+check(seo.id === 'seo' && seo.kind === 'seo' && seo.periods.length === 2 && seo.periods.map(p => p.label).join('|') === 'Jan – Mar 2026|Apr – Jun 2026', 'each Sitemap review is a period, oldest first')
+const q2seo = seo.periods[1]
+check(q2seo.stats[0].label === 'Search clicks' && q2seo.stats[0].value === '230' && q2seo.stats[0].change.kind === 'up' && q2seo.stats[0].change.delta === 80, 'clicks with the change against the review before')
+check(q2seo.stats[2].label === 'Average Google ranking' && q2seo.stats[3].label === 'Pages improved' && q2seo.stats[3].value === 2, 'position and pages improved ride along')
+check(q2seo.work.length === 1 && q2seo.work[0].text === 'Wills content' && q2seo.work[0].sub === '2 tasks' && q2seo.hours === 7 && q2seo.goal === 'Q2 goal', 'the SEO plan\'s delivered objectives are the work, with hours for the team')
+check(q2seo.pages.length === 2 && q2seo.pages[0].name === 'Wills' && q2seo.pages[0].isPriority && q2seo.pages[0].change.kind === 'up', 'the pages that moved, best first, flagged when priority')
+check(seo.periods[0].work.map(w => w.text).join() === 'Technical fixes', 'parked objectives are not work done')
+check(seo.latest.id === 'v2', 'the latest reviewed period leads')
+check(seo.periods[1].planPeriodId === 'p2' && seo.periods[0].planPeriodId === 'p1', 'each review opens into the SEO plan period it overlaps')
+check(r.buildSeoResults(null, okr).periods[0].planPeriodId === 'p1' && r.buildPlanResults('google_ads', [q2]).periods[0].planPeriodId === 'q2', 'an unreviewed period and a plan open into themselves')
+seo = r.buildSeoResults(sitemap, okr, { clientView: true })
+check(seo.periods[0].work.length === 0 && seo.periods[1].work.length === 1, 'the client view only counts shared SEO plan periods as work')
+seo = r.buildSeoResults(null, okr)
+check(seo.periods.length === 2 && seo.periods.every(p => !p.reviewed && p.stats.length === 0) && seo.latest.id === 'p2', 'with no Sitemap yet the SEO plan periods still tell the story, without numbers')
+check(r.buildSeoResults(null, []).periods.length === 0, 'nothing at all is empty')
+
+console.log('Everything')
+let all = r.buildClientResults({ sitemap, okrPeriods: okr, plansByService: { google_ads: [q3, q2], email: [] } })
+check(all.services.map(s => s.id).join() === 'seo,google_ads' && all.byId.seo && all.byId.google_ads && all.hasAny && all.since === 'Jan – Mar 2026', 'SEO first, then the plans that exist, and when the story starts')
+all = r.buildClientResults({ sitemap: null, okrPeriods: [], plansByService: {} })
+check(all.services.length === 0 && !all.hasAny && all.since === null, 'a client with nothing has no services')
+all = r.buildClientResults({ sitemap, okrPeriods: okr, plansByService: { google_ads: [q3, q2] } })
+check(r.resultsForElement(all, { service: 'seo,ai_seo' }).map(s => s.id).join() === 'seo' && r.resultsForElement(all, { service: 'google_ads' })[0]?.id === 'google_ads' && r.resultsForElement(all, { service: 'brand' }).length === 0 && r.resultsForElement(all, { service: 'email' }).length === 0, 'a Blueprint item zooms into the results of its services, once each, only where there are some')
+check(r.periodsLine(all.byId.google_ads) === '2 periods since Apr – Jun 2026' && r.periodsLine({ periods: [{ label: 'x' }] }) === '1 period · x' && r.periodsLine({ periods: [] }) === 'Nothing yet', 'the periods line')
+check(r.resultLabel('met') === 'Goal met' && r.resultLabel('missed') === 'Short of the goal' && r.resultLabel('pending') === 'In progress', 'results in the client\'s words')
+
+console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed')
+process.exit(failures ? 1 : 0)
