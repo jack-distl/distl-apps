@@ -10,8 +10,8 @@
 // process_pages (migration 029) and laid over the shipped one by its key,
 // so a Reset brings this text back.
 //
-// Emails can say [Business name] and [Your name]: the app fills those from
-// the client and the person signed in (fillEmail), and opens the email as a
+// Emails can say [Business name]: the app fills it from the client
+// (fillEmail). They end on [Signature], and opens the email as a
 // draft (mailtoHref) or copies it.
 //
 // Section bodies are a small Markdown subset (lib/miniMarkdown.js):
@@ -152,9 +152,9 @@ All of the email retainer's hours go to the AM, because the AM plans, builds and
 
 const WFM_CHECK = `WorkflowMax is the source of truth for whether a client's retainer is right. The hours above are the plan, and the time logged in WorkflowMax is what actually happened.
 
-1. Every month, the marketing team lead compares each client's planned hours with the hours logged in WorkflowMax, as a rolling average over the last three months. One busy month on its own doesn't mean anything.
-2. If a client is significantly over, the marketing team lead talks to the AM about it.
-3. The AM can raise it with the marketing team lead at any time, whenever they feel the retainer is wrong or something needs changing. They don't need to wait for the monthly check.`
+1. Our internal reporting tracks each client's planned hours against the hours logged in WorkflowMax, as a rolling average over the last three months. One busy month on its own doesn't mean anything.
+2. If a client is significantly over on that rolling average, the marketing team lead talks to the AM about it.
+3. The AM can raise it with the marketing team lead at any time, whenever they feel the retainer is wrong or something needs changing. They don't need to bring numbers or wait for the internal reporting.`
 
 // The SEO plan's buffers: a starting point, not a rule.
 const BUFFERS = `### SEO buffers are a baseline
@@ -163,7 +163,7 @@ Before the SEO plan's tasks are planned, the SEO plan holds some of the retainer
 - **Ad hoc goes up** when the client keeps going over their hours with extra requests.
 - **Offsite goes up** when the client has signed off on spending more on backlinks or PR.
 - **Account management goes up** when the account takes more of the AM's time that isn't tied to a task, for example a client who needs more managing, or a lot of extra admin.
-- Bring them back down when things settle. The WorkflowMax check below is how you know.`
+- Bring them back down when things settle. The internal reporting on WorkflowMax hours, below, is how you know.`
 
 // The monthly and quarterly reporting emails, written from the shape of
 // Jack's own reporting emails (December 2026), with every client detail
@@ -189,8 +189,7 @@ ${next.map(t => `- ${t}`).join('\n')}
 
 Happy to run you through any of it on a quick call if that's easier.
 
-Kind regards,
-[Your name]`
+[Signature]`
 }
 
 function quarterlyEmail({ service, did, tracking, next }) {
@@ -214,20 +213,59 @@ ${service ? '' : '\n[Repeat the three parts above for each service they are on.]
 **What I need from you**
 [The sign-offs, reviews or decisions that would hold up next quarter, and by when.]
 
-I'd love to walk you through it properly. Are you free on [Day and date] or [Day and date] for our quarterly catch-up? Happy to come to you.
+Happy to run you through any of it on a quick call if that's easier.
 
-Kind regards,
-[Your name]`
+[Signature]`
 }
 
-const MONTHLY_NOTE = 'Send with the AgencyAnalytics report attached. Lead with the outcome, keep to the few things that matter, and put every number next to what it is compared to (the target, or last month). A client on several services gets one email with a heading per service.'
-const QUARTERLY_NOTE = 'Send with the quarterly report attached, before the quarterly meeting (or as the quarterly report for Tier 1). It covers what we did against the quarter\'s objectives and sets up next quarter\'s. A client on several services gets one email covering all of them.'
+// After we've met to run through the quarter: a summary of where we landed
+// and what we agreed, not everything we did (the report has that).
+function quarterlyFollowUpEmail({ service, next }) {
+  return `Hi [Contact name],
 
-/** A service's monthly and quarterly reporting emails. */
+Thanks for your time [today / on Day]. Attached is the report for [Months covered] that we ran through, so you've got it on hand.
+
+**Where we landed**
+[Two or three sentences on the quarter as we talked it through: the result against the goal, and what you thought of it.]
+
+**What we agreed for next quarter${service ? `: ${service}` : ''}**
+${next.map(t => `- ${t}`).join('\n')}
+${service ? '' : '- [One line per service they are on.]\n'}
+**What I need from you**
+[What came out of the meeting for them to do, and by when. Or say there's nothing.]
+
+[Signature]`
+}
+
+// About two weeks before the quarter ends: a check-in before we plan the next one.
+const CHECKIN_EMAIL = `Hi [Contact name],
+
+We're about two weeks out from the end of our quarter together, so it's a good time to check in.
+
+How's everything going on your end? Has anything changed in the business, like new products or services, a busy or quiet patch coming up, or something you'd like us to focus on next quarter?
+
+[One or two lines on how the quarter is tracking so far, so they have some context.]
+
+I'd love to catch up before we plan next quarter. Are you free on [Day and date] or [Day and date]? Happy to come to you, or jump on a call if that's easier.
+
+[Signature]`
+
+const MONTHLY_NOTE = 'Send with the AgencyAnalytics report attached. Lead with the outcome, keep to the few things that matter, and put every number next to what it is compared to (the target, or last month). A client on several services gets one email with a heading per service.'
+const CHECKIN_NOTE = 'Send about two weeks before the end of the quarter, to see how they are going and book the quarterly catch-up before next quarter is planned.'
+const QUARTERLY_ALONE_NOTE = 'Send with the quarterly report attached when you are not meeting up to go through it (for example Tier 1). It covers what we did against the quarter\'s objectives and sets up next quarter. A client on several services gets one email covering all of them.'
+const QUARTERLY_MET_NOTE = 'Send after the quarterly meeting, with the report attached. You have already been through the detail together, so keep it to the overarching picture: where the quarter landed and what you agreed for next quarter.'
+
+/** A service's reporting emails: monthly, the check-in before the quarter ends, and the quarterly report (sent on its own, or after a meeting). */
 function reportEmails(service, m, q) {
+  const quarterSubject = '[Business name] - [Months covered] Digital Marketing Report'
+  const alone = { label: 'Sending it on its own', subject: quarterSubject, note: QUARTERLY_ALONE_NOTE, body: quarterlyEmail({ service, ...q }) }
   return [
     s('email-monthly', 'Monthly reporting email', monthlyEmail({ service, ...m }), { email: true, subject: '[Business name] - [Month] Digital Marketing Report', note: MONTHLY_NOTE }),
-    s('email-quarterly', 'Quarterly reporting email', quarterlyEmail({ service, ...q }), { email: true, subject: '[Business name] - [Months covered] Digital Marketing Report', note: QUARTERLY_NOTE }),
+    s('email-checkin', 'Quarter check-in email', CHECKIN_EMAIL, { email: true, subject: '[Business name] - quarterly check-in', note: CHECKIN_NOTE }),
+    s('email-quarterly', 'Quarterly reporting email', alone.body, {
+      email: true, subject: alone.subject, note: alone.note,
+      variants: [alone, { label: 'After meeting up', subject: quarterSubject, note: QUARTERLY_MET_NOTE, body: quarterlyFollowUpEmail({ service, ...q }) }],
+    }),
   ]
 }
 
@@ -267,8 +305,7 @@ The document also includes a list of items we'll need access to, such as logins 
 
 I'm looking forward to our meeting. If you have any questions in the meantime, don't hesitate to give me a call.
 
-Kind regards,
-[Your name]`, { email: true, subject: 'Inception meeting with Distl' }),
+[Signature]`, { email: true, subject: 'Inception meeting with Distl' }),
       s('karen-email', 'New client email to Karen', `Hi Karen,
 
 I have started on a new client this month: [Business name].
@@ -283,7 +320,8 @@ Name:
 Email:
 
 Thank you.
-[Your name]`, { email: true, subject: 'New retainer client: [Business name]', note: "When a client starts on a monthly retainer, Karen sets them up to be invoiced in Xero. Once the recurring job is set up in WFM, move the first month's invoice to Xero: click New final client invoice, approve it and note the invoice number." }),
+
+[Signature]`, { email: true, subject: 'New retainer client: [Business name]', note: "When a client starts on a monthly retainer, Karen sets them up to be invoiced in Xero. Once the recurring job is set up in WFM, move the first month's invoice to Xero: click New final client invoice, approve it and note the invoice number." }),
       s('adding-service', 'Adding a service to a client', ADDING_SERVICE),
       s('communication', 'Keeping in touch', COMMUNICATION),
       s('offboarding', 'When a client leaves', OFFBOARDING),
@@ -335,7 +373,7 @@ The SEO plan does this maths for each period:
 
 ${BUFFERS}
 
-WorkflowMax is the source of truth: the marketing team lead checks the rolling three-month average of logged hours against the plan each month. The full check is on Every client.`),
+WorkflowMax is the source of truth, and our internal reporting tracks the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
       s('who-for', 'Who each tier suits', `**Tier 1.** Brands that want to hold their rankings and aren't in a competitive industry. Short customer decision windows. A single range of products or services.
 
 **Tier 2.** Brands that want to lead their industry on website UX and content, or aim for top rankings, outside a competitive industry.
@@ -371,14 +409,16 @@ In the first quarter, we'll focus on foundational tasks to support long-term gro
 
 We'll have your first OKR strategy ready for review by [Date]. In the meantime, feel free to reach out with any questions.
 
-[Your name]`, { email: true, subject: '[Business name]: inception meeting notes and next steps' }),
+[Signature]`, { email: true, subject: '[Business name]: inception meeting notes and next steps' }),
       s('email-okrs', 'What are OKRs (with the first strategy)', `Hi [Contact name],
 
 Please find your first OKR strategy below for review.
 
 At Distl, we follow the OKR (Objective and Key Results) framework to guide our strategy. This approach starts with setting clear objectives based on an overarching business goal, which we break down into specific, measurable key results. Over the course of each quarter, we focus on achieving these key results in order to meet the overall objective. At the end of each quarter, I'll report on our progress, and using the insights gained, we'll plan for the next quarter.
 
-We establish a range of tasks at the beginning to lay a strong foundation for future growth. While we start with three core objectives, our strategies are flexible and adaptable. As we progress, additional tasks often emerge based on insights from keyword research, competitor analysis and the technical on-site audit. I'll keep you informed of any updates or changes as we move forward.`, { email: true, subject: '[Business name]: your first quarter of SEO' }),
+We establish a range of tasks at the beginning to lay a strong foundation for future growth. While we start with three core objectives, our strategies are flexible and adaptable. As we progress, additional tasks often emerge based on insights from keyword research, competitor analysis and the technical on-site audit. I'll keep you informed of any updates or changes as we move forward.
+
+[Signature]`, { email: true, subject: '[Business name]: your first quarter of SEO' }),
       s('email-kwr', 'Keyword research', `Hi [Contact name],
 
 When it comes to keyword research, we follow a detailed and strategic process to ensure we're targeting terms that will bring in high-intent, relevant traffic. Our approach involves:
@@ -393,8 +433,9 @@ Please review the attached keyword research and let us know if there are any ter
 
 If there are any additional terms you'd like us to explore, we're happy to run search volume checks and assess their potential. Just send them through!
 
-Thank you
-[Your name]`, { email: true, subject: '[Business name]: keyword research', note: 'Send when the keyword research is ready. Tailor it to the client and what the research found.' }),
+Thank you.
+
+[Signature]`, { email: true, subject: '[Business name]: keyword research', note: 'Send when the keyword research is ready. Tailor it to the client and what the research found.' }),
     ...reportEmails('SEO',
       { tracking: ['[Organic clicks or traffic this month, against last month and the same month last year.]', '[The rankings that moved for this quarter\'s keyword focus, and where they sit now.]', '[The page or section doing the heavy lifting.]'],
         did: ['[The OKR tasks finished this month, and what each one changed.]'],
@@ -435,7 +476,7 @@ Thank you
 
 For example, a $1,500 retainer with $3,000 of planned media spend is a $1,800 management fee, so 10 hours: 7 for the specialist and 3 for the AM.
 
-The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth: the marketing team lead checks the rolling three-month average of logged hours against the plan each month. The full check is on Every client.`),
+The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth, and our internal reporting tracks the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
       s('who-for', 'Who each tier suits', `**Tier 1.** Local targeting only. One objective or campaign type. Short decision windows. One range of products or services. Not a fit for monthly one-off promotions (ads get switched on and off before they've learned), products that each need their own messaging, or targeting interstate or overseas.
 
 **Tier 2.** Several objectives or campaign types, several regions interstate, long decision windows, or several product types.
@@ -487,7 +528,7 @@ You can expect this plan by [Date] for your review and approval.
 
 If you have any questions in the meantime, please don't hesitate to reach out.
 
-[Your name]`, { email: true, subject: '[Business name]: briefing notes and next steps' }),
+[Signature]`, { email: true, subject: '[Business name]: briefing notes and next steps' }),
     ...reportEmails('Google Ads',
       { tracking: ['[Cost per conversion or ROAS this month, against the target and last month.]', '[Conversions, and which campaigns drove them.]', '[Spend against the budget, and why if it is under or over.]'],
         did: ['[The changes made this month (keywords, bids, ads, landing pages), and what they changed.]'],
@@ -526,7 +567,7 @@ A one-off **paid media strategy** is $2,450: an account audit, platform and audi
 
 For example, a $1,500 retainer with $3,000 of planned media spend is a $1,800 management fee, so 10 hours: 7 for the specialist and 3 for the AM.
 
-The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth: the marketing team lead checks the rolling three-month average of logged hours against the plan each month. The full check is on Every client.`),
+The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth, and our internal reporting tracks the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
       s('who-for', 'Who each tier suits', `**Tier 1.** One objective. Short decision windows. One range of products. Not a fit for monthly one-off promotions, eCommerce (it needs fast ad turnover), or products that each need their own messaging.
 
 **Tier 2.** Several objectives or product types, long decision windows, or one range that needs several touchpoints. The client can supply new media at least quarterly.
@@ -576,7 +617,7 @@ You can expect this plan by [Date] for your review and approval.
 
 If you have any questions in the meantime, please don't hesitate to reach out.
 
-[Your name]`, { email: true, subject: '[Business name]: briefing notes and next steps' }),
+[Signature]`, { email: true, subject: '[Business name]: briefing notes and next steps' }),
     ...reportEmails('Paid social',
       { tracking: ['[Cost per result this month, against the target and last month.]', '[Results, and which campaigns and ads drove them.]', '[Spend against the budget.]'],
         did: ['[The ads rotated in and out, and the audience or campaign changes made.]'],
@@ -615,7 +656,7 @@ If you have any questions in the meantime, please don't hesitate to reach out.
 
 For example, a $1,800 retainer is 10 hours: 7 for the specialist and 3 for the AM.
 
-The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth: the marketing team lead checks the rolling three-month average of logged hours against the plan each month. The full check is on Every client.`),
+The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth, and our internal reporting tracks the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
       s('who-for', 'Who each tier suits', `**Tier 1.** Local or small businesses who need help with their pages and content for their site. Not a fit for monthly promotions (we only shoot every six months), eCommerce, or niche industries needing research and specific copy.
 
 **Tier 2.** Small to mid-sized businesses needing regular professional photos and video, with more than one product or service to show.
@@ -671,7 +712,7 @@ The hours are an estimated plan, not a limit where work stops. The plan holds ba
 
 For example, a $1,800 retainer is 10 AM hours.
 
-The hours are an estimated plan, not a limit where work stops. WorkflowMax is the source of truth: the marketing team lead checks the rolling three-month average of logged hours against the plan each month. The full check is on Every client.`),
+The hours are an estimated plan, not a limit where work stops. WorkflowMax is the source of truth, and our internal reporting tracks the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
       s('setup', 'Set-up', `1. **Onboard.** Get the ESP login and store it in Keeper. No ESP? Add an hour of dev time and have the client create one: Mailchimp for lead generation, Klaviyo for eCommerce. Set up their Stripo workspace, add them to the [EDM clients board](${SOURCES.edmClientsBoard}) and gather brand guidelines, or use their website.
 2. **Design brief.** Client and industry, brand guidelines, the templates their tier includes, the modules needed (header, hero, content blocks, product grids, CTAs, footer), anything special like dark mode, and whether to lean mobile (most B2C) or desktop (most B2B). Submit it through Brand Support Requests and get the client's approval on the designs.
 3. **Templates in Stripo.** Designers build the masters as saved modules, named ClientName_ModuleType_Version, with image sizes in brackets and key content centred. Set up merge tags, test on desktop, mobile and tablet, and export to the ESP for testing and approval.
@@ -693,16 +734,12 @@ The hours are an estimated plan, not a limit where work stops. WorkflowMax is th
   },
 ]
 
-// Fields in the emails that the platform can fill: [Business name], [Your name]
-// and [Month] (the month just finished). The rest ([Contact name], dates)
-// stay in brackets for whoever sends it.
-export function fillEmail(text = '', { client, user, now = new Date() } = {}) {
+// Fields in the emails that the platform can fill: [Business name], from the
+// client the page was opened from. The rest ([Contact name], [Month], dates,
+// [Signature]) stay in brackets for whoever sends it.
+export function fillEmail(text = '', { client } = {}) {
   let out = String(text)
-  // Reports go out early in the month, about the month just finished
-  const last = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-  out = out.replaceAll('[Month]', last.toLocaleString('en-AU', { month: 'long' }))
   if (client?.name) out = out.replaceAll('[Business name]', client.name)
-  if (user?.name) out = out.replaceAll('[Your name]', user.name)
   return out
 }
 

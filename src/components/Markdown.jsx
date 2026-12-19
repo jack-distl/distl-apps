@@ -142,9 +142,9 @@ function layout(blocks) {
   return out
 }
 
-/** The process pages' Markdown subset (lib/miniMarkdown.js), drawn in the app's type. */
-export function Markdown({ text, className }) {
-  const blocks = layout(parseBlocks(text))
+/** The process pages' Markdown subset (lib/miniMarkdown.js), drawn in the app's type. `plain` (emails) keeps it as written, with no cards or boxes. */
+export function Markdown({ text, className, plain = false }) {
+  const blocks = plain ? parseBlocks(text) : layout(parseBlocks(text))
   return (
     <div className={cn('space-y-3 text-sm leading-relaxed text-ink-soft', className)}>
       {blocks.map((b, i) => b.type === 'groups' ? (
