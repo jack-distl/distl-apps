@@ -3,7 +3,6 @@ import { Modal } from './Modal'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { supabase } from '../lib/supabase'
-import { HOURLY_RATE } from '../lib/constants'
 import { useAccess } from '../hooks/useAccess'
 import { startChecklist } from '../hooks/useClientChecklists'
 import { addServiceToBlueprint } from '../lib/addService'
@@ -168,7 +167,6 @@ export function NewClientModal({ open, onClose, addClient, onAdded, initialStage
                       className="pl-7"
                     />
                   </div>
-                  {amount > 0 && <p className="text-xs text-ink-faint mt-1">About {Math.round(amount / HOURLY_RATE)} hours a month at ${HOURLY_RATE}/hr.</p>}
                 </div>
               )
             })}

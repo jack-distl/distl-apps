@@ -21,10 +21,6 @@ c = s.currentPeriod([q('a', 7, 2026, 9, 2026), q('z', 1, 2026, 3, 2026)], now)
 check(c.period.id === 'a' && c.when === 'last', 'all finished, the last one')
 check(s.currentPeriod([], now) === null, 'no periods, nothing')
 
-console.log('Hours')
-check(s.retainerHours(5400) === 30, '$5,400 is 30 hours at $180')
-check(s.retainerHours(1000) === 5.5, 'rounded to the half hour')
-
 console.log('Lines, projects and money')
 const el = (id, service, status, extra = {}) => ({ id, title: `Item ${id}`, service, status, why: '', what: '', impact: 'medium', next_up: false, sort_order: 0, ...extra })
 const board = {
@@ -53,7 +49,7 @@ const okrPeriods = [
 const plansByService = {
   google_ads: [
     q('g1', 7, 2026, 9, 2026, { result: 'met', mediaSpend: 8000 }),
-    q('g2', 10, 2026, 12, 2026, { result: 'pending', mediaSpend: 9000, tier: 2 }),
+    q('g2', 10, 2026, 12, 2026, { result: 'pending', mediaSpend: 9000, tier: 2, items: [{ title: 'Brand' }, { title: 'Non brand' }] }),
   ],
 }
 const results = {
@@ -71,15 +67,15 @@ check(sum.lines.map(l => l.id).join(',') === 'seo,google_ads', 'SEO first, then 
 const seo = sum.lines[0]
 check(seo.items.length === 2 && seo.status === 'amber', 'SEO gathers both SEO items, the one wanting a lift first')
 check(seo.why === 'Margin is in custom homes', 'the why comes from the Blueprint')
-check(seo.retainer === 6300 && seo.retainerFromPeriod && seo.hours === 35, 'the period’s own retainer wins over the client’s, with its hours')
-check(seo.current.id === 'o2' && seo.current.month === 3 && seo.current.objectives.join() === 'Location pages', 'the SEO plan period running now, with the objectives being worked on')
+check(seo.retainer === 6300 && seo.retainerFromPeriod, 'the period’s own retainer wins over the client’s')
+check(seo.current.id === 'o2' && seo.current.month === 3 && seo.current.tasks.join() === 'Location pages', 'the SEO plan period running now, with the objectives being worked on')
 check(seo.latest.stats.length === 3 && seo.latest.label === 'Apr – Jun 2026', 'the latest review’s headline numbers, three at most')
 const gads = sum.lines[1]
-check(gads.current.id === 'g2' && gads.current.mediaSpend === 9000 && gads.current.tier === 2, 'the plan running now, its media budget and tier')
+check(gads.current.id === 'g2' && gads.current.tasks.join() === 'Brand,Non brand', 'the plan running now and what is in it')
 check(gads.doc && gads.doc.startsWith('https://'), 'the plan’s process doc is linked')
 check(sum.projects.length === 1 && sum.projects[0].id === 'brand', 'running items with no plan are projects')
 
-check(sum.money.monthly === 8100 && sum.money.annual === 97200 && sum.money.hours === 45, 'monthly, annual and hours: the client’s retainers, with a period’s own retainer winning')
+check(sum.money.monthly === 8100 && sum.money.annual === 97200, 'the current retainer: the client’s retainers, with a period’s own retainer winning')
 check(sum.money.rows.map(r => r.key).join() === 'seo,google_ads', 'zero retainers left out, biggest first')
 check(sum.money.mediaMonthly === 9000, 'media budgets of the plans running now')
 

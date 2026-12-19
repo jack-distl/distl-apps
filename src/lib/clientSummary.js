@@ -1,8 +1,7 @@
 // The client Overview: the big picture of one client for the team. Where
-// they're at, what they're on and why, what each retainer is worth and the
-// hours it buys, what we're doing right now, how the results are going, and
-// what we could help with next. Internal: the money and hours never show in
-// Client view.
+// they're heading, the current retainer, what they're on (each service's
+// plan and results) and what we could help with next. Internal: the money
+// never shows in Client view. Hours stay in the planning screens.
 //
 // It reads what the other screens already keep (the client's retainers,
 // their Blueprint, the SEO plan's periods, the plans and Results) and adds
@@ -12,7 +11,7 @@
 //              plan's service. The Blueprint items behind it and their why,
 //              its retainer, the period running now and the latest result.
 //   projects:  Blueprint items running that have no plan (brand, web …)
-//   money:     the retainers, the hours they buy, the year's value, media budgets
+//   money:     the current retainers (hours stay in the planning screens)
 //   timeline:  every period of every line on one month axis
 //   nextUp:    the next moves, then the items on Later with the most impact
 
@@ -23,7 +22,6 @@ import {
 import { SERVICES as PLAN_SERVICES, SERVICE_IDS as PLAN_SERVICE_IDS, planPeriodLabel } from './servicePlanner.js'
 import { SERVICE_LABELS } from './retainers.js'
 import { okrPeriodLabel } from './clientOverview.js'
-import { HOURLY_RATE } from './constants.js'
 
 export const SEO_LINE = 'seo'
 
@@ -35,12 +33,6 @@ const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
 /** "Mar 2026" for a month index. */
 export function monthIndexLabel(i) {
   return `${MONTHS_SHORT[((i % 12) + 12) % 12]} ${Math.floor(i / 12)}`
-}
-
-/** Hours a monthly amount buys at the platform's rate, to the half hour. */
-export function retainerHours(amount) {
-  const n = Number(amount) || 0
-  return Math.round((n / HOURLY_RATE) * 2) / 2
 }
 
 /**
@@ -140,7 +132,6 @@ export function buildClientSummary({ client = null, retainers = {}, board = null
       retainer: periodRetainer || clientRetainer,
       retainerFromPeriod: !!periodRetainer && periodRetainer !== clientRetainer,
       retainerSharedWith: periodRetainer ? [] : sharedWith,
-      hours: retainerHours(periodRetainer || clientRetainer),
       current: cur && {
         id: cur.period.id,
         label: id === SEO_LINE ? okrPeriodLabel(cur.period) : planPeriodLabel(cur.period),
@@ -151,7 +142,10 @@ export function buildClientSummary({ client = null, retainers = {}, board = null
         tier: cur.period.tier ?? null,
         mediaSpend: id === SEO_LINE ? null : (PLAN_SERVICES[id]?.budget?.spend ? Number(cur.period.mediaSpend) || 0 : null),
         isPublished: !!cur.period.isPublished,
-        objectives: id === SEO_LINE ? (cur.period.objectives || []).filter(o => o.isActioned !== false).map(o => o.title).filter(Boolean) : [],
+        // The list of what's being done: the SEO plan's objectives being worked on, or the plan's items.
+        tasks: (id === SEO_LINE
+          ? (cur.period.objectives || []).filter(o => o.isActioned !== false).map(o => o.title)
+          : (cur.period.items || []).map(i => i.title)).filter(Boolean),
       },
       latest: latest && {
         label: latest.label,
@@ -191,7 +185,6 @@ export function buildClientSummary({ client = null, retainers = {}, board = null
     .map(([key, amount]) => ({ key, label: SERVICE_LABELS[key] || key, amount, fromPeriod: key in fromPeriods }))
     .filter(r => r.amount > 0)
     .sort((a, b) => b.amount - a.amount)
-    .map(r => ({ ...r, hours: retainerHours(r.amount) }))
   const monthly = retainerRows.reduce((n, r) => n + r.amount, 0)
   const mediaRows = lines
     .filter(l => l.current?.mediaSpend && l.current.when !== 'last')
@@ -200,8 +193,6 @@ export function buildClientSummary({ client = null, retainers = {}, board = null
     rows: retainerRows,
     monthly,
     annual: monthly * 12,
-    hours: retainerHours(monthly),
-    rate: HOURLY_RATE,
     media: mediaRows,
     mediaMonthly: mediaRows.reduce((n, r) => n + r.amount, 0),
   }

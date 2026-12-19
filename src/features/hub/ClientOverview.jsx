@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ExternalLink, Flag } from 'lucide-react'
 import { LoadingSpinner, Hint, Stat, Tag } from '../../components'
-import { StatRow } from '../../components/Stat'
 import { useClientRoute, useClientRetainers } from '../../hooks'
 import { useClientResults } from '../../hooks/useClientResults'
 import { useBlueprint } from '../../hooks/useBlueprint'
@@ -19,8 +18,6 @@ import { ResultBadge } from './ServiceResultsSummary'
 import { cn } from '../../lib/utils'
 import { ProcessButton } from '../processes/ProcessButton'
 import { ClientChecklists } from './ClientChecklists'
-
-const hoursText = h => `${h % 1 ? h.toFixed(1) : h} hour${h === 1 ? '' : 's'}`
 
 function StatusChip({ status }) {
   const meta = STATUS_META[status]
@@ -60,8 +57,8 @@ function lineHref(line, client, periodId) {
 
 /**
  * The client Overview: the big picture for the team. Where the client is
- * at, what they're on and why, what it's worth and the hours it buys, what
- * we're doing right now, how it's going and what we could help with next.
+ * heading, the current retainer, what they're on (each service's plan and
+ * results), what we could help with next and the internal notes.
  * Internal: in Client view it hands over to the Blueprint, which is the
  * client's version of the same story.
  */
@@ -97,70 +94,44 @@ export default function ClientOverview() {
   const { money, lines, projects, nextUp, timeline, notes } = summary
   const blueprintHref = clientPath('clients', client, 'blueprint')
   const resultsHref = clientPath('clients', client, 'results')
-  const meta = [
-    summary.signedOn && `Signed on ${monthLabel(summary.signedOn)}`,
-    summary.since && `Planned work since ${summary.since}`,
-    `${lines.length + projects.length} service${lines.length + projects.length === 1 ? '' : 's'} running`,
-  ].filter(Boolean)
 
   return (
     <div className="w-full max-w-[1400px]">
       <ClientTabs client={client} />
 
-      {/* Where they're at */}
-      <header className="mb-8">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-semibold text-ink">{client.name}</h1>
-          <Tag tone={summary.stage === 'active' ? 'pink' : 'soft'} size="xs">{summary.stageLabel}</Tag>
-        </div>
-        <p className="mt-1.5 text-sm text-ink-soft">{meta.join(' · ')}</p>
-        {summary.goal ? (
-          <div className="mt-5 max-w-3xl">
-            <Label>Where they’re heading</Label>
-            <p className="text-xl font-light italic leading-snug text-ink">{summary.goal}</p>
-            {summary.summary && <p className="mt-2 text-sm leading-relaxed text-ink-soft">{summary.summary}</p>}
+      {/* Where they're at, and the current retainer */}
+      <header className="mb-10 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0 max-w-3xl">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-3xl font-semibold text-ink">{client.name}</h1>
+            <Tag tone={summary.stage === 'active' ? 'pink' : 'soft'} size="xs">{summary.stageLabel}</Tag>
           </div>
-        ) : (
-          <p className="mt-4 text-sm text-ink-faint">
-            No goal on the Blueprint yet. <Link to={blueprintHref} className="font-medium text-pink hover:text-pink-dark">Set it on the Blueprint</Link>
-          </p>
-        )}
-      </header>
-
-      {/* The numbers */}
-      <StatRow columns={money.mediaMonthly ? 4 : 3} className="mb-10">
-        <Stat
-          label="Retainer a month"
-          value={money.monthly ? formatCurrency(money.monthly) : '—'}
-          accent
-          sub={money.rows.length ? money.rows.map(r => `${r.label} ${formatCurrency(r.amount)}`).join(' · ') : 'No retainers recorded. Add them under Edit client.'}
-          hint="Each service’s retainer from Edit client. Where the period running (or the last one) in the SEO plan or a plan sets its own retainer, that one counts."
-        />
-        <Stat
-          label="Hours a month"
-          value={money.hours ? `${money.hours}h` : '—'}
-          sub={`At $${money.rate} an hour, before buffers`}
-          hint="The retainer divided by the hourly rate. The SEO plan takes ad hoc, account management and offsite out of its share before planning tasks."
-        />
-        <Stat
-          label="A year"
-          value={money.annual ? formatCurrency(money.annual) : '—'}
-          sub="The monthly retainer times twelve"
-        />
-        {money.mediaMonthly > 0 && (
+          {summary.goal ? (
+            <div className="mt-5">
+              <Label>Where they’re heading</Label>
+              <p className="text-xl font-light italic leading-snug text-ink">{summary.goal}</p>
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-ink-faint">
+              No goal on the Blueprint yet. <Link to={blueprintHref} className="font-medium text-pink hover:text-pink-dark">Set it on the Blueprint</Link>
+            </p>
+          )}
+        </div>
+        <div className="shrink-0 rounded-3xl border border-sage-line bg-white px-6 py-5 lg:min-w-[16rem]">
           <Stat
-            label="Media budget a month"
-            value={formatCurrency(money.mediaMonthly)}
-            sub={`${money.media.map(m => m.label).join(' and ')}, paid to the platforms`}
-            hint="What the client spends on media through the plans running now. Not ours, and not in the retainer."
+            label="Current retainer"
+            value={money.monthly ? formatCurrency(money.monthly) : '—'}
+            accent
+            sub={money.rows.length ? money.rows.map(r => `${r.label} ${formatCurrency(r.amount)}`).join(' · ') : 'No retainers yet. Add them under Edit client.'}
+            hint="A month, from each service’s retainer under Edit client. Where the SEO plan or a plan sets its own retainer for the period, that one counts."
           />
-        )}
-      </StatRow>
+        </div>
+      </header>
 
       {/* What they're on and why */}
       <Section
-        title="What they’re on and why"
-        hint="One row per piece of ongoing work: the Blueprint items behind it and why, the period running now, and the latest numbers. Running items without a plan are listed under it as projects."
+        title="What they’re on"
+        hint="One row per piece of ongoing work: its plan for the period running now and its latest results. Running Blueprint items without a plan are listed under it as projects."
         action={<Link to={blueprintHref} className="inline-flex items-center gap-1 text-sm font-medium text-pink hover:text-pink-dark">Blueprint <ArrowRight size={14} /></Link>}
       >
         {lines.length === 0 && projects.length === 0 ? (
@@ -175,15 +146,10 @@ export default function ClientOverview() {
                 <Label>Projects</Label>
                 <ul className="divide-y divide-sage-line">
                   {projects.map(p => (
-                    <li key={p.id} className="grid gap-x-6 gap-y-1 py-3 first:pt-1 last:pb-0 md:grid-cols-[minmax(0,16rem)_1fr]">
-                      <div>
-                        <div className="font-medium text-ink">{p.title}</div>
-                        <div className="mt-1 flex flex-wrap items-center gap-2">
-                          <StatusChip status={p.status} />
-                          {p.services && <span className="text-xs text-pink">{p.services}</span>}
-                        </div>
-                      </div>
-                      <p className="text-sm text-ink-soft">{p.why || <span className="text-ink-faint">No why written on the Blueprint yet.</span>}</p>
+                    <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 first:pt-1 last:pb-0">
+                      <span className="font-medium text-ink">{p.title}</span>
+                      {p.services && <span className="text-xs text-pink">{p.services}</span>}
+                      <StatusChip status={p.status} />
                     </li>
                   ))}
                 </ul>
@@ -208,14 +174,13 @@ export default function ClientOverview() {
           {nextUp.length ? (
             <ul className="divide-y divide-sage-line rounded-3xl border border-sage-line bg-white px-6 py-2">
               {nextUp.map(n => (
-                <li key={n.id} className="py-3">
+                <li key={n.id} className="py-2.5">
                   <div className="flex flex-wrap items-center gap-2">
                     {n.nextUp && <Flag size={12} className="shrink-0 text-pink" fill="currentColor" />}
                     <span className="font-medium text-ink">{n.title}</span>
                     {n.services && <span className="text-xs text-pink">{n.services}</span>}
                     {n.nextUp && <Tag size="xs" tone="pink">Next move</Tag>}
                   </div>
-                  {(n.why || n.what) && <p className="mt-1 line-clamp-2 text-sm text-ink-soft">{n.why || n.what}</p>}
                 </li>
               ))}
             </ul>
@@ -254,60 +219,56 @@ export default function ClientOverview() {
   )
 }
 
-/** One piece of ongoing work: why, right now, how it's going, the money. */
+/** One piece of ongoing work: its retainer, its plan for the period running now, its latest results. */
 function LineCard({ line, client }) {
   const { can } = useAccess()
   const cur = line.current
   const latest = line.latest
-  const whenLabel = cur && (cur.when === 'now' ? `Month ${cur.month} of ${cur.months}` : cur.when === 'next' ? 'Starts next' : 'Last period, nothing planned after it')
+  const planName = line.id === SEO_LINE ? 'SEO plan' : `${line.label} plan`
+  const whenLabel = cur && (cur.when === 'now' ? `Month ${cur.month} of ${cur.months}` : cur.when === 'next' ? 'Starts next' : 'Last period')
   return (
     <article className="rounded-3xl border border-sage-line bg-white">
-      <div className="grid gap-6 p-6 lg:grid-cols-3 lg:divide-x lg:divide-sage-line lg:[&>*]:px-6 lg:[&>*:first-child]:pl-0 lg:[&>*:last-child]:pr-0">
-        {/* Why */}
-        <div className="min-w-0">
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <h3 className="text-lg font-semibold text-ink">{line.label}</h3>
-            {line.status ? <StatusChip status={line.status} /> : <Tag size="xs" tone="soft">Not on the Blueprint</Tag>}
-            {line.status === 'grey' && <span className="text-xs text-ink-faint">but it has a retainer or plan</span>}
-          </div>
-          {line.why ? (
-            <p className="text-sm leading-relaxed text-ink-soft">{line.why}</p>
-          ) : (
-            <p className="text-sm text-ink-faint">{line.onBoard ? 'No why written on the Blueprint yet.' : 'Running from its retainer or plan. Add it to the Blueprint to say why.'}</p>
-          )}
-          {line.items.length > 1 && (
-            <p className="mt-2 text-xs text-ink-faint">Covers {line.items.map(i => i.title).join(', ')}</p>
-          )}
-        </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-sage-line px-6 py-4">
+        <h3 className="text-lg font-semibold text-ink">{line.label}</h3>
+        {line.status ? <StatusChip status={line.status} /> : <Tag size="xs" tone="soft">Not on the Blueprint</Tag>}
+        <span className="ml-auto text-sm text-ink">
+          {line.retainer > 0 ? (
+            <>
+              <b className="font-semibold">{formatCurrency(line.retainer)}</b> a month
+              {line.retainerSharedWith.length > 0 && <span className="text-ink-faint"> · shared with {line.retainerSharedWith.map(lineLabel).join(', ')}</span>}
+            </>
+          ) : <span className="text-ink-faint">No retainer</span>}
+        </span>
+      </div>
 
-        {/* Right now */}
+      <div className="grid gap-6 p-6 lg:grid-cols-2 lg:divide-x lg:divide-sage-line lg:[&>*:first-child]:pr-6 lg:[&>*:last-child]:pl-6">
+        {/* The plan */}
         <div className="min-w-0">
-          <Label>Right now</Label>
+          <Label>{planName}</Label>
           {cur ? (
             <>
               <div className="flex flex-wrap items-center gap-2">
                 <Link to={lineHref(line, client, cur.id)} className="font-medium text-ink hover:text-pink">{cur.label}</Link>
                 <span className="text-xs text-ink-faint">{whenLabel}</span>
-                {cur.tier && <Tag size="xs" tone="soft">Tier {cur.tier}</Tag>}
               </div>
-              {cur.goal ? <p className="mt-1.5 text-sm text-ink">{cur.goal}</p> : <p className="mt-1.5 text-sm text-ink-faint">No goal set for this period.</p>}
-              {cur.objectives.length > 0 && (
-                <ul className="mt-2 space-y-0.5 text-sm text-ink-soft">
-                  {cur.objectives.slice(0, 4).map((o, i) => <li key={i} className="truncate">· {o}</li>)}
-                  {cur.objectives.length > 4 && <li className="text-xs text-ink-faint">and {cur.objectives.length - 4} more</li>}
+              {cur.goal && <p className="mt-1 line-clamp-1 text-sm text-ink-soft" title={cur.goal}>{cur.goal}</p>}
+              {cur.tasks.length > 0 && (
+                <ul className="mt-2 space-y-0.5 text-sm text-ink">
+                  {cur.tasks.slice(0, 5).map((o, i) => <li key={i} className="truncate">· {o}</li>)}
+                  {cur.tasks.length > 5 && <li className="text-xs text-ink-faint">and {cur.tasks.length - 5} more</li>}
                 </ul>
               )}
             </>
           ) : (
             <p className="text-sm text-ink-faint">
-              No period planned. <Link to={lineHref(line, client)} className="font-medium text-pink hover:text-pink-dark">Plan one</Link>
+              Nothing planned yet. <Link to={lineHref(line, client)} className="font-medium text-pink hover:text-pink-dark">Plan a period</Link>
             </p>
           )}
         </div>
 
-        {/* How it's going */}
+        {/* The results */}
         <div className="min-w-0">
-          <Label>How it’s going</Label>
+          <Label>{line.label} results</Label>
           {latest && latest.stats.length ? (
             <>
               <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -332,30 +293,17 @@ function LineCard({ line, client }) {
         </div>
       </div>
 
-      {/* The money and the way in */}
-      <footer className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-sage-line px-6 py-3 text-sm">
-        {line.retainer > 0 ? (
-          <span className="text-ink">
-            <b className="font-semibold">{formatCurrency(line.retainer)}</b> a month · {hoursText(line.hours)}
-            {line.retainerFromPeriod && <span className="text-ink-faint"> (this period’s retainer)</span>}
-            {line.retainerSharedWith.length > 0 && <span className="text-ink-faint"> · retainer shared with {line.retainerSharedWith.map(lineLabel).join(', ')}</span>}
-          </span>
-        ) : (
-          <span className="text-ink-faint">No retainer recorded</span>
+      <footer className="flex flex-wrap items-center justify-end gap-x-5 gap-y-2 border-t border-sage-line px-6 py-3 text-sm">
+        {can('processes') ? (
+          <ProcessButton service={line.id} client={client} className="inline-flex items-center gap-1 text-ink-soft hover:text-ink" />
+        ) : line.doc && (
+          <a href={line.doc} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-ink-soft hover:text-ink">
+            Process <ExternalLink size={12} />
+          </a>
         )}
-        {cur?.mediaSpend > 0 && <span className="text-ink-soft">{formatCurrency(cur.mediaSpend)} a month media</span>}
-        <span className="ml-auto flex flex-wrap items-center gap-4">
-          {can('processes') ? (
-            <ProcessButton service={line.id} client={client} className="inline-flex items-center gap-1 text-ink-soft hover:text-ink" />
-          ) : line.doc && (
-            <a href={line.doc} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-ink-soft hover:text-ink">
-              Process <ExternalLink size={12} />
-            </a>
-          )}
-          <Link to={lineHref(line, client)} className="inline-flex items-center gap-1 font-medium text-pink hover:text-pink-dark">
-            {line.id === SEO_LINE ? 'SEO plan' : `${line.label} plan`} <ArrowRight size={14} />
-          </Link>
-        </span>
+        <Link to={lineHref(line, client)} className="inline-flex items-center gap-1 font-medium text-pink hover:text-pink-dark">
+          {planName} <ArrowRight size={14} />
+        </Link>
       </footer>
     </article>
   )

@@ -7,7 +7,7 @@ import { useClientResults } from '../../hooks/useClientResults'
 import { periodsLine } from '../../lib/results'
 import { plannerHref } from '../../lib/servicePlanner'
 import { clientPath } from '../../lib/clientRoutes'
-import { formatCurrency, formatHours } from '../../lib/constants'
+import { formatCurrency } from '../../lib/constants'
 import { cn } from '../../lib/utils'
 import { ChangeIndicator, PositionChip } from '../sitemap/components/Chips'
 import { ResultBadge } from './ServiceResultsSummary'
@@ -29,7 +29,7 @@ function StatSub({ stat }) {
  * Results: what we have done for the client and what it moved, every
  * service, in order. The high-level page behind the Blueprint, nothing to
  * do with planning. One layout for the team and the client: the client
- * version keeps to shared periods and client notes, and drops the hours.
+ * version keeps to shared periods and client notes.
  */
 export default function Results({ clientView = false }) {
   const { client, clientId, clientsLoading } = useClientRoute()
@@ -153,7 +153,6 @@ function PeriodRow({ period: p, service, client, clientView }) {
         <p className="mt-2 text-xs text-ink-faint">
           {[
             p.mediaSpend ? `${formatCurrency(p.mediaSpend)}/mo media` : null,
-            !clientView && seo && p.hours ? `${formatHours(p.hours)} allocated` : null,
           ].filter(Boolean).join(' · ')}
         </p>
       </div>

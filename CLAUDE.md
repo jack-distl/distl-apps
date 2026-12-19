@@ -151,14 +151,13 @@ There is no Hub any more: `/` opens the Clients list (`features/hub/Clients.jsx`
 
 ### Client Overview (`/clients/:client`)
 
-The big picture of one client for the team, not day to day: the CEO numbers and the internal documentation. Built in `lib/clientSummary.js` (tested by `pnpm test:overview`) from what the other screens already keep; it writes nothing.
+The big picture of one client for the team, not day to day, and kept short. Built in `lib/clientSummary.js` (tested by `pnpm test:overview`) from what the other screens already keep; it writes nothing.
 
-- **Where they're at:** stage, when they signed on (the Blueprint's journey), when planned work started, and the Blueprint's goal and summary
-- **The numbers:** retainer a month (each service's retainer from Edit client; a period's own retainer in the SEO plan or a plan wins), hours a month at $180, a year, and media budgets of the plans running
-- **What they're on and why:** one row per piece of ongoing work (SEO with AI search, then each plan's service): the Blueprint items behind it and their why, the period running now (month x of y, goal, tier, objectives), the latest result, its retainer and hours, the process doc and the way into the plan. Running Blueprint items with no plan are listed as projects
-- **Timeline:** every SEO plan and plan period on one month axis (two years at most), coloured by result, today marked
-- **What we could help with next:** the Blueprint's next moves, then Later items by impact
-- **Internal notes:** the latest from the Blueprint
+- **Header:** the name, stage and the Blueprint goal as one sentence, and the current retainer (each service's retainer from Edit client; a period's own retainer in the SEO plan or a plan wins)
+- **What they're on:** one card per piece of ongoing work (SEO with AI search, then each plan's service): status and retainer, then two columns, the plan (the period running now and its list of tasks: SEO objectives or the plan's items) and its results (the latest numbers). Running Blueprint items with no plan are listed as projects, titles only
+- Onboarding checklists, the Timeline (every period on one month axis), what we could help with next (titles only) and internal notes
+
+No whys, no hours, no yearly figures here: Jack wants hours talked about only in the planning screens, and never as "$X means Y hours".
 
 Internal only: `overview` is in `INTERNAL_TABS`, and in Client view the page hands over to the Blueprint. Every period's numbers live on Results.
 
