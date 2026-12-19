@@ -9,6 +9,11 @@ import { startChecklist } from '../hooks/useClientChecklists'
 import { addServiceToBlueprint } from '../lib/addService'
 import { CHECKLIST_SERVICES } from '../lib/checklists'
 import { PLANNER_SERVICES, plannerTabLabel } from '../lib/clientTools'
+import { SERVICE_LABELS } from '../lib/retainers'
+
+// The retainer each service is kept under (client_retainers.service_type).
+// Paid and organic social share one social media retainer.
+const RETAINER_FOR = { seo: 'seo', google_ads: 'google_ads', paid_social: 'social_media', organic_social: 'social_media', email: 'email' }
 
 export function generateAbbreviation(name) {
   return name
@@ -27,15 +32,16 @@ const STAGE_OPTIONS = [
 
 /**
  * Add a client or a prospect, from the Clients page. `addClient` comes from
- * useClients; `onAdded(client, seoRetainer)` fires after the client (and its
- * SEO retainer, when set) is saved. The abbreviation is made from the name;
+ * useClients. Name first, then the services they're starting on, and a
+ * retainer box for each service picked. `onAdded(client, retainers)` fires
+ * after the client and its retainers are saved. The abbreviation is made from the name;
  * change it later in Edit client if it needs to be different.
  */
 export function NewClientModal({ open, onClose, addClient, onAdded, initialStage = 'active', allowStage = true }) {
   const [name, setName] = useState('')
   const [abbreviation, setAbbreviation] = useState('')
   const [stage, setStage] = useState(initialStage)
-  const [seoRetainer, setSeoRetainer] = useState('')
+  const [retainers, setRetainers] = useState({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [openedWith, setOpenedWith] = useState(initialStage)
@@ -47,7 +53,7 @@ export function NewClientModal({ open, onClose, addClient, onAdded, initialStage
   if (open && openedWith !== initialStage) { setOpenedWith(initialStage); setStage(initialStage) }
 
   function reset() {
-    setName(''); setAbbreviation(''); setSeoRetainer(''); setServices([]); setSaving(false); setError(null); setStage(initialStage)
+    setName(''); setAbbreviation(''); setRetainers({}); setServices([]); setSaving(false); setError(null); setStage(initialStage)
   }
   function close() { onClose(); reset() }
 
@@ -57,6 +63,8 @@ export function NewClientModal({ open, onClose, addClient, onAdded, initialStage
   }
 
   const isProspect = stage === 'prospect'
+  // One retainer box per retainer the picked services need, in the order picked
+  const retainerTypes = [...new Set(services.map(id => RETAINER_FOR[id]).filter(Boolean))]
 
   // A new client's services go on their Blueprint as running (so the plan
   // tabs show), and the onboarding checklist starts with them. Neither
@@ -80,15 +88,15 @@ export function NewClientModal({ open, onClose, addClient, onAdded, initialStage
     try {
       const abbr = (abbreviation.trim() || generateAbbreviation(name.trim()) || name.trim().slice(0, 3)).toUpperCase().slice(0, 5)
       const client = await addClient({ name: name.trim(), abbreviation: abbr, stage })
-      const amount = isProspect ? 0 : Number(seoRetainer) || 0
-      if (client && amount > 0 && supabase) {
-        await supabase.from('client_retainers').upsert(
-          { client_id: client.id, service_type: 'seo', monthly_amount: amount },
-          { onConflict: 'client_id,service_type' }
-        )
+      const rows = isProspect ? [] : retainerTypes
+        .map(type => ({ client_id: client?.id, service_type: type, monthly_amount: Number(retainers[type]) || 0 }))
+        .filter(r => r.monthly_amount > 0)
+      if (client && rows.length && supabase) {
+        const { error: retainerError } = await supabase.from('client_retainers').upsert(rows, { onConflict: 'client_id,service_type' })
+        if (retainerError) throw retainerError
       }
       if (client && !isProspect) await startOnboarding(client)
-      onAdded?.(client, amount)
+      onAdded?.(client, Object.fromEntries(rows.map(r => [r.service_type, r.monthly_amount])))
       close()
     } catch {
       setError('Something went wrong adding the client. Please try again.')
@@ -123,16 +131,6 @@ export function NewClientModal({ open, onClose, addClient, onAdded, initialStage
         </div>
         {!isProspect && (
           <div>
-            <label htmlFor="new-client-seo" className="block text-sm font-medium text-ink mb-1">SEO retainer <span className="font-normal text-ink-faint">(optional)</span></label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-faint">$</span>
-              <Input id="new-client-seo" type="number" value={seoRetainer} onChange={e => setSeoRetainer(e.target.value)} min={0} placeholder="Per month" className="pl-7" />
-            </div>
-            <p className="text-xs text-ink-faint mt-1">{Number(seoRetainer) > 0 ? `About ${Math.round(Number(seoRetainer) / HOURLY_RATE)} hours a month at $${HOURLY_RATE}/hr. ` : ''}Other retainers go in Edit client.</p>
-          </div>
-        )}
-        {!isProspect && can('onboarding') && (
-          <div>
             <span className="block text-sm font-medium text-ink mb-1">Starting on <span className="font-normal text-ink-faint">(optional)</span></span>
             <div className="flex flex-wrap gap-1.5">
               {CHECKLIST_SERVICES.map(s => (
@@ -140,13 +138,40 @@ export function NewClientModal({ open, onClose, addClient, onAdded, initialStage
                   key={s.id}
                   type="button"
                   onClick={() => toggleService(s.id)}
+                  aria-pressed={services.includes(s.id)}
                   className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${services.includes(s.id) ? 'border-ink bg-ink text-white' : 'border-ink/25 bg-white text-ink-soft hover:border-ink hover:text-ink'}`}
                 >
                   {s.label}
                 </button>
               ))}
             </div>
-            <p className="text-xs text-ink-faint mt-1">Starts their onboarding checklist on the Overview, with the set-up steps for each.</p>
+            {can('onboarding') && <p className="text-xs text-ink-faint mt-1">Starts their onboarding checklist on the Overview, with the set-up steps for each.</p>}
+          </div>
+        )}
+        {!isProspect && retainerTypes.length > 0 && (
+          <div className="space-y-2.5">
+            <span className="block text-sm font-medium text-ink">Monthly retainers <span className="font-normal text-ink-faint">(optional, or add them later in Edit client)</span></span>
+            {retainerTypes.map(type => {
+              const amount = Number(retainers[type]) || 0
+              return (
+                <div key={type}>
+                  <label htmlFor={`new-client-${type}`} className="block text-xs text-ink-soft mb-1">{SERVICE_LABELS[type]}</label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-faint">$</span>
+                    <Input
+                      id={`new-client-${type}`}
+                      type="number"
+                      min={0}
+                      value={retainers[type] ?? ''}
+                      onChange={e => setRetainers(prev => ({ ...prev, [type]: e.target.value }))}
+                      placeholder="Per month"
+                      className="pl-7"
+                    />
+                  </div>
+                  {amount > 0 && <p className="text-xs text-ink-faint mt-1">About {Math.round(amount / HOURLY_RATE)} hours a month at ${HOURLY_RATE}/hr.</p>}
+                </div>
+              )
+            })}
           </div>
         )}
         <div className="flex gap-3 pt-2">
