@@ -257,12 +257,14 @@ export default function ServicePlanner({ appId }) {
           </h1>
         </div>
         <div className="flex items-center gap-4">
-          {/* The Example client and example plans are made up: nothing of them goes to Monday. */}
-          {current && can('monday_push') && !isExample(client) && !example && (
+          {/* The Example client and example plans are made up: the button shows, but nothing of them goes to Monday. */}
+          {current && can('monday_push') && (
             <button
               onClick={() => setShowMondayPush(true)}
-              disabled={!mondayTasks.length}
-              title={mondayTasks.length ? `Create this period's tasks on the ${service.label} board in Monday` : 'Add tasks under Tasks and hours first'}
+              disabled={!mondayTasks.length || isExample(client) || example}
+              title={isExample(client) || example
+                ? 'Made-up example: nothing from it goes to Monday'
+                : mondayTasks.length ? `Create this period's tasks on the ${service.label} board in Monday` : 'Add tasks under Tasks and hours first'}
               className="inline-flex items-center gap-1.5 h-9 px-4 text-sm font-medium rounded-full bg-ink text-white hover:bg-ink/80 transition-colors disabled:opacity-40 disabled:hover:bg-ink"
             >
               <Upload size={16} /> Push to Monday
