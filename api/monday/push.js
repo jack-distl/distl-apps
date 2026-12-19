@@ -19,6 +19,7 @@
 // subitem, so the specialist sees the brief in the conversation.
 
 import { MondayClient } from './_lib/monday-client.js'
+import { requireUser } from '../_lib/auth.js'
 
 // Subitem board column ids (SEO Project Management subitems board 1873344886).
 const COL_OBJECTIVE = 'text'
@@ -29,6 +30,7 @@ const COL_ASSIGNEE = 'person'
 const DEFAULT_STATUS_LABEL = 'Scheduled'
 
 export default async function handler(req, res) {
+  if (!(await requireUser(req, res))) return
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
   }

@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react'
 import { SCOPE_OPTIONS } from '../lib/taskLibrary'
+import { apiFetch } from '../lib/apiFetch'
 
 // ─── Hook: list active client items from the Monday SEO board ───
 // Fetched lazily (on demand) since it hits the live Monday API.
@@ -13,7 +14,7 @@ export function useMondayClientItems() {
     setLoading(true)
     setError(null)
     try {
-      const res = await window.fetch('/api/monday/clients')
+      const res = await apiFetch('/api/monday/clients')
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to load Monday clients')
       setItems(data.items || [])
@@ -40,7 +41,7 @@ export function useMondayStaff() {
     setLoading(true)
     setError(null)
     try {
-      const res = await window.fetch('/api/monday/users')
+      const res = await apiFetch('/api/monday/users')
       const data = await res.json().catch(() => null)
       if (!res.ok) throw new Error(data?.error || `Failed to load Monday staff (HTTP ${res.status})`)
       setUsers(data?.users || [])
@@ -59,7 +60,7 @@ export function useMondayStaff() {
 // ─── Push a period's tasks to Monday as subitems ───────────────
 
 export async function pushPeriodToMonday({ parentItemId, period, tasks, amPersonId, seoPersonId }) {
-  const res = await window.fetch('/api/monday/push', {
+  const res = await apiFetch('/api/monday/push', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ parentItemId, period, tasks, amPersonId, seoPersonId }),

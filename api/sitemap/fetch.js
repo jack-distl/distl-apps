@@ -4,6 +4,7 @@
 // list. Read-only; nothing is stored.
 
 import { parseSitemapXml } from '../../src/lib/sitemap/sitemapXml.js'
+import { requireUser } from '../_lib/auth.js'
 
 const MAX_SITEMAPS = 60
 const MAX_URLS = 8000
@@ -51,6 +52,7 @@ async function sitemapsFromRobots(origin) {
 }
 
 export default async function handler(req, res) {
+  if (!(await requireUser(req, res))) return
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' })
   const parsed = toOrigin(req.query.url)
   if (!parsed) return res.status(400).json({ error: 'Give a website address, e.g. example.com.au' })
