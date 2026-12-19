@@ -4,6 +4,11 @@ import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { supabase } from '../lib/supabase'
 import { HOURLY_RATE } from '../lib/constants'
+import { useAccess } from '../hooks/useAccess'
+import { startChecklist } from '../hooks/useClientChecklists'
+import { addServiceToBlueprint } from '../lib/addService'
+import { CHECKLIST_SERVICES } from '../lib/checklists'
+import { PLANNER_SERVICES, plannerTabLabel } from '../lib/clientTools'
 
 export function generateAbbreviation(name) {
   return name
@@ -34,12 +39,15 @@ export function NewClientModal({ open, onClose, addClient, onAdded, initialStage
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [openedWith, setOpenedWith] = useState(initialStage)
+  const [services, setServices] = useState([])
+  const { can } = useAccess()
+  const toggleService = id => setServices(list => (list.includes(id) ? list.filter(s => s !== id) : [...list, id]))
 
   // Follow the caller's default when the modal is reopened for a different purpose
   if (open && openedWith !== initialStage) { setOpenedWith(initialStage); setStage(initialStage) }
 
   function reset() {
-    setName(''); setAbbreviation(''); setSeoRetainer(''); setSaving(false); setError(null); setStage(initialStage)
+    setName(''); setAbbreviation(''); setSeoRetainer(''); setServices([]); setSaving(false); setError(null); setStage(initialStage)
   }
   function close() { onClose(); reset() }
 
@@ -49,6 +57,20 @@ export function NewClientModal({ open, onClose, addClient, onAdded, initialStage
   }
 
   const isProspect = stage === 'prospect'
+
+  // A new client's services go on their Blueprint as running (so the plan
+  // tabs show), and the onboarding checklist starts with them. Neither
+  // stops the client being added if it fails.
+  async function startOnboarding(client) {
+    if (can('blueprint')) {
+      for (const id of services.filter(s => PLANNER_SERVICES.includes(s))) {
+        try { await addServiceToBlueprint(client, id, plannerTabLabel(id)) } catch { /* added from the tabs later */ }
+      }
+    }
+    if (can('onboarding')) {
+      try { await startChecklist(client.id, 'onboarding', services) } catch { /* started from the Overview later */ }
+    }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -65,6 +87,7 @@ export function NewClientModal({ open, onClose, addClient, onAdded, initialStage
           { onConflict: 'client_id,service_type' }
         )
       }
+      if (client && !isProspect) await startOnboarding(client)
       onAdded?.(client, amount)
       close()
     } catch {
@@ -106,6 +129,24 @@ export function NewClientModal({ open, onClose, addClient, onAdded, initialStage
               <Input id="new-client-seo" type="number" value={seoRetainer} onChange={e => setSeoRetainer(e.target.value)} min={0} placeholder="Per month" className="pl-7" />
             </div>
             <p className="text-xs text-ink-faint mt-1">{Number(seoRetainer) > 0 ? `About ${Math.round(Number(seoRetainer) / HOURLY_RATE)} hours a month at $${HOURLY_RATE}/hr. ` : ''}Other retainers go in Edit client.</p>
+          </div>
+        )}
+        {!isProspect && can('onboarding') && (
+          <div>
+            <span className="block text-sm font-medium text-ink mb-1">Starting on <span className="font-normal text-ink-faint">(optional)</span></span>
+            <div className="flex flex-wrap gap-1.5">
+              {CHECKLIST_SERVICES.map(s => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => toggleService(s.id)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${services.includes(s.id) ? 'border-ink bg-ink text-white' : 'border-ink/25 bg-white text-ink-soft hover:border-ink hover:text-ink'}`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-ink-faint mt-1">Starts their onboarding checklist on the Overview, with the set-up steps for each.</p>
           </div>
         )}
         <div className="flex gap-3 pt-2">

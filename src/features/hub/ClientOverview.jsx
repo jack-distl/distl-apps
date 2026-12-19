@@ -17,6 +17,8 @@ import { formatCurrency } from '../../lib/constants'
 import { ChangeIndicator } from '../sitemap/components/Chips'
 import { ResultBadge } from './ServiceResultsSummary'
 import { cn } from '../../lib/utils'
+import { ProcessButton } from '../processes/ProcessButton'
+import { ClientChecklists } from './ClientChecklists'
 
 const hoursText = h => `${h % 1 ? h.toFixed(1) : h} hour${h === 1 ? '' : 's'}`
 
@@ -191,6 +193,9 @@ export default function ClientOverview() {
         )}
       </Section>
 
+      {/* Onboarding checklists */}
+      {can('onboarding') && <ClientChecklists client={client} />}
+
       {/* Timeline */}
       {timeline && <Timeline timeline={timeline} lines={lines} client={client} />}
 
@@ -251,6 +256,7 @@ export default function ClientOverview() {
 
 /** One piece of ongoing work: why, right now, how it's going, the money. */
 function LineCard({ line, client }) {
+  const { can } = useAccess()
   const cur = line.current
   const latest = line.latest
   const whenLabel = cur && (cur.when === 'now' ? `Month ${cur.month} of ${cur.months}` : cur.when === 'next' ? 'Starts next' : 'Last period, nothing planned after it')
@@ -339,7 +345,9 @@ function LineCard({ line, client }) {
         )}
         {cur?.mediaSpend > 0 && <span className="text-ink-soft">{formatCurrency(cur.mediaSpend)} a month media</span>}
         <span className="ml-auto flex flex-wrap items-center gap-4">
-          {line.doc && (
+          {can('processes') ? (
+            <ProcessButton service={line.id} client={client} className="inline-flex items-center gap-1 text-ink-soft hover:text-ink" />
+          ) : line.doc && (
             <a href={line.doc} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-ink-soft hover:text-ink">
               Process <ExternalLink size={12} />
             </a>
