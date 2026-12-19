@@ -220,7 +220,7 @@ export function DetailPanel({ sitemap, version, page, onClose, onJumpTemplate, o
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 16 }}
       transition={{ duration: 0.18 }}
-      className="w-[26rem] shrink-0 rounded-xl border border-gray-200 bg-white shadow-sm p-5 self-start sticky top-6 max-h-[calc(100vh-6rem)] overflow-y-auto"
+      className="w-[26rem] shrink-0 rounded-xl border border-gray-200 bg-white shadow-sm p-5 self-start sticky top-[calc(5rem+var(--client-band,0px))] max-h-[calc(100vh-7rem-var(--client-band,0px))] overflow-y-auto"
     >
       <div className="flex items-start justify-between gap-3">
         {/* Status and post type belong to SEO Foundations (the planning version) */}

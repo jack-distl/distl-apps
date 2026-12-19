@@ -46,7 +46,7 @@ export function Header({ onMenuToggle, user, onSignOut }) {
   const initials = user?.name?.split(' ').map(n => n[0]).join('') || '?'
 
   return (
-    <header className="h-14 bg-white border-b border-border border-t-2 border-t-coral flex items-center justify-between px-4">
+    <header className="sticky top-0 z-30 h-14 bg-white border-b border-border border-t-2 border-t-coral flex items-center justify-between px-4">
       <div className="flex items-center gap-3">
         <button
           onClick={onMenuToggle}

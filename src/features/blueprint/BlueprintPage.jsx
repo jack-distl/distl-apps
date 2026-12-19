@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Loader2, Check, Circle, AlertTriangle, Printer, Sparkles, Plus, Library } from 'lucide-react'
 import { Badge } from '../../components/ui/badge'
-import { UndoToast, Hint } from '../../components'
+import { UndoToast, Hint, ClientToolbar } from '../../components'
 import { useClientRoute } from '../../hooks'
 import { useBlueprint } from '../../hooks/useBlueprint'
 import { useBlueprintLibrary } from '../../hooks/useBlueprintLibrary'
@@ -132,16 +132,16 @@ export default function BlueprintPage({ backTo = '/' }) {
 
       {/* Header: the tools. In Client view only what is needed to show the client around stays. */}
       {isClientView ? (
-        <div className="mb-4 flex flex-wrap items-center justify-end gap-2 print:hidden">
+        <ClientToolbar>
           {bp.snapshots.length > 0 && (
             <SnapshotPicker snapshots={bp.snapshots} value={snapshotId} onChange={setSnapshotId} onSave={null} onDelete={null} canSave={false} prospect={stage === 'prospect'} />
           )}
           <button type="button" onClick={() => setExporting(true)} disabled={exporting || elements.length === 0} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-sm font-medium text-white transition-colors hover:bg-ink/80 disabled:opacity-40" title="Print the client view to PDF">
             <Printer size={15} /> {exporting ? 'Preparing…' : 'Export PDF'}
           </button>
-        </div>
+        </ClientToolbar>
       ) : (
-      <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4 mb-6 print:hidden">
+      <div className="flex items-start gap-4 mb-6 print:hidden">
         <div className="flex items-start gap-3 min-w-0">
           <button onClick={() => navigate(backTo)} className="text-ink-faint hover:text-ink mt-2" title="Back"><ArrowLeft size={20} /></button>
           <div className="min-w-0">
@@ -167,7 +167,7 @@ export default function BlueprintPage({ backTo = '/' }) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 xl:justify-end">
+        <ClientToolbar>
           {stage === 'prospect' && !readOnly && (
             <button type="button" onClick={moveToActive} disabled={moving} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-sage-line bg-white px-4 text-sm font-medium text-ink transition-colors hover:border-ink disabled:opacity-50" title="Signed on. Moves them into the client list.">
               <Sparkles size={15} /> {moving ? 'Moving…' : 'Move to active'}
@@ -178,7 +178,7 @@ export default function BlueprintPage({ backTo = '/' }) {
             <Printer size={15} /> {exporting ? 'Preparing…' : 'Export PDF'}
           </button>
           <Link to="/blueprint/library" className="inline-flex h-9 items-center gap-1 px-1 text-xs text-ink-faint transition-colors hover:text-ink" title="Everything Distl can put on a Blueprint"><Library size={12} /> Library</Link>
-        </div>
+        </ClientToolbar>
       </div>
       )}
 

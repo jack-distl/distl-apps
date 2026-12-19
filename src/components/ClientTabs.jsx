@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useLayoutEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { RotateCcw, Plus, Loader2 } from 'lucide-react'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel } from '@/components/ui/dropdown-menu'
@@ -25,11 +26,12 @@ export function ClientTabs({ client, className }) {
   const { forClient } = useActiveServices()
   const { clientView } = useClientView()
   const { can, isAdmin } = useAccess()
+  const band = useBandHeight()
   if (!client) return null
   const tabs = clientTabs(client, forClient(client.id), { clientView, can })
   const current = activeTab(tabs, pathname)
   const nav = (
-    <nav aria-label={`${client.name}`} className={cn('mb-6 flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-sage-line print:hidden', className)}>
+    <nav aria-label={`${client.name}`} className={cn('flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-sage-line print:hidden', className)}>
       {tabs.map(t => (
         <Link
           key={t.id}
@@ -43,13 +45,46 @@ export function ClientTabs({ client, className }) {
       {!clientView && <AddService client={client} tabs={tabs} can={can} />}
     </nav>
   )
-  if (!isExample(client)) return nav
+  // The Example line, the tabs and the page's own tools (ClientToolbar)
+  // stay under the header as the page scrolls, so you never have to go back
+  // to the top to move around.
   return (
-    <>
-      <ExampleLine canReset={!clientView && isAdmin} />
+    <div ref={band} className="sticky top-14 z-20 -mx-2 -mt-3 mb-6 bg-cream px-2 pt-3 print:static print:m-0 print:p-0">
+      {isExample(client) && <ExampleLine canReset={!clientView && isAdmin} />}
       {nav}
-    </>
+      <div id={TOOLBAR_SLOT} className="flex flex-wrap items-center justify-end gap-2 py-3 empty:hidden print:hidden" />
+    </div>
   )
+}
+
+const TOOLBAR_SLOT = 'client-toolbar'
+
+// The band's height as --client-band on the page, so panels that stick
+// further down (the Sitemap's page panel) sit below it rather than under it.
+function useBandHeight() {
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const root = document.documentElement
+    const set = () => root.style.setProperty('--client-band', `${el.offsetHeight}px`)
+    set()
+    const ro = new ResizeObserver(set)
+    ro.observe(el)
+    return () => { ro.disconnect(); root.style.removeProperty('--client-band') }
+  })
+  return ref
+}
+
+/**
+ * A page's tools (snapshots, Export PDF and so on), shown in the sticky band
+ * under the client's tabs so they follow you down the page. Renders nothing
+ * until the tabs are on the page.
+ */
+export function ClientToolbar({ children }) {
+  const [slot, setSlot] = useState(null)
+  useLayoutEffect(() => { setSlot(document.getElementById(TOOLBAR_SLOT)) }, [])
+  return slot ? createPortal(children, slot) : null
 }
 
 /**
