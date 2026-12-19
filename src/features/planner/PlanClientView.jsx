@@ -45,7 +45,7 @@ function metricSub(m, noun) {
 export default function PlanClientView({ clientName, service, plan, plans, selectedPlanId, onPlanChange }) {
   const copy = service.clientCopy
   const primary = primaryMetric(plan)
-  const history = planHistory(plans, { publishedOnly: true })
+  const history = planHistory(plans)
   const reviewKinds = LOG_KINDS.filter(k => k.client)
   const hasReview = reviewKinds.some(k => logEntries(plan, k.id, true).length)
   const benchmarking = !!plan.settings?.benchmarking

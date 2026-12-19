@@ -162,28 +162,6 @@ export function CommercialsRow({ service, plan, clientRetainer, onChange }) {
   )
 }
 
-/** The client-visibility switch: off means the client does not see this period. */
-export function SharedSwitch({ checked, disabled, note, onChange }) {
-  return (
-    <div className="flex flex-col items-end gap-0.5">
-      <label className={cn('inline-flex items-center gap-2 text-sm select-none', disabled ? 'cursor-not-allowed text-ink-faint' : 'cursor-pointer text-ink')}>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={checked}
-          disabled={disabled}
-          onClick={() => onChange(!checked)}
-          className={cn('relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pink/30 disabled:opacity-50', checked ? 'bg-emerald-600' : 'bg-sage-deep')}
-        >
-          <span className={cn('inline-block h-4 w-4 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-[18px]' : 'translate-x-0.5')} />
-        </button>
-        Shared with client
-      </label>
-      {note && <p className="text-xs text-ink-faint">{note}</p>}
-    </div>
-  )
-}
-
 // ─── Metrics ─────────────────────────────────────────────────
 
 export function MetricsEditor({ service, metrics, onChange, onRemove }) {

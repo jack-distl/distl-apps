@@ -17,9 +17,8 @@
 //   metric:   { id, label, target, actual, unit, status, lowerIsBetter, isPrimary }
 //
 // Periods run oldest first: the story reads top to bottom, and `latest` is
-// the last one. `clientView` keeps to what the client has been shown: the
-// SEO plan periods and plans that are shared, and the notes marked for the
-// client. Nothing in here touches React or the DOM.
+// the last one. `clientView` keeps to the notes marked for the client;
+// every period shows either way. Nothing in here touches React or the DOM.
 
 import { buildClientOverview, summariseOkrPeriods } from './clientOverview.js'
 import { SERVICES as PLAN_SERVICES, SERVICE_IDS as PLAN_SERVICE_IDS, planPeriodLabel, formatMetric, metricStatus, primaryMetric, logEntries, PLAN_RESULTS } from './servicePlanner.js'
@@ -50,8 +49,8 @@ function metricChange(m) {
  * work in those months. OKR periods with no review yet still appear (as
  * work without numbers) so the story has no gaps.
  */
-export function buildSeoResults(sitemap, okrPeriods = [], { clientView = false } = {}) {
-  const periods = clientView ? (okrPeriods || []).filter(p => p.isPublished) : (okrPeriods || [])
+export function buildSeoResults(sitemap, okrPeriods = []) {
+  const periods = okrPeriods || []
   const overview = buildClientOverview(sitemap || null, periods)
   const out = []
 
@@ -126,7 +125,6 @@ export function buildPlanResults(serviceId, plans = [], { clientView = false } =
   const service = PLAN_SERVICES[serviceId]
   if (!service) return null
   const list = [...(plans || [])]
-    .filter(p => !clientView || p.isPublished)
     .sort((a, b) => (a.startYear - b.startYear) || (a.startMonth - b.startMonth))
   const periods = list.map(p => {
     const primary = primaryMetric(p)
@@ -186,7 +184,7 @@ export function buildPlanResults(serviceId, plans = [], { clientView = false } =
  */
 export function buildClientResults({ sitemap = null, okrPeriods = [], plansByService = {} } = {}, { clientView = false } = {}) {
   const services = []
-  const seo = buildSeoResults(sitemap, okrPeriods, { clientView })
+  const seo = buildSeoResults(sitemap, okrPeriods)
   if (seo.periods.length) services.push(seo)
   for (const id of PLAN_SERVICE_IDS) {
     const built = buildPlanResults(id, plansByService?.[id] || [], { clientView })

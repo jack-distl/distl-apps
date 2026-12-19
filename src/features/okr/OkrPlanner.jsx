@@ -88,7 +88,7 @@ export default function OkrPlanner() {
   // ─── Data from Supabase ──────────────────────────────────
   const {
     periods, setPeriods, loading, error, saving,
-    savePeriod, setPublished, removePeriod, refetch,
+    savePeriod, removePeriod, refetch,
   } = useOkrData(clientId)
 
   const { seoRetainer: clientSeoRetainer } = useClientRetainers(clientId)
@@ -148,7 +148,7 @@ export default function OkrPlanner() {
     if (periods.length > 0 && !selectedPeriodId) {
       const wanted = wantedPeriodId && periods.find(p => p.id === wantedPeriodId)
       setSelectedPeriodId(wanted ? wanted.id : periods[0].id)
-      if (wanted?.isPublished) setClientPeriodId(wanted.id)
+      if (wanted) setClientPeriodId(wanted.id)
     }
   }, [periods, selectedPeriodId, wantedPeriodId])
 
@@ -263,7 +263,8 @@ export default function OkrPlanner() {
   const currentPeriod = periods.find(p => p.id === selectedPeriodId) || null
 
   // Client view shows shared periods only; it keeps its own selection
-  const sharedPeriods = periods.filter(p => p.isPublished)
+  // Client view shows every period: the header's Client view switch is the one control.
+  const sharedPeriods = periods
   const clientPeriod = sharedPeriods.find(p => p.id === clientPeriodId)
     || sharedPeriods.find(p => p.id === selectedPeriodId)
     || sharedPeriods[0] || null
@@ -844,20 +845,6 @@ export default function OkrPlanner() {
                 <Upload size={16} />
                 Push to Monday
               </button>}
-              <SharedSwitch
-                on={!!currentPeriod.isPublished}
-                onChange={newVal => {
-                  setPeriods(prev => prev.map(p =>
-                    p.id === currentPeriod.id ? { ...p, isPublished: newVal } : p
-                  ))
-                  setPublished(currentPeriod.id, newVal).catch(err => {
-                    console.error('Failed to change sharing:', err)
-                    setPeriods(prev => prev.map(p =>
-                      p.id === currentPeriod.id ? { ...p, isPublished: !newVal } : p
-                    ))
-                  })
-                }}
-              />
             </>
           )}
         </div>
@@ -892,9 +879,9 @@ export default function OkrPlanner() {
               />
             ) : (
               <div className="text-center py-20 bg-white rounded-3xl border border-sage-line max-w-lg mx-auto">
-                <h3 className="text-lg font-medium text-ink mb-2">Nothing shared with the client yet</h3>
+                <h3 className="text-lg font-medium text-ink mb-2">No periods yet</h3>
                 <p className="text-ink-soft text-sm">
-                  Turn Client view off and switch on "Shared with client" for a period.
+                  Turn Client view off to plan the first period.
                 </p>
               </div>
             )}
@@ -924,7 +911,6 @@ export default function OkrPlanner() {
           periods={[...visiblePeriods].sort((a, b) => periodOrder(a) - periodOrder(b)).map(p => ({
             id: p.id,
             label: getPeriodLabel(p.startMonth, p.startYear, p.endMonth, p.endYear),
-            note: p.isPublished ? null : 'not shared',
           }))}
           value={selectedPeriodId}
           onChange={setSelectedPeriodId}
@@ -1597,27 +1583,6 @@ export default function OkrPlanner() {
   )
 }
 
-
-// ─── Shared with client ────────────────────────────────────────
-
-/** Whether a period shows in Client view. Off means the team is still working on it. */
-function SharedSwitch({ on, onChange }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      onClick={() => onChange(!on)}
-      title={on ? 'This period shows in Client view. Click to take it back.' : 'Only the team sees this period. Click to show it in Client view.'}
-      className="inline-flex h-9 items-center gap-2 rounded-full border border-sage-line bg-white px-3 text-sm text-ink-soft transition-colors hover:border-ink"
-    >
-      <span className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${on ? 'bg-emerald-500' : 'bg-sage-deep'}`}>
-        <span className={`inline-block h-3 w-3 rounded-full bg-white transition-transform ${on ? 'translate-x-3.5' : 'translate-x-0.5'}`} />
-      </span>
-      Shared with client
-    </button>
-  )
-}
 
 /** Month and year `n` months after the given one. */
 function addMonths(month, year, n) {

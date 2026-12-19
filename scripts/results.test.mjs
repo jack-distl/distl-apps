@@ -45,7 +45,7 @@ check(svc.periods[1].work.length === 1 && svc.periods[1].work[0].text === '2 cam
 check(svc.periods[0].mediaSpend === 9000 && svc.periods[0].metrics.length === 2 && svc.periods[0].metrics[0].isPrimary, 'media spend and the full metric list ride along')
 
 svc = r.buildPlanResults('google_ads', [q3, q2], { clientView: true })
-check(svc.periods.length === 1 && svc.periods[0].id === 'q2' && svc.latest.id === 'q2', 'the client view keeps to shared periods')
+check(svc.periods.length === 2 && svc.periods[0].id === 'q2' && svc.periods[1].id === 'q3', 'the client view shows every period: the Client view switch is the one control')
 check(svc.periods[0].work.map(w => w.text).join() === 'Rebuilt the campaigns' && svc.periods[0].work[0].sub === null, 'and to the notes marked for the client')
 check(r.buildPlanResults('nope', []) === null && r.buildPlanResults('email', []).periods.length === 0, 'unknown service is null; no plans is empty')
 
@@ -73,7 +73,7 @@ check(seo.latest.id === 'v2', 'the latest reviewed period leads')
 check(seo.periods[1].planPeriodId === 'p2' && seo.periods[0].planPeriodId === 'p1', 'each review opens into the SEO plan period it overlaps')
 check(r.buildSeoResults(null, okr).periods[0].planPeriodId === 'p1' && r.buildPlanResults('google_ads', [q2]).periods[0].planPeriodId === 'q2', 'an unreviewed period and a plan open into themselves')
 seo = r.buildSeoResults(sitemap, okr, { clientView: true })
-check(seo.periods[0].work.length === 0 && seo.periods[1].work.length === 1, 'the client view only counts shared SEO plan periods as work')
+check(seo.periods[0].work.length === 1 && seo.periods[1].work.length === 1, 'the client view counts every SEO plan period as work')
 seo = r.buildSeoResults(null, okr)
 check(seo.periods.length === 2 && seo.periods.every(p => !p.reviewed && p.stats.length === 0) && seo.latest.id === 'p2', 'with no Sitemap yet the SEO plan periods still tell the story, without numbers')
 check(r.buildSeoResults(null, []).periods.length === 0, 'nothing at all is empty')

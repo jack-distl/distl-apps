@@ -15,9 +15,9 @@ import {
 } from '../../lib/servicePlanner'
 import { clientPath } from '../../lib/clientRoutes'
 import PlanClientView from './PlanClientView'
-import { buildExamplePlan, isExamplePlan, withGoal } from '../../lib/planExamples'
+import { buildExamplePlan, withGoal } from '../../lib/planExamples'
 import {
-  Panel, Field, MetricsEditor, ItemsEditor, LogEditor, ResultPicker, CommercialsRow, SharedSwitch, VisualsEditor, inputCls, smallInputCls,
+  Panel, Field, MetricsEditor, ItemsEditor, LogEditor, ResultPicker, CommercialsRow, VisualsEditor, inputCls, smallInputCls,
 } from './components/PlanEditorParts'
 import { cn } from '../../lib/utils'
 
@@ -43,7 +43,7 @@ export default function ServicePlanner({ appId }) {
   const { retainers } = useClientRetainers(clientId)
   const clientRetainer = service ? retainers?.[service.retainerKey] || 0 : 0
 
-  const { plans, setPlans, loading, error, saving, savePlan, setPublished, removePlan, refetch } = useServicePlans(clientId, serviceId)
+  const { plans, setPlans, loading, error, saving, savePlan, removePlan, refetch } = useServicePlans(clientId, serviceId)
 
   const { clientView: isClientView } = useClientView()
   const [selectedId, setSelectedId] = useState(null)
@@ -63,7 +63,7 @@ export default function ServicePlanner({ appId }) {
     if (plans.length && (!selectedId || !plans.some(p => p.id === selectedId))) {
       const wanted = wantedId && plans.find(p => p.id === wantedId)
       setSelectedId(wanted ? wanted.id : plans[0].id)
-      if (wanted?.isPublished) setClientPlanId(wanted.id)
+      if (wanted) setClientPlanId(wanted.id)
     }
   }, [plans, selectedId, wantedId])
 
@@ -170,13 +170,9 @@ export default function ServicePlanner({ appId }) {
     removePlan(current.id).catch(err => setSaveError(err?.message || 'Failed to delete.'))
   }, [current, removePlan])
 
-  const setShared = useCallback((shared) => {
-    if (!current) return
-    if (shared && isExamplePlan(current)) return
-    setPublished(current.id, shared).catch(err => setSaveError(err?.message || 'Failed to change whether the client sees this period.'))
-  }, [current, setPublished])
 
-  const visiblePlans = isClientView ? plans.filter(p => p.isPublished) : plans
+  // Client view shows every plan: the header's Client view switch is the one control.
+  const visiblePlans = plans
 
   const suggested = useMemo(() => (current ? suggestResult(current) : 'pending'), [current])
 
@@ -207,7 +203,6 @@ export default function ServicePlanner({ appId }) {
   }
 
   const clientPlan = isClientView ? (visiblePlans.find(p => p.id === clientPlanId) || visiblePlans.find(p => p.id === selectedId) || visiblePlans[0] || null) : null
-  const example = current ? isExamplePlan(current) : false
 
   return (
     <div className={isClientView ? '' : 'max-w-7xl mx-auto'}>
@@ -241,14 +236,6 @@ export default function ServicePlanner({ appId }) {
           </h1>
         </div>
         <div className="flex items-center gap-4">
-          {current && (
-            <SharedSwitch
-              checked={current.isPublished}
-              disabled={example && !current.isPublished}
-              note={example ? 'Example plan: rewrite the goal before sharing it.' : null}
-              onChange={setShared}
-            />
-          )}
         </div>
       </div>
       </ClientToolbar>
@@ -267,8 +254,8 @@ export default function ServicePlanner({ appId }) {
             />
           ) : (
             <div className="text-center py-20 bg-white rounded-3xl border border-sage-line max-w-lg mx-auto">
-              <h3 className="text-lg font-medium text-ink mb-2">Nothing shared with the client yet</h3>
-              <p className="text-ink-soft text-sm">Turn Client view off and switch on Shared with client for a period.</p>
+              <h3 className="text-lg font-medium text-ink mb-2">No periods yet</h3>
+              <p className="text-ink-soft text-sm">Turn Client view off to plan the first period.</p>
             </div>
           )}
         </div>
@@ -278,7 +265,7 @@ export default function ServicePlanner({ appId }) {
           <ClientToolbar>
           <div className="!pointer-events-none flex w-full flex-wrap items-center gap-3 [&>*]:pointer-events-auto">
             <PeriodPills
-              periods={[...plans].sort((a, b) => periodOrder(a) - periodOrder(b)).map(p => ({ id: p.id, label: planPeriodLabel(p), note: p.isPublished ? null : 'not shared' }))}
+              periods={[...plans].sort((a, b) => periodOrder(a) - periodOrder(b)).map(p => ({ id: p.id, label: planPeriodLabel(p) }))}
               value={selectedId}
               onChange={setSelectedId}
               onNew={() => setShowNew(true)}
@@ -301,7 +288,7 @@ export default function ServicePlanner({ appId }) {
                 </button>
                 <button
                   onClick={() => addPlan(buildExamplePlan(service.id, { retainer: clientRetainer }))}
-                  title="A complete plan with example campaigns, targets and notes, shaped to this client's retainer. Edit anything; it cannot be shared with the client until the goal is rewritten."
+                  title="A complete plan with example campaigns, targets and notes, shaped to this client's retainer. Edit anything."
                   className="inline-flex h-10 items-center gap-1.5 rounded-full border border-sage-line bg-white px-5 text-sm font-medium text-ink hover:border-ink transition-colors"
                 >
                   <Copy size={16} /> Start from an example
