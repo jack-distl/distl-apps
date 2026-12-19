@@ -398,12 +398,10 @@ function ChatPanel({ can, isAdmin, onClose, extras = [] }) {
         </button>
       </form>
       {extras.length > 0 && (
-        <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 px-4 pb-2.5 text-[11px] text-gray-400">
+        <div className="flex flex-wrap items-center gap-1.5 px-4 pb-2.5 text-[11px] text-gray-400">
           <span>I can also:</span>
-          {extras.map((x, i) => (
-            <span key={x.label}>
-              <button type="button" onClick={x.run} className="text-gray-500 hover:text-coral hover:underline">{x.label}</button>{i < extras.length - 1 ? ',' : ''}
-            </span>
+          {extras.map(x => (
+            <button key={x.label} type="button" onClick={x.run} className="rounded-full border border-sage-line bg-white px-2 py-0.5 text-gray-600 transition-colors hover:border-coral hover:text-coral">{x.label}</button>
           ))}
         </div>
       )}
