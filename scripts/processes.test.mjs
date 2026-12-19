@@ -32,6 +32,18 @@ console.log('Emails')
 const filled = lib.fillEmail('Hi [Contact name], about [Business name]. Cheers, [Your name]', { client: { name: 'Swan River' }, user: { name: 'Jack' } })
 check(filled === 'Hi [Contact name], about Swan River. Cheers, Jack', 'fills the business and your name, leaves the rest')
 check(lib.fillEmail('[Business name]', {}) === '[Business name]', 'leaves a field it does not know')
+check(lib.fillEmail('Your [Month] report', { now: new Date(2026, 11, 19) }) === 'Your November report', 'fills [Month] with the month just finished')
+check(lib.fillEmail('[Month]', { now: new Date(2027, 0, 5) }) === 'December', '[Month] in January is December')
+for (const p of lib.PROCESS_PAGES) {
+  const ids = p.sections.map(x => x.id)
+  check(ids.includes('email-monthly') && ids.includes('email-quarterly'), `${p.key}: has the monthly and quarterly reporting emails`)
+  check(ids.includes('hours'), `${p.key}: says how the hours are worked out`)
+}
+const hoursText = k => lib.getProcessPage(k).sections.find(x => x.id === 'hours').body
+check(/60% to the specialist and 40% to the AM/.test(hoursText('seo')), 'SEO is 60 / 40')
+for (const k of ['google_ads', 'paid_social', 'organic_social']) check(/70% to the specialist and 30% to the AM/.test(hoursText(k)), `${k} is 70 / 30`)
+check(/all of them go to the AM/.test(hoursText('email')), 'Email is all AM')
+check(!!lib.getProcessPage('general').sections.find(x => x.id === 'wfm-check'), 'Every client has the WorkflowMax check')
 const href = lib.mailtoHref({ subject: 'Hello & welcome', body: 'Line one\nLine two' })
 check(href.startsWith('mailto:?subject=Hello%20%26%20welcome&body='), 'mailto encodes the subject')
 check(href.includes('Line%20one%0D%0ALine%20two') || href.includes('Line%20one%0ALine%20two'), 'mailto keeps line breaks')

@@ -117,15 +117,6 @@ const OFFBOARDING = `### Notification and assessment (AM)
 2. Move the client from active to cancelled on the specialist Monday boards.
 3. Remove them from AgencyAnalytics, SE Ranking or Rank Tracker, and Vista Social where they're set up.`
 
-// The buffers are a starting point, not a rule (Jack, December 2026).
-const BUFFERS = `### The buffers are a baseline
-Start every plan on the defaults (ad hoc ${DEFAULT_ADHOC_PERCENT}%, offsite ${DEFAULT_OFFSITE_ALLOWANCE}%, account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}%), then push and pull them as the client goes:
-
-- **Ad hoc goes up** when a client keeps going over their hours with extra requests.
-- **Offsite goes up** when it's worth spending more on backlinks or PR and the client has signed off on it.
-- **Account management goes up** when the account needs more of the AM's time that isn't tied to a task, like a client who takes more managing or a lot of extra admin.
-- Bring them back down when things settle.`
-
 // Steps for a client who's already with us and starts another service.
 const ADDING_SERVICE = `1. Confirm the new service, its tier and start date with the client in writing.
 2. Add the retainer in Edit client so the hours and the Overview are right.
@@ -134,6 +125,105 @@ const ADDING_SERVICE = `1. Confirm the new service, its tier and start date with
 5. Update the client on the DM Client Health Check board.
 6. Send the client the briefing template for the service, or book an inception meeting for it.
 7. Brief the specialist, then follow the set-up on the service's page.`
+
+// How every retainer turns into hours, and how we check them (Jack, December 2026).
+const HOURS_GENERAL = `We turn every monthly retainer into hours at $${HOURLY_RATE} an hour. The hours are an estimated plan for the month, so the team knows roughly how much time the client has. They are not a limit where work stops.
+
+### SEO
+The SEO retainer is turned straight into hours, and the hours are split **60% to the specialist and 40% to the AM**.
+
+For example, a $1,800 SEO retainer is 10 hours: 6 hours for the specialist and 4 hours for the AM.
+
+The SEO plan then works back from those hours to plan the quarter's tasks, after holding back the buffers below.
+
+### Google Ads, paid social and organic social
+The management fee is the retainer plus 10% of the planned media spend (Google Ads and paid social only, organic social has no media spend). The hours are split **70% to the specialist and 30% to the AM**.
+
+For example, a Google Ads client on a $1,500 retainer with $3,000 of planned media spend pays $1,500 plus $300, so a $1,800 management fee. That's 10 hours: 7 hours for the specialist and 3 hours for the AM.
+
+### Email
+All of the email retainer's hours go to the AM, because the AM plans, builds and sends the campaigns.`
+
+const WFM_CHECK = `WorkflowMax is the source of truth for whether a client's retainer is right. The hours above are the plan, and the time logged in WorkflowMax is what actually happened.
+
+1. Every month, compare each client's planned hours with the hours actually logged in WorkflowMax, as a rolling average over the last three months. One busy month on its own doesn't mean anything.
+2. If a client is consistently over their planned hours, the AM raises it with the marketing team lead and Ryan, so leadership can decide whether the retainer, the scope or the buffers need to change.
+3. The marketing team lead also checks these numbers every month, and raises it with the AM if a client is over and it isn't already being dealt with.`
+
+// The SEO plan's buffers: a starting point, not a rule.
+const BUFFERS = `### SEO buffers are a baseline
+Before the SEO plan's tasks are planned, the SEO plan holds some of the retainer back. Every plan starts on the defaults (offsite ${DEFAULT_OFFSITE_ALLOWANCE}% of the dollars, ad hoc ${DEFAULT_ADHOC_PERCENT}% of the hours and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% of the hours), then the AM pushes them up or down as the client needs:
+
+- **Ad hoc goes up** when the client keeps going over their hours with extra requests.
+- **Offsite goes up** when the client has signed off on spending more on backlinks or PR.
+- **Account management goes up** when the account takes more of the AM's time that isn't tied to a task, for example a client who needs more managing, or a lot of extra admin.
+- Bring them back down when things settle. The WorkflowMax check below is how you know.`
+
+// The monthly and quarterly reporting emails, written from the shape of
+// Jack's own reporting emails (December 2026), with every client detail
+// taken out. `tracking` and `next` are the prompts for one service.
+function monthlyEmail({ service, tracking, did, next }) {
+  return `Hi [Contact name],
+
+Attached is your [Month] reporting. [One or two sentences on how the month went against the goal, with the number and what it's compared to. If it's off target, say what that means for the quarter, because we're judged on the quarter rather than a single month.]
+
+The only thing I need from you this month is [the one thing we need, or say there's nothing].
+
+**How it's tracking${service ? `: ${service}` : ''}**
+${tracking.map(t => `- ${t}`).join('\n')}
+
+**What we did**
+${did.map(t => `- ${t}`).join('\n')}
+
+**What's next**
+${next.map(t => `- ${t}`).join('\n')}
+
+**What I need from you**
+[The decision, approval or information we need from them, and by when.]
+
+Happy to run you through any of it on a quick call if that's easier.
+
+Kind regards,
+[Your name]`
+}
+
+function quarterlyEmail({ service, did, tracking, next }) {
+  return `Hi [Contact name],
+
+Attached is your report for [Months covered], which wraps up our quarter together. Full figures are in the report, so here's the short version.
+
+[Two or three sentences: did we hit the quarter's goal, the biggest win, and the one thing that held us back and what we're doing about it.]
+
+**${service || '[Service, for example SEO]'}**
+
+What we did this quarter:
+${did.map(t => `- ${t}`).join('\n')}
+
+How it's tracking:
+${tracking.map(t => `- ${t}`).join('\n')}
+
+Next quarter:
+${next.map(t => `- ${t}`).join('\n')}
+${service ? '' : '\n[Repeat the three parts above for each service they are on.]\n'}
+**What I need from you**
+[The sign-offs, reviews or decisions that would hold up next quarter, and by when.]
+
+I'd love to walk you through it properly. Are you free on [Day and date] or [Day and date] for our quarterly catch-up? Happy to come to you.
+
+Kind regards,
+[Your name]`
+}
+
+const MONTHLY_NOTE = 'Send with the AgencyAnalytics report attached. Lead with the outcome, keep to the few things that matter, and put every number next to what it is compared to (the target, or last month). A client on several services gets one email with a heading per service.'
+const QUARTERLY_NOTE = 'Send with the quarterly report attached, before the quarterly meeting (or as the quarterly report for Tier 1). It covers what we did against the quarter\'s objectives and sets up next quarter\'s. A client on several services gets one email covering all of them.'
+
+/** A service's monthly and quarterly reporting emails. */
+function reportEmails(service, m, q) {
+  return [
+    s('email-monthly', 'Monthly reporting email', monthlyEmail({ service, ...m }), { email: true, subject: '[Business name] - [Month] Digital Marketing Report', note: MONTHLY_NOTE }),
+    s('email-quarterly', 'Quarterly reporting email', quarterlyEmail({ service, ...q }), { email: true, subject: '[Business name] - [Months covered] Digital Marketing Report', note: QUARTERLY_NOTE }),
+  ]
+}
 
 /** One section. `email` marks a client email (Copy and Open as a draft), with its `subject` and a `note` for the sender that isn't copied. */
 const s = (id, title, body, extra = {}) => ({ id, title, body, ...extra })
@@ -148,12 +238,16 @@ export const PROCESS_PAGES = [
       ['Client Off-Boarding Process', SOURCES.offboarding],
     ],
     sections: [
-      s('rate', 'The basics', `- Retainers are worked out at **$${HOURLY_RATE} an hour**. That's for internal use, it never goes to the client.
-- Every service has three tiers. The tier sets the hours, how often we report and how we report.
-- The AM can step up reporting for a client with a bigger total retainer. What's expected of the specialist stays the same.
-- Changes in strategy happen no more than quarterly, unless the client's focus changes in a big way.
+      s('rate', 'The basics', `- We work out every retainer at **$${HOURLY_RATE} an hour**. This rate is for our own planning and never goes to the client.
+- Every service has three tiers. A tier gives the starting direction for the hours, how often we report and how we report. It's where the plan starts, and the plan is adjusted to suit the client.
+- Each tier sets what the specialist delivers for reporting, for example their comments on a monthly KPI report. When a client is on several services and their total retainer is large, the AM can give them more reporting than their tier includes, such as a meeting instead of an emailed report. That extra reporting comes out of the AM's time, and what's expected of the specialist doesn't change.`),
+      s('quarterly', 'Working in quarters', `All of our retainers and processes are designed around quarters. Each quarter we set the objectives or targets, do the work, report on how it went and plan the next quarter. Strategy normally changes at the end of a quarter, not part way through.
+
+You can change this when a different rhythm suits the client better, for example a six month SEO block, or changing course mid-quarter when the client's focus changes in a big way.`),
+      s('hours', 'How the hours are worked out', `${HOURS_GENERAL}
 
 ${BUFFERS}`),
+      s('wfm-check', 'Checking the hours in WorkflowMax', WFM_CHECK),
       s('onboarding', 'New client onboarding', ONBOARDING_STEPS),
       s('inception-email', 'Inception meeting email', `Hi [Contact name],
 
@@ -187,6 +281,13 @@ Thank you.
       s('adding-service', 'Adding a service to a client', ADDING_SERVICE),
       s('communication', 'Keeping in touch', COMMUNICATION),
       s('offboarding', 'When a client leaves', OFFBOARDING),
+    ...reportEmails(null,
+      { tracking: ['[The result that matters most, with the number and what it is compared to.]', '[The next result, and why it moved.]', '[Anything that looks odd in the report, explained before they ask.]'],
+        did: ['[The work finished this month, and what it changed.]'],
+        next: ['[What we are doing next month, and why.]'] },
+      { did: ['[The objectives or tasks finished, and what each one changed.]'],
+        tracking: ['[The headline result against the quarter\'s target, compared with last quarter.]', '[What did the heavy lifting: the pages, campaigns or posts.]'],
+        next: ['[The objectives for next quarter, and when each will land.]'] }),
     ],
   },
   {
@@ -211,15 +312,20 @@ Thank you.
 | Automated tech audit | Monthly | Monthly | Monthly |
 | Monthly reporting | Automated KPI report | Automated KPI report with specialist recommendations | In person meeting with specialist recommendations |
 | Quarterly reporting | Automated KPI report with AM recommendations | In person meeting with specialist recommendations | In person meeting with specialist recommendations |`),
-      s('hours', 'How the hours are worked out', `The SEO plan does this maths for each period, and these are its defaults.
+      s('hours', 'How the hours are worked out', `We turn the SEO retainer into hours at $${HOURLY_RATE} an hour, and split them **60% to the specialist and 40% to the AM**. For example, a $1,800 retainer is 10 hours: 6 for the specialist and 4 for the AM. The hours are an estimated plan, not a limit where work stops.
 
-- The retainer is turned into hours at $${HOURLY_RATE} an hour.
+The SEO plan does this maths for each period:
+
 - **Offsite ${DEFAULT_OFFSITE_ALLOWANCE}%** comes off the dollars first, for offsite work like link building.
-- **Ad hoc ${DEFAULT_ADHOC_PERCENT}%** of the hours is held back for the unplanned.
+- The rest is turned into hours.
+- **Ad hoc ${DEFAULT_ADHOC_PERCENT}%** of the hours is held back for requests nobody planned for.
 - **Account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}%** of the hours is set aside for running the account.
-- Each period can override the client's retainer.
+- The hours left are planned as the quarter's tasks.
+- A period can use a different retainer from the client's usual one.
 
-${BUFFERS}`),
+${BUFFERS}
+
+WorkflowMax is the source of truth: each month, check the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
       s('who-for', 'Who each tier suits', `**Tier 1.** Brands that want to hold their rankings and aren't in a competitive industry. Short customer decision windows. A single range of products or services.
 
 **Tier 2.** Brands that want to lead their industry on website UX and content, or aim for top rankings, outside a competitive industry.
@@ -279,6 +385,13 @@ If there are any additional terms you'd like us to explore, we're happy to run s
 
 Thank you
 [Your name]`, { email: true, subject: '[Business name]: keyword research', note: 'Send when the keyword research is ready. Tailor it to the client and what the research found.' }),
+    ...reportEmails('SEO',
+      { tracking: ['[Organic clicks or traffic this month, against last month and the same month last year.]', '[The rankings that moved for this quarter\'s keyword focus, and where they sit now.]', '[The page or section doing the heavy lifting.]'],
+        did: ['[The OKR tasks finished this month, and what each one changed.]'],
+        next: ['[The OKR tasks coming up next month.]'] },
+      { did: ['[The OKR tasks finished this quarter, against the objectives we set.]'],
+        tracking: ['[Organic clicks and impressions for the quarter, against last quarter.]', '[The pages and keywords that moved most, with their positions.]'],
+        next: ['[Next quarter\'s OKRs, and when each will land.]'] }),
     ],
   },
   {
@@ -306,6 +419,11 @@ Thank you
 **Inclusions:** A/B split testing (keywords, assets, bids, landing pages), conversion rate optimisation, extra responsive ads and assets, extra reporting, click fraud prevention, Google beta products, display banners, YouTube ad scripts, videography.
 
 **Set-up add-ons:** complex tracking, GA4, Tag Manager, Merchant Centre, YouTube, DV360, CM360 and Microsoft Advertising accounts, product feed management, CRM or Zapier linking.`),
+      s('hours', 'How the hours are worked out', `The management fee is the retainer plus 10% of the planned media spend. We turn it into hours at $${HOURLY_RATE} an hour and split them **70% to the specialist and 30% to the AM**.
+
+For example, a $1,500 retainer with $3,000 of planned media spend is a $1,800 management fee, so 10 hours: 7 for the specialist and 3 for the AM.
+
+The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth: each month, check the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
       s('who-for', 'Who each tier suits', `**Tier 1.** Local targeting only. One objective or campaign type. Short decision windows. One range of products or services. Not a fit for monthly one-off promotions (ads get switched on and off before they've learned), products that each need their own messaging, or targeting interstate or overseas.
 
 **Tier 2.** Several objectives or campaign types, several regions interstate, long decision windows, or several product types.
@@ -358,6 +476,13 @@ You can expect this plan by [Date] for your review and approval.
 If you have any questions in the meantime, please don't hesitate to reach out.
 
 [Your name]`, { email: true, subject: '[Business name]: briefing notes and next steps' }),
+    ...reportEmails('Google Ads',
+      { tracking: ['[Cost per conversion or ROAS this month, against the target and last month.]', '[Conversions, and which campaigns drove them.]', '[Spend against the budget, and why if it is under or over.]'],
+        did: ['[The changes made this month (keywords, bids, ads, landing pages), and what they changed.]'],
+        next: ['[The tests or changes planned for next month, and why.]'] },
+      { did: ['[The changes made this quarter, against the quarter\'s plan.]'],
+        tracking: ['[Cost per conversion or ROAS for the quarter, against the target and last quarter.]', '[The campaigns that did best and worst.]'],
+        next: ['[The plan for next quarter: structure, budget and tests.]'] }),
     ],
   },
   {
@@ -383,6 +508,11 @@ If you have any questions in the meantime, please don't hesitate to reach out.
 | Add-ons | Photography, video, extra reporting, web support | Photography, video, extra reporting, web support | Photography, video, web support |
 
 A one-off **paid media strategy** is $2,450: an account audit, platform and audience overview, a full funnel campaign plan, audiences, a testing framework, creative best practice, KPIs, budget options and an implementation timeline.`),
+      s('hours', 'How the hours are worked out', `The management fee is the retainer plus 10% of the planned media spend. We turn it into hours at $${HOURLY_RATE} an hour and split them **70% to the specialist and 30% to the AM**.
+
+For example, a $1,500 retainer with $3,000 of planned media spend is a $1,800 management fee, so 10 hours: 7 for the specialist and 3 for the AM.
+
+The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth: each month, check the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
       s('who-for', 'Who each tier suits', `**Tier 1.** One objective. Short decision windows. One range of products. Not a fit for monthly one-off promotions, eCommerce (it needs fast ad turnover), or products that each need their own messaging.
 
 **Tier 2.** Several objectives or product types, long decision windows, or one range that needs several touchpoints. The client can supply new media at least quarterly.
@@ -433,6 +563,13 @@ You can expect this plan by [Date] for your review and approval.
 If you have any questions in the meantime, please don't hesitate to reach out.
 
 [Your name]`, { email: true, subject: '[Business name]: briefing notes and next steps' }),
+    ...reportEmails('Paid social',
+      { tracking: ['[Cost per result this month, against the target and last month.]', '[Results, and which campaigns and ads drove them.]', '[Spend against the budget.]'],
+        did: ['[The ads rotated in and out, and the audience or campaign changes made.]'],
+        next: ['[Next month\'s creative needs and any tests, and why.]'] },
+      { did: ['[The campaigns and creative run this quarter, against the quarter\'s plan.]'],
+        tracking: ['[Cost per result for the quarter, against the target and last quarter.]', '[The best and worst ads and audiences.]'],
+        next: ['[The plan for next quarter: campaigns, audiences, creative and budget.]'] }),
     ],
   },
   {
@@ -458,6 +595,11 @@ If you have any questions in the meantime, please don't hesitate to reach out.
 | Extra platform | $300 a month | $400 a month | $500 a month |
 
 **One-off fees.** Workshop $2,000. Strategy deck $1,800. Set-up $1,000 for one platform or $1,500 for two (Vista Social and client access, profile optimisation, Canva Pro).`),
+      s('hours', 'How the hours are worked out', `The management fee is the retainer (there's no media spend). We turn it into hours at $${HOURLY_RATE} an hour and split them **70% to the specialist and 30% to the AM**.
+
+For example, a $1,800 retainer is 10 hours: 7 for the specialist and 3 for the AM.
+
+The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth: each month, check the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
       s('who-for', 'Who each tier suits', `**Tier 1.** Local or small businesses who need help with their pages and content for their site. Not a fit for monthly promotions (we only shoot every six months), eCommerce, or niche industries needing research and specific copy.
 
 **Tier 2.** Small to mid-sized businesses needing regular professional photos and video, with more than one product or service to show.
@@ -478,6 +620,13 @@ If you have any questions in the meantime, please don't hesitate to reach out.
       s('reporting', 'Reporting', `**Monthly, per platform.** Follower growth, organic reach, organic engagement, best posts and recommendations. Are we on track for the channel goals, and if not, how do we get there?
 
 **Quarterly, as well.** Platform trends, an industry and competitor look, and a contest if needed. Tiers 2 and 3 meet in person: year on year and quarter on quarter, what worked and what didn't, and quick wins.`),
+    ...reportEmails('Organic social',
+      { tracking: ['[Reach and engagement this month, per platform, against last month.]', '[Follower growth.]', '[The best post, and why it worked.]'],
+        did: ['[The posts published and any shoot this month.]'],
+        next: ['[Next month\'s content plan and shoot.]'] },
+      { did: ['[The content and shoots this quarter, against the quarter\'s plan.]'],
+        tracking: ['[Reach, engagement and followers for the quarter, against last quarter and last year.]', '[What worked and what didn\'t.]'],
+        next: ['[The content pillars, shoots and quick wins for next quarter.]'] }),
     ],
   },
   {
@@ -500,6 +649,9 @@ If you have any questions in the meantime, please don't hesitate to reach out.
 **One-off emails.** Starter template from $600, growth from $900, enterprise from $1,200, double for templates editable in the ESP.
 
 **Add-ons.** Extra campaign from $300, new template component from $600, copy review $150 an hour, copywriting $180 an hour, custom graphics from $180.`),
+      s('hours', 'How the hours are worked out', `We turn the email retainer into hours at $${HOURLY_RATE} an hour, and **all of them go to the AM**, who plans, builds and sends the campaigns. For example, a $1,800 retainer is 10 AM hours.
+
+The hours are an estimated plan, not a limit where work stops. WorkflowMax is the source of truth: each month, check the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
       s('setup', 'Set-up', `1. **Onboard.** Get the ESP login and store it in Keeper. No ESP? Add an hour of dev time and have the client create one: Mailchimp for lead generation, Klaviyo for eCommerce. Set up their Stripo workspace, add them to the [EDM clients board](${SOURCES.edmClientsBoard}) and gather brand guidelines, or use their website.
 2. **Design brief.** Client and industry, brand guidelines, the templates their tier includes, the modules needed (header, hero, content blocks, product grids, CTAs, footer), anything special like dark mode, and whether to lean mobile (most B2C) or desktop (most B2B). Submit it through Brand Support Requests and get the client's approval on the designs.
 3. **Templates in Stripo.** Designers build the masters as saved modules, named ClientName_ModuleType_Version, with image sizes in brackets and key content centred. Set up merge tags, test on desktop, mobile and tablet, and export to the ESP for testing and approval.
@@ -510,14 +662,25 @@ If you have any questions in the meantime, please don't hesitate to reach out.
       s('reporting', 'Reporting', `**Monthly.** Sends and delivery, open and click rates, conversions where tracked, and unsubscribes, in a snapshot in AgencyAnalytics. Flag anything worrying with the client straight away.
 
 **Quarterly.** Three months of trends: campaign comparison, best content, engagement patterns, list growth and health. What we learned about content, send times, subject lines and segments. Then plan the next quarter with the client (key dates, launches, seasonal campaigns, events) and update the calendar.`),
+    ...reportEmails('Email',
+      { tracking: ['[Open and click rates this month, against last month.]', '[Conversions or revenue from email, where tracked.]', '[List growth and unsubscribes.]'],
+        did: ['[The campaigns sent and any flows built or changed.]'],
+        next: ['[Next month\'s sends and why.]'] },
+      { did: ['[The campaigns and flows this quarter, against the quarter\'s plan.]'],
+        tracking: ['[Engagement trends for the quarter: best campaign, subject lines and send times.]', '[List growth and health.]'],
+        next: ['[Next quarter\'s calendar: key dates, launches and campaigns.]'] }),
     ],
   },
 ]
 
-// Fields in the emails that the platform can fill. The rest ([Contact name],
-// dates) stay in brackets for whoever sends it.
-export function fillEmail(text = '', { client, user } = {}) {
+// Fields in the emails that the platform can fill: [Business name], [Your name]
+// and [Month] (the month just finished). The rest ([Contact name], dates)
+// stay in brackets for whoever sends it.
+export function fillEmail(text = '', { client, user, now = new Date() } = {}) {
   let out = String(text)
+  // Reports go out early in the month, about the month just finished
+  const last = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+  out = out.replaceAll('[Month]', last.toLocaleString('en-AU', { month: 'long' }))
   if (client?.name) out = out.replaceAll('[Business name]', client.name)
   if (user?.name) out = out.replaceAll('[Your name]', user.name)
   return out
