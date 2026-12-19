@@ -10,6 +10,12 @@ import { cn } from '../../lib/utils'
 
 const fieldClass = 'w-full rounded-xl border border-sage-line bg-white px-3 py-2 text-sm text-ink focus:border-pink focus:outline-none'
 
+function filledLine(client, user) {
+  const filled = [client?.name, user?.name && 'your name', 'last month'].filter(Boolean)
+  const list = filled.length > 1 ? `${filled.slice(0, -1).join(', ')} and ${filled[filled.length - 1]}` : filled[0]
+  return `${list} ${filled.length > 1 ? 'are' : 'is'} filled in where the email uses them.${client ? '' : ' Open it from a client to fill in their name.'} Anything else in [brackets] is yours to fill.`
+}
+
 /** A client email: the text with the fields we know filled in, Copy and Open as a draft. */
 function EmailSection({ section, client }) {
   const [copied, setCopied] = useState(false)
@@ -48,7 +54,7 @@ function EmailSection({ section, client }) {
           {copied ? <><Check size={13} /> Copied</> : <><Copy size={13} /> Copy</>}
         </button>
         <span className="text-xs text-ink-faint">
-          {client ? `${client.name} is filled in.` : 'Open it from a client to fill in their name.'} Anything else in [brackets] is yours to fill.
+          {filledLine(client, ctx.user)}
         </span>
       </div>
     </div>
@@ -87,7 +93,7 @@ function SectionEditor({ section, onSave, onCancel }) {
       )}
       <textarea value={body} onChange={e => setBody(e.target.value)} rows={Math.min(30, Math.max(8, body.split('\n').length + 2))} className={cn(fieldClass, 'font-mono text-[13px] leading-relaxed')} aria-label="Section text" />
       <p className="text-xs text-ink-faint">
-        ## or ### for a heading, - for a bullet, 1. for a step (steps in Set-up and onboarding become checklist items), **bold**, [link](https://…), and | pipe | tables |. Emails can say [Business name] and [Your name].
+        ## or ### for a heading, - for a bullet, 1. for a step (steps in Set-up and onboarding become checklist items), **bold**, [link](https://…), and | pipe | tables |. Emails can say [Business name], [Your name] and [Month] (last month), which fill in.
       </p>
       {error && <p className="text-sm text-red-700">{error}</p>}
       <div className="flex gap-2">
@@ -123,7 +129,8 @@ export function ProcessView({ page, client, onSavePage, onResetPage, compact = f
         </header>
       )}
 
-      <nav className="mb-6 flex flex-wrap gap-1.5" aria-label="Sections">
+      {/* In a sheet the pills stay at the top as you scroll; on the page the list on the left does that job */}
+      <nav className={cn('mb-6 flex flex-wrap gap-1.5', compact && 'sticky top-0 z-10 -mx-2 -mt-2 bg-sage/95 px-2 py-2 backdrop-blur')} aria-label="Sections">
         {page.sections.map(s => (
           <a key={s.id} href={`#process-${page.key}-${s.id}`} className="rounded-full border border-ink/20 bg-white px-3 py-1 text-xs text-ink-soft hover:border-ink hover:text-ink">
             {s.email && <Mail size={11} className="mr-1 inline -mt-0.5" />}{s.title}
