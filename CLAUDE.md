@@ -23,10 +23,10 @@ This project uses a simple two-branch system:
 ### How Vercel deploys work
 
 - When code is pushed to `main` → Vercel auto-deploys to the **production** URL
-- When code is pushed to `testing` → Vercel auto-deploys to a **preview** URL
-- Every Pull Request also gets its own temporary preview URL
+- When code is pushed to `testing` → Vercel auto-deploys to the fixed testing URL, **https://distl-apps-testing.vercel.app** (a project domain tied to the `testing` branch)
+- Every branch and Pull Request also gets its own temporary preview URL, but Jack doesn't use those: each new URL means logging in again
 
-This means Jack can always check the testing preview before anything goes live.
+Jack keeps one tab open on the testing URL, logged in. So a Claude session's work only counts as ready to look at once it's on `testing`: push your `claude/*` branch, then merge it into `testing` (`git fetch origin testing && git checkout testing && git merge --no-edit <your branch> && git push origin testing`), and tell Jack it's on the testing URL. If the merge conflicts, stop and tell Jack. Changes reach production through one PR from `testing` to `main`.
 
 ---
 
