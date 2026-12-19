@@ -1,356 +1,418 @@
-import { useState, useEffect, useMemo } from 'react'
-import { Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import {
-  ArrowLeft, Target, Map as MapIcon, Flag, TrendingUp, ChevronDown, ChevronUp, Layers, Link2,
-} from 'lucide-react'
-import { LoadingSpinner, EmptyState, Hint } from '../../components'
-import { Button } from '../../components/ui/button'
-import { Badge } from '../../components/ui/badge'
-import { Card, CardContent } from '../../components/ui/card'
-import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '../../components/ui/table'
+import { useMemo } from 'react'
+import { Link, Navigate } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, ExternalLink, Flag } from 'lucide-react'
+import { LoadingSpinner, Hint, Stat, Tag } from '../../components'
+import { StatRow } from '../../components/Stat'
 import { useClientRoute, useClientRetainers } from '../../hooks'
+import { useClientResults } from '../../hooks/useClientResults'
+import { useBlueprint } from '../../hooks/useBlueprint'
+import { useClientView } from '../../hooks/useClientView'
+import { useAccess } from '../../hooks/useAccess'
 import { ClientTabs } from '../../components/ClientTabs'
 import { clientPath } from '../../lib/clientRoutes'
-import { useOkrData } from '../../hooks/useOkrData'
-import { fetchClientSitemap } from '../../hooks/useSitemapData'
-import { buildClientOverview, okrPeriodLabel } from '../../lib/clientOverview'
-import { ChangeIndicator, PositionChip } from '../sitemap/components/Chips'
-import { formatNumber } from '../../lib/sitemap/tree'
-import { formatCurrency, formatHours } from '../../lib/constants'
+import { plannerHref, PLAN_RESULTS } from '../../lib/servicePlanner'
+import { STATUS_META, monthLabel } from '../../lib/blueprint'
+import { buildClientSummary, monthIndexLabel, lineLabel, SEO_LINE } from '../../lib/clientSummary'
+import { formatCurrency } from '../../lib/constants'
+import { ChangeIndicator } from '../sitemap/components/Chips'
+import { ResultBadge } from './ServiceResultsSummary'
 import { cn } from '../../lib/utils'
 
-const fadeUp = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0 } }
-const stagger = { hidden: {}, show: { transition: { staggerChildren: 0.05 } } }
+const hoursText = h => `${h % 1 ? h.toFixed(1) : h} hour${h === 1 ? '' : 's'}`
 
-function Stat({ label, value, change, sub, hint }) {
+function StatusChip({ status }) {
+  const meta = STATUS_META[status]
+  if (!meta) return null
   return (
-    <Card>
-      <CardContent className="p-4">
-        <div className="text-2xl font-semibold text-charcoal tabular-nums leading-none">{value}</div>
-        <div className="h-4 mt-1"><ChangeIndicator change={change} /></div>
-        <div className="text-xs text-gray-500 mt-0.5 inline-flex items-center gap-1">
-          {label}{hint && <Hint size={11}>{hint}</Hint>}
-        </div>
-        {sub && <div className="text-[11px] text-gray-400">{sub}</div>}
-      </CardContent>
-    </Card>
+    <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium', meta.chip)}>
+      <span className={cn('h-1.5 w-1.5 rounded-full', meta.dot)} />
+      {meta.label}
+    </span>
   )
 }
 
+function Section({ title, hint, action, children, className }) {
+  return (
+    <section className={cn('mb-10', className)}>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="inline-flex items-center gap-1 text-base font-semibold text-ink">
+          {title}
+          {hint && <Hint size={12}>{hint}</Hint>}
+        </h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Label({ children }) {
+  return <div className="mb-1.5 text-xs font-medium text-ink-faint">{children}</div>
+}
+
+/** Where a line's period opens: the SEO plan or the service's plan, at that period. */
+function lineHref(line, client, periodId) {
+  const base = line.id === SEO_LINE ? clientPath('okr', client) : plannerHref(line.id, client)
+  return periodId ? `${base}?period=${periodId}` : base
+}
+
+/**
+ * The client Overview: the big picture for the team. Where the client is
+ * at, what they're on and why, what it's worth and the hours it buys, what
+ * we're doing right now, how it's going and what we could help with next.
+ * Internal: in Client view it hands over to the Blueprint, which is the
+ * client's version of the same story.
+ */
 export default function ClientOverview() {
   const { client, clientId, clientsLoading } = useClientRoute()
-  const { retainers } = useClientRetainers(clientId)
-  const { periods, loading: okrLoading } = useOkrData(clientId)
+  const { clientView } = useClientView()
+  const { can } = useAccess()
+  const { retainers, loading: retainersLoading } = useClientRetainers(clientId)
+  const { loading: resultsLoading, results, periods, plans } = useClientResults(clientId)
+  const { board, loading: boardLoading } = useBlueprint(clientId)
 
-  const [sitemap, setSitemap] = useState(undefined) // undefined = loading, null = none
-  const [expanded, setExpanded] = useState(null)
+  const summary = useMemo(() => {
+    if (!client || resultsLoading || boardLoading || retainersLoading) return null
+    return buildClientSummary({ client, retainers, board, okrPeriods: periods, plansByService: plans, results })
+  }, [client, resultsLoading, boardLoading, retainersLoading, retainers, board, periods, plans, results])
 
-  useEffect(() => {
-    let cancelled = false
-    setSitemap(undefined)
-    if (!clientId) return // the route resolves the client by name first
-    fetchClientSitemap(clientId).then(sm => { if (!cancelled) setSitemap(sm) })
-    return () => { cancelled = true }
-  }, [clientId])
-
-  const overview = useMemo(
-    () => (sitemap === undefined ? null : buildClientOverview(sitemap, periods || [])),
-    [sitemap, periods]
-  )
-
-  if (clientsLoading || (client && (okrLoading || sitemap === undefined))) {
-    return <div className="flex items-center justify-center py-20"><LoadingSpinner /></div>
+  if (client && clientView) {
+    if (can('blueprint')) return <Navigate to={clientPath('clients', client, 'blueprint')} replace />
+    if (can('results')) return <Navigate to={clientPath('clients', client, 'results')} replace />
   }
-  if (!client) {
+  if (!client && !clientsLoading) {
     return (
       <div className="max-w-2xl">
-        <Link to="/clients" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-coral mb-6"><ArrowLeft size={16} /> Back to Clients</Link>
-        <p className="text-gray-500">Client not found.</p>
+        <Link to="/clients" className="mb-6 inline-flex items-center gap-1.5 text-sm text-ink-soft hover:text-pink"><ArrowLeft size={16} /> Back to clients</Link>
+        <p className="text-ink-soft">Client not found.</p>
       </div>
     )
   }
+  if (!client || !summary) {
+    return <div className="flex items-center justify-center py-20"><LoadingSpinner /></div>
+  }
 
-  const { reviews, latest, totals, unmatchedOkr, priorityHubCount } = overview
-  const newest = [...reviews].reverse()
-  const seoRetainer = retainers?.seo || 0
+  const { money, lines, projects, nextUp, timeline, notes } = summary
+  const blueprintHref = clientPath('clients', client, 'blueprint')
+  const resultsHref = clientPath('clients', client, 'results')
+  const meta = [
+    summary.signedOn && `Signed on ${monthLabel(summary.signedOn)}`,
+    summary.since && `Planned work since ${summary.since}`,
+    `${lines.length + projects.length} service${lines.length + projects.length === 1 ? '' : 's'} running`,
+  ].filter(Boolean)
 
   return (
     <div className="w-full max-w-[1400px]">
       <ClientTabs client={client} />
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 mb-6">
-        <div className="flex items-start gap-3">
-          <Link to="/clients" className="text-gray-400 hover:text-gray-600 mt-1.5" title="Back to Clients"><ArrowLeft size={20} /></Link>
-          <div>
-            <div className="text-[11px] font-semibold text-gray-400">Client overview</div>
-            <h1 className="text-2xl font-semibold text-charcoal">{client.name}</h1>
-            <div className="flex flex-wrap items-center gap-3 mt-1.5 text-sm text-gray-500">
-              <span>{client.abbreviation}</span>
-              {seoRetainer > 0 && <><span className="text-gray-300">|</span><span>{formatCurrency(seoRetainer)}/mo SEO</span></>}
-              {!client.is_active && <Badge>Inactive</Badge>}
-            </div>
+
+      {/* Where they're at */}
+      <header className="mb-8">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-3xl font-semibold text-ink">{client.name}</h1>
+          <Tag tone={summary.stage === 'active' ? 'pink' : 'soft'} size="xs">{summary.stageLabel}</Tag>
+        </div>
+        <p className="mt-1.5 text-sm text-ink-soft">{meta.join(' · ')}</p>
+        {summary.goal ? (
+          <div className="mt-5 max-w-3xl">
+            <Label>Where they’re heading</Label>
+            <p className="text-xl font-light italic leading-snug text-ink">{summary.goal}</p>
+            {summary.summary && <p className="mt-2 text-sm leading-relaxed text-ink-soft">{summary.summary}</p>}
           </div>
+        ) : (
+          <p className="mt-4 text-sm text-ink-faint">
+            No goal on the Blueprint yet. <Link to={blueprintHref} className="font-medium text-pink hover:text-pink-dark">Set it on the Blueprint</Link>
+          </p>
+        )}
+      </header>
+
+      {/* The numbers */}
+      <StatRow columns={money.mediaMonthly ? 4 : 3} className="mb-10">
+        <Stat
+          label="Retainer a month"
+          value={money.monthly ? formatCurrency(money.monthly) : '—'}
+          accent
+          sub={money.rows.length ? money.rows.map(r => `${r.label} ${formatCurrency(r.amount)}`).join(' · ') : 'No retainers recorded. Add them under Edit client.'}
+          hint="Each service’s retainer from Edit client. Where the period running (or the last one) in the SEO plan or a plan sets its own retainer, that one counts."
+        />
+        <Stat
+          label="Hours a month"
+          value={money.hours ? `${money.hours}h` : '—'}
+          sub={`At $${money.rate} an hour, before buffers`}
+          hint="The retainer divided by the hourly rate. The SEO plan takes ad hoc, account management and offsite out of its share before planning tasks."
+        />
+        <Stat
+          label="A year"
+          value={money.annual ? formatCurrency(money.annual) : '—'}
+          sub="The monthly retainer times twelve"
+        />
+        {money.mediaMonthly > 0 && (
+          <Stat
+            label="Media budget a month"
+            value={formatCurrency(money.mediaMonthly)}
+            sub={`${money.media.map(m => m.label).join(' and ')}, paid to the platforms`}
+            hint="What the client spends on media through the plans running now. Not ours, and not in the retainer."
+          />
+        )}
+      </StatRow>
+
+      {/* What they're on and why */}
+      <Section
+        title="What they’re on and why"
+        hint="One row per piece of ongoing work: the Blueprint items behind it and why, the period running now, and the latest numbers. Running items without a plan are listed under it as projects."
+        action={<Link to={blueprintHref} className="inline-flex items-center gap-1 text-sm font-medium text-pink hover:text-pink-dark">Blueprint <ArrowRight size={14} /></Link>}
+      >
+        {lines.length === 0 && projects.length === 0 ? (
+          <div className="rounded-3xl border border-sage-line bg-white p-8 text-center text-sm text-ink-soft">
+            Nothing running yet. Mark what they’re on as On track on the <Link to={blueprintHref} className="font-medium text-pink hover:text-pink-dark">Blueprint</Link>, or add a retainer under Edit client.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {lines.map(line => <LineCard key={line.id} line={line} client={client} />)}
+            {projects.length > 0 && (
+              <div className="rounded-3xl border border-sage-line bg-white p-6">
+                <Label>Projects</Label>
+                <ul className="divide-y divide-sage-line">
+                  {projects.map(p => (
+                    <li key={p.id} className="grid gap-x-6 gap-y-1 py-3 first:pt-1 last:pb-0 md:grid-cols-[minmax(0,16rem)_1fr]">
+                      <div>
+                        <div className="font-medium text-ink">{p.title}</div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <StatusChip status={p.status} />
+                          {p.services && <span className="text-xs text-pink">{p.services}</span>}
+                        </div>
+                      </div>
+                      <p className="text-sm text-ink-soft">{p.why || <span className="text-ink-faint">No why written on the Blueprint yet.</span>}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </Section>
+
+      {/* Timeline */}
+      {timeline && <Timeline timeline={timeline} lines={lines} client={client} />}
+
+      <div className="grid gap-x-10 lg:grid-cols-2">
+        {/* What we could help with next */}
+        <Section
+          title="What we could help with next"
+          hint="The Blueprint’s next moves first, then the items on Later with the most impact."
+        >
+          {nextUp.length ? (
+            <ul className="divide-y divide-sage-line rounded-3xl border border-sage-line bg-white px-6 py-2">
+              {nextUp.map(n => (
+                <li key={n.id} className="py-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {n.nextUp && <Flag size={12} className="shrink-0 text-pink" fill="currentColor" />}
+                    <span className="font-medium text-ink">{n.title}</span>
+                    {n.services && <span className="text-xs text-pink">{n.services}</span>}
+                    {n.nextUp && <Tag size="xs" tone="pink">Next move</Tag>}
+                  </div>
+                  {(n.why || n.what) && <p className="mt-1 line-clamp-2 text-sm text-ink-soft">{n.why || n.what}</p>}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-3xl border border-sage-line bg-white p-6 text-sm text-ink-faint">Nothing on Later and no next move set on the Blueprint.</p>
+          )}
+        </Section>
+
+        {/* Internal notes */}
+        <Section
+          title="Internal notes"
+          hint="The team’s notes from the Blueprint. The client never sees these."
+          action={<Link to={blueprintHref} className="inline-flex items-center gap-1 text-sm font-medium text-pink hover:text-pink-dark">{summary.noteCount > notes.length ? `All ${summary.noteCount}` : 'Add a note'} <ArrowRight size={14} /></Link>}
+        >
+          {notes.length ? (
+            <ul className="divide-y divide-sage-line rounded-3xl border border-sage-line bg-white px-6 py-2">
+              {notes.map(n => (
+                <li key={n.id} className="py-3">
+                  <p className="whitespace-pre-line text-sm text-ink">{n.body}</p>
+                  <p className="mt-1 text-xs text-ink-faint">{[n.actor_name, monthLabel(n.created_at)].filter(Boolean).join(' · ')}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-3xl border border-sage-line bg-white p-6 text-sm text-ink-faint">No internal notes yet. Add them from the Blueprint’s Notes.</p>
+          )}
+        </Section>
+      </div>
+
+      {results?.hasAny && (
+        <p className="text-sm text-ink-soft">
+          Every period’s numbers, service by service, are on <Link to={resultsHref} className="font-medium text-pink hover:text-pink-dark">Results</Link>.
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** One piece of ongoing work: why, right now, how it's going, the money. */
+function LineCard({ line, client }) {
+  const cur = line.current
+  const latest = line.latest
+  const whenLabel = cur && (cur.when === 'now' ? `Month ${cur.month} of ${cur.months}` : cur.when === 'next' ? 'Starts next' : 'Last period, nothing planned after it')
+  return (
+    <article className="rounded-3xl border border-sage-line bg-white">
+      <div className="grid gap-6 p-6 lg:grid-cols-3 lg:divide-x lg:divide-sage-line lg:[&>*]:px-6 lg:[&>*:first-child]:pl-0 lg:[&>*:last-child]:pr-0">
+        {/* Why */}
+        <div className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <h3 className="text-lg font-semibold text-ink">{line.label}</h3>
+            {line.status ? <StatusChip status={line.status} /> : <Tag size="xs" tone="soft">Not on the Blueprint</Tag>}
+            {line.status === 'grey' && <span className="text-xs text-ink-faint">but it has a retainer or plan</span>}
+          </div>
+          {line.why ? (
+            <p className="text-sm leading-relaxed text-ink-soft">{line.why}</p>
+          ) : (
+            <p className="text-sm text-ink-faint">{line.onBoard ? 'No why written on the Blueprint yet.' : 'Running from its retainer or plan. Add it to the Blueprint to say why.'}</p>
+          )}
+          {line.items.length > 1 && (
+            <p className="mt-2 text-xs text-ink-faint">Covers {line.items.map(i => i.title).join(', ')}</p>
+          )}
+        </div>
+
+        {/* Right now */}
+        <div className="min-w-0">
+          <Label>Right now</Label>
+          {cur ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link to={lineHref(line, client, cur.id)} className="font-medium text-ink hover:text-pink">{cur.label}</Link>
+                <span className="text-xs text-ink-faint">{whenLabel}</span>
+                {cur.tier && <Tag size="xs" tone="soft">Tier {cur.tier}</Tag>}
+              </div>
+              {cur.goal ? <p className="mt-1.5 text-sm text-ink">{cur.goal}</p> : <p className="mt-1.5 text-sm text-ink-faint">No goal set for this period.</p>}
+              {cur.objectives.length > 0 && (
+                <ul className="mt-2 space-y-0.5 text-sm text-ink-soft">
+                  {cur.objectives.slice(0, 4).map((o, i) => <li key={i} className="truncate">· {o}</li>)}
+                  {cur.objectives.length > 4 && <li className="text-xs text-ink-faint">and {cur.objectives.length - 4} more</li>}
+                </ul>
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-ink-faint">
+              No period planned. <Link to={lineHref(line, client)} className="font-medium text-pink hover:text-pink-dark">Plan one</Link>
+            </p>
+          )}
+        </div>
+
+        {/* How it's going */}
+        <div className="min-w-0">
+          <Label>How it’s going</Label>
+          {latest && latest.stats.length ? (
+            <>
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs text-ink-soft">{latest.label}</span>
+                <ResultBadge result={latest.result} />
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                {latest.stats.map((s, i) => (
+                  <div key={s.key || i} className="min-w-0">
+                    <div className="text-xl font-light leading-none tabular-nums text-ink">{s.value}</div>
+                    <div className="mt-1 min-h-4 leading-4"><ChangeIndicator change={s.change} /></div>
+                    <div className="mt-0.5 line-clamp-2 text-[11px] leading-tight text-ink-faint">{s.label}</div>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : latest?.result ? (
+            <div className="flex items-center gap-2"><span className="text-xs text-ink-soft">{latest.label}</span><ResultBadge result={latest.result} /></div>
+          ) : (
+            <p className="text-sm text-ink-faint">{line.id === SEO_LINE ? 'Numbers follow at the first Sitemap review.' : 'Numbers follow at the first review of a plan.'}</p>
+          )}
         </div>
       </div>
 
-      {/* Headline: the most recent review */}
-      {latest ? (
-        <>
-          <div className="flex items-baseline gap-2 mb-3">
-            <h2 className="text-sm font-semibold text-charcoal">Latest review</h2>
-            <span className="text-sm text-gray-500">{latest.label}</span>
-            <span className="text-xs text-gray-400">against the review before it</span>
-          </div>
-          <motion.div variants={stagger} initial="hidden" animate="show" className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-8">
-            <motion.div variants={fadeUp}>
-              <Stat
-                label="Clicks"
-                value={formatNumber(latest.all.clicks)}
-                change={latest.all.clicksChange}
-                hint="Search Console clicks for the whole site over this review period. Not GA4 sessions."
-              />
-            </motion.div>
-            <motion.div variants={fadeUp}>
-              <Stat label="Impressions" value={formatNumber(latest.all.impressions)} change={latest.all.impressionsChange} />
-            </motion.div>
-            <motion.div variants={fadeUp}>
-              <Stat
-                label="All keywords"
-                value={latest.all.avgPosition ?? '—'}
-                change={latest.all.avgPositionChange}
-                sub={`avg position · ${latest.all.rankedCount} tracked`}
-                hint="Average rank across every tracked keyword. The change covers keywords that ranked in both reviews."
-              />
-            </motion.div>
-            <motion.div variants={fadeUp}>
-              <Stat
-                label="Priority keywords"
-                value={latest.priority?.avgPosition ?? '—'}
-                change={latest.priority?.avgPositionChange}
-                sub={latest.priority ? `avg position · ${latest.priority.rankedCount} tracked` : 'no priority hubs flagged'}
-                hint="The same average, limited to pages in hubs flagged Priority in the Sitemap Tool."
-              />
-            </motion.div>
-            <motion.div variants={fadeUp}>
-              <Stat
-                label="Pages improved"
-                value={latest.improved.length}
-                sub={latest.declined.length ? `${latest.declined.length} declined` : 'none declined'}
-                hint="Pages whose tracked keywords average a better position than at the previous review."
-              />
-            </motion.div>
-          </motion.div>
-        </>
-      ) : (
-        <Card className="mb-8">
-          <CardContent className="p-8 text-center">
-            <div className="w-11 h-11 bg-coral/10 rounded-full flex items-center justify-center mx-auto mb-3"><TrendingUp size={20} className="text-coral" /></div>
-            <h2 className="text-base font-semibold text-charcoal mb-1">No reviews yet</h2>
-            <p className="text-sm text-gray-500 max-w-md mx-auto mb-4">
-              {overview.hasSitemap
-                ? 'Add a review version in the Sitemap Tool with the Search Console and rank tracker exports, and the movement shows up here.'
-                : 'Start a sitemap for this client, then add review versions. Work recorded in the SEO plan still shows below.'}
-            </p>
-            <Button asChild><Link to={clientPath('sitemap', client)}><MapIcon size={15} className="mr-1.5" /> Open the Sitemap Tool</Link></Button>
-          </CardContent>
-        </Card>
-      )}
+      {/* The money and the way in */}
+      <footer className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-sage-line px-6 py-3 text-sm">
+        {line.retainer > 0 ? (
+          <span className="text-ink">
+            <b className="font-semibold">{formatCurrency(line.retainer)}</b> a month · {hoursText(line.hours)}
+            {line.retainerFromPeriod && <span className="text-ink-faint"> (this period’s retainer)</span>}
+            {line.retainerSharedWith.length > 0 && <span className="text-ink-faint"> · retainer shared with {line.retainerSharedWith.map(lineLabel).join(', ')}</span>}
+          </span>
+        ) : (
+          <span className="text-ink-faint">No retainer recorded</span>
+        )}
+        {cur?.mediaSpend > 0 && <span className="text-ink-soft">{formatCurrency(cur.mediaSpend)} a month media</span>}
+        <span className="ml-auto flex flex-wrap items-center gap-4">
+          {line.doc && (
+            <a href={line.doc} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-ink-soft hover:text-ink">
+              Process <ExternalLink size={12} />
+            </a>
+          )}
+          <Link to={lineHref(line, client)} className="inline-flex items-center gap-1 font-medium text-pink hover:text-pink-dark">
+            {line.id === SEO_LINE ? 'SEO plan' : `${line.label} plan`} <ArrowRight size={14} />
+          </Link>
+        </span>
+      </footer>
+    </article>
+  )
+}
 
-      {/* Every period side by side */}
-      {reviews.length > 0 && (
-        <div className="mb-8">
-          <h2 className="text-sm font-semibold text-charcoal mb-3 inline-flex items-center gap-1">
-            Every review period
-            <Hint>Each row is a review version from the Sitemap Tool. Work is the SEO plan periods whose months overlap that review, so the two line up without being locked together.</Hint>
-          </h2>
-          <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Period</TableHead>
-                  <TableHead className="text-right">Clicks</TableHead>
-                  <TableHead className="text-right">Impressions</TableHead>
-                  <TableHead className="text-right">All keywords</TableHead>
-                  <TableHead className="text-right">Priority keywords</TableHead>
-                  <TableHead className="text-right">Objectives</TableHead>
-                  <TableHead className="text-right">Tasks</TableHead>
-                  <TableHead className="text-right">Pages improved</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {newest.map(r => (
-                  <TableRow key={r.version.id} className="hover:bg-gray-50">
-                    <TableCell className="font-medium text-charcoal whitespace-nowrap">
-                      {r.label}
-                      {r.name !== r.label && <span className="ml-1.5 text-[11px] font-normal text-gray-400">{r.name}</span>}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums whitespace-nowrap">{formatNumber(r.all.clicks)} <ChangeIndicator change={r.all.clicksChange} className="ml-1" /></TableCell>
-                    <TableCell className="text-right tabular-nums text-gray-500 whitespace-nowrap">{formatNumber(r.all.impressions)} <ChangeIndicator change={r.all.impressionsChange} className="ml-1" /></TableCell>
-                    <TableCell className="text-right tabular-nums whitespace-nowrap">{r.all.avgPosition ?? '—'} <ChangeIndicator change={r.all.avgPositionChange} className="ml-1" /></TableCell>
-                    <TableCell className="text-right tabular-nums whitespace-nowrap">
-                      {r.priority?.avgPosition != null ? <>{r.priority.avgPosition} <ChangeIndicator change={r.priority.avgPositionChange} className="ml-1" /></> : <span className="text-gray-300">—</span>}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{r.work.objectives ? `${r.work.actioned}/${r.work.objectives}` : <span className="text-gray-300">—</span>}</TableCell>
-                    <TableCell className="text-right tabular-nums">{r.work.tasks || <span className="text-gray-300">—</span>}</TableCell>
-                    <TableCell className="text-right tabular-nums">{r.improved.length || <span className="text-gray-300">—</span>}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          <p className="text-[11px] text-gray-400 mt-1.5">
-            Objectives shows those worked on of those planned. Tasks counts every task in those objectives. Clicks are Search Console clicks, not GA4 sessions.
-          </p>
-        </div>
-      )}
+const RESULT_BAR = {
+  met: 'bg-green-100 border-green-300 text-green-800',
+  partial: 'bg-amber-50 border-amber-300 text-amber-800',
+  missed: 'bg-red-50 border-red-300 text-red-800',
+}
 
-      {/* What we did, period by period */}
-      {newest.length > 0 && (
-        <div>
-          <h2 className="text-sm font-semibold text-charcoal mb-3">What we did</h2>
-          <div className="space-y-3">
-            {newest.map(r => {
-              const open = expanded === r.version.id
-              return (
-                <Card key={r.version.id}>
-                  <CardContent className="p-0">
-                    <button
-                      onClick={() => setExpanded(open ? null : r.version.id)}
-                      className="w-full flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-gray-50 transition-colors"
+/** Every period of every line on one month axis, with today marked. */
+function Timeline({ timeline, lines, client }) {
+  const { first, months, today, rows, hidden } = timeline
+  const cols = months.length
+  const pct = i => `${((i - first) / cols) * 100}%`
+  const lineById = Object.fromEntries(lines.map(l => [l.id, l]))
+  return (
+    <Section
+      title="Timeline"
+      hint="Each bar is a period in the SEO plan or a service’s plan. Green, amber and red show how a finished plan went; the outlined bar is the one running now."
+    >
+      <div className="overflow-x-auto rounded-3xl border border-sage-line bg-white p-6">
+        <div className="min-w-[720px]">
+          {/* Month axis */}
+          <div className="ml-32 flex border-b border-sage-line pb-1.5 text-[11px] text-ink-faint">
+            {months.map(m => (
+              <div key={m} className="flex-1 truncate" style={{ minWidth: 0 }}>
+                {(m % 12 === 0 || m === first) ? monthIndexLabel(m) : (cols <= 15 ? monthIndexLabel(m).slice(0, 3) : '')}
+              </div>
+            ))}
+          </div>
+          <div className="relative">
+            {today != null && (
+              <div className="pointer-events-none absolute inset-y-0 z-10 ml-32" style={{ left: 0, right: 0 }}>
+                <div className="absolute inset-y-0 border-l-2 border-pink/60" style={{ left: pct(today + 0.5) }}>
+                  <span className="absolute -top-0.5 left-1 text-[10px] font-medium text-pink">Today</span>
+                </div>
+              </div>
+            )}
+            {rows.map(r => (
+              <div key={r.id} className="flex items-center border-b border-sage-line/60 py-2 last:border-0">
+                <div className="w-32 shrink-0 truncate pr-3 text-sm font-medium text-ink">{r.label}</div>
+                <div className="relative h-8 flex-1">
+                  {r.bars.map(b => (
+                    <Link
+                      key={b.id}
+                      to={lineHref(lineById[r.id] || { id: r.id }, client, b.id)}
+                      title={[b.label, b.goal, b.result && PLAN_RESULTS.find(x => x.id === b.result)?.label].filter(Boolean).join(' · ')}
+                      className={cn(
+                        'absolute inset-y-0.5 flex items-center overflow-hidden rounded-lg border px-2 text-[11px] transition-colors hover:border-pink',
+                        b.isCurrent ? 'border-2 border-pink bg-pink/5 text-ink' : RESULT_BAR[b.result] || 'border-sage-line bg-sage text-ink-soft'
+                      )}
+                      style={{ left: `calc(${pct(b.start)} + 2px)`, width: `calc(${((b.end - b.start + 1) / cols) * 100}% - 4px)` }}
                     >
-                      <span className="font-medium text-charcoal">{r.label}</span>
-                      <span className="text-xs text-gray-500">
-                        {r.work.objectives
-                          ? `${r.work.actioned} of ${r.work.objectives} objectives worked on · ${r.work.deliveredTasks} tasks · ${formatHours(r.work.hours)}`
-                          : 'No SEO plan period covers these months'}
-                      </span>
-                      <span className="ml-auto flex items-center gap-3 text-xs">
-                        {r.improved.length > 0 && <span className="text-green-600">{r.improved.length} pages improved</span>}
-                        {r.declined.length > 0 && <span className="text-red-500">{r.declined.length} declined</span>}
-                        {open ? <ChevronUp size={15} className="text-gray-400" /> : <ChevronDown size={15} className="text-gray-400" />}
-                      </span>
-                    </button>
-
-                    {open && (
-                      <div className="border-t border-gray-100 px-4 py-3 grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        {/* Work */}
-                        <div>
-                          <h3 className="text-[11px] font-semibold text-gray-400 mb-2">Work in these months</h3>
-                          {r.okrPeriods.length === 0 ? (
-                            <p className="text-xs text-gray-400 italic">No SEO plan period overlaps this review.</p>
-                          ) : (
-                            <ul className="space-y-2">
-                              {r.okrPeriods.flatMap(p => (p.objectives || []).map(o => (
-                                <li key={o.id} className="text-sm">
-                                  <div className="flex items-start gap-2">
-                                    <span className={cn('mt-1.5 w-1.5 h-1.5 rounded-full shrink-0', o.isActioned !== false ? 'bg-green-500' : 'bg-gray-300')} />
-                                    <div className="min-w-0">
-                                      <span className={cn('text-charcoal', o.isActioned === false && 'text-gray-400')}>{o.title}</span>
-                                      <span className="text-xs text-gray-400 ml-1.5">{(o.keyResults || []).length} task{(o.keyResults || []).length === 1 ? '' : 's'}</span>
-                                      {o.isActioned === false && o.notActionedReason && <span className="block text-[11px] text-gray-400 italic">{o.notActionedReason}</span>}
-                                      {(o.linkedPageIds || []).length > 0 && (
-                                        <span className="inline-flex items-center gap-1 text-[11px] text-coral-dark ml-1.5">
-                                          <Link2 size={10} />
-                                          {o.linkedPageIds.map(id => (sitemap?.pages || []).find(p => p.id === id)?.name).filter(Boolean).join(', ') || 'linked pages'}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-                                </li>
-                              )))}
-                            </ul>
-                          )}
-                          {r.okrPeriods.length > 0 && (
-                            <div className="mt-2 text-[11px] text-gray-400">
-                              Open in the SEO plan: {r.okrPeriods.map((p, i) => (
-                                <span key={p.id}>{i > 0 && ', '}<Link to={`${clientPath('okr', client)}?period=${p.id}`} className="text-coral hover:text-coral-dark">{okrPeriodLabel(p)}</Link></span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Movement */}
-                        <div>
-                          <h3 className="text-[11px] font-semibold text-gray-400 mb-2 inline-flex items-center gap-1">
-                            Pages that moved
-                            <Hint>Average position across each page's tracked keywords, compared with the previous review. Pages in priority hubs are flagged.</Hint>
-                          </h3>
-                          {r.improved.length === 0 && r.declined.length === 0 ? (
-                            <p className="text-xs text-gray-400 italic">Nothing to compare against the previous review yet.</p>
-                          ) : (
-                            <ul className="space-y-1">
-                              {[...r.improved, ...r.declined].slice(0, 12).map(m => (
-                                <li key={m.page.id} className="flex items-center gap-2 text-sm">
-                                  {m.isPriority && <Flag size={10} className="text-coral shrink-0" fill="currentColor" />}
-                                  <Link to={clientPath('sitemap', client)} className="text-charcoal hover:text-coral truncate">{m.page.name}</Link>
-                                  <span className="ml-auto flex items-center gap-2 shrink-0">
-                                    <PositionChip position={m.avgPosition} />
-                                    <ChangeIndicator change={m.change} />
-                                  </span>
-                                </li>
-                              ))}
-                              {r.improved.length + r.declined.length > 12 && (
-                                <li className="text-[11px] text-gray-400">… and {r.improved.length + r.declined.length - 12} more</li>
-                              )}
-                            </ul>
-                          )}
-                          {r.priorityHubs.length > 0 && (
-                            <div className="mt-2.5 pt-2.5 border-t border-gray-100 text-[11px] text-gray-500">
-                              <span className="inline-flex items-center gap-1"><Layers size={11} className="text-gray-400" /> Priority hubs:</span>{' '}
-                              {r.priorityHubs.map(h => h.name).join(', ')}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              )
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* SEO plan periods with no review to sit against */}
-      {unmatchedOkr.length > 0 && (
-        <div className="mt-8">
-          <h2 className="text-sm font-semibold text-charcoal mb-3 inline-flex items-center gap-1">
-            Other SEO plan periods
-            <Hint>Planned work whose months do not overlap any review version. Add a review covering those months to see what it moved.</Hint>
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            {unmatchedOkr.map(u => (
-              <Link
-                key={u.period.id}
-                to={`${clientPath('okr', client)}?period=${u.period.id}`}
-                className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs hover:border-coral transition-colors"
-              >
-                <span className="font-medium text-charcoal">{u.label}</span>
-                <span className="text-gray-500"> · {u.work.actioned}/{u.work.objectives} objectives · {u.work.tasks} tasks · {formatHours(u.work.hours)}</span>
-              </Link>
+                      <span className="truncate">{b.goal || b.label}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </div>
-      )}
-
-      {/* Nothing anywhere */}
-      {!overview.hasReviews && totals.objectives === 0 && (
-        <EmptyState
-          icon={TrendingUp}
-          title="Nothing recorded for this client yet"
-          description="Plan a period in the SEO plan and start a sitemap. Once a review version is added, this page shows what moved against the work done."
-        />
-      )}
-
-      {/* Running totals */}
-      {totals.objectives > 0 && (
-        <div className="mt-8 rounded-xl border border-gray-200 bg-white px-4 py-3 text-xs text-gray-500 flex flex-wrap gap-x-6 gap-y-1">
-          <span>All time: <b className="text-charcoal">{totals.objectives}</b> objectives planned, <b className="text-charcoal">{totals.actioned}</b> worked on</span>
-          <span><b className="text-charcoal">{totals.tasks}</b> tasks · <b className="text-charcoal">{formatHours(totals.hours)}</b> allocated</span>
-          {priorityHubCount > 0 && <span><b className="text-charcoal">{priorityHubCount}</b> priority hub{priorityHubCount === 1 ? '' : 's'} across {overview.priorityPageCount} pages</span>}
-        </div>
-      )}
-    </div>
+        {hidden > 0 && <p className="mt-3 text-xs text-ink-faint">{hidden} earlier period{hidden === 1 ? '' : 's'} before {monthIndexLabel(first)} not shown.</p>}
+      </div>
+    </Section>
   )
 }

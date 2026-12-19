@@ -141,32 +141,22 @@ pnpm preview     # Preview the production build locally
 
 ---
 
-## The Hub (Central Dashboard)
+## Clients (the home page)
 
-The hub is where users land after login. The sidebar lists every active client at the bottom: the client name opens their overview, the chevron expands their tools. On desktop the sidebar collapses to an icon rail (Collapse at its foot, remembered per browser, `hooks/useSidebarCollapsed.js`). New clients are added from the Clients list or the Sitemap Tool home (shared `NewClientModal`). Every client screen has the same tab row: Overview, SEO plan, Sitemap (`components/ClientTabs.jsx`, `lib/clientTools.js`).
-
-The hub shows platform-wide numbers pulled from both apps (`useHubStats`, which pages past Supabase's 1000-row cap):
-
-1. **Delivered** — tasks delivered (tasks inside objectives marked Working on it), active clients, pages improved
-2. **Latest reviews** — priority keywords improved, keywords improved, Search Console clicks and impressions with change, comparing each client's latest review to the one before
-3. **App launcher**
-
-Money and hour figures stay out of the hub; they live in the SEO plan where they are planned.
+There is no Hub any more: `/` opens the Clients list (`features/hub/Clients.jsx`), clients first, then prospects and past clients. The sidebar lists every active client at the bottom: the client name opens their Overview, the chevron expands their tools. On desktop the sidebar collapses to an icon rail (Collapse at its foot, remembered per browser, `hooks/useSidebarCollapsed.js`). New clients are added from the Clients list or the Sitemap Tool home (shared `NewClientModal`). Every client screen has the same tab row (`components/ClientTabs.jsx`, `lib/clientTools.js`).
 
 ### Client Overview (`/clients/:client`)
 
-The CEO view of one client: every sitemap review period side by side with clicks, impressions, average position across all tracked keywords and across priority keywords, the SEO plan's objectives and tasks whose months overlap that review, and the pages that moved underneath. Each period links into the SEO plan (`?period=`). Reviews and SEO plan periods are matched by overlapping dates, so the two line up without being locked together; periods with no counterpart still appear.
+The big picture of one client for the team, not day to day: the CEO numbers and the internal documentation. Built in `lib/clientSummary.js` (tested by `pnpm test:overview`) from what the other screens already keep; it writes nothing.
 
-Clicks are Search Console clicks, not GA4 sessions. "Tasks" counts tasks in objectives; objectives show those worked on of those planned, since tasks carry no individual completion flag.
+- **Where they're at:** stage, when they signed on (the Blueprint's journey), when planned work started, and the Blueprint's goal and summary
+- **The numbers:** retainer a month (each service's retainer from Edit client; a period's own retainer in the SEO plan or a plan wins), hours a month at $180, a year, and media budgets of the plans running
+- **What they're on and why:** one row per piece of ongoing work (SEO with AI search, then each plan's service): the Blueprint items behind it and their why, the period running now (month x of y, goal, tier, objectives), the latest result, its retainer and hours, the process doc and the way into the plan. Running Blueprint items with no plan are listed as projects
+- **Timeline:** every SEO plan and plan period on one month axis (two years at most), coloured by result, today marked
+- **What we could help with next:** the Blueprint's next moves, then Later items by impact
+- **Internal notes:** the latest from the Blueprint
 
-### Client View in Hub
-
-Each client card shows:
-
-- Client name and abbreviation
-- Monthly retainer
-- Which apps have data for this client (icon badges)
-- Quick links to jump into each app for that client
+Internal only: `overview` is in `INTERNAL_TABS`, and in Client view the page hands over to the Blueprint. Every period's numbers live on Results.
 
 ---
 
@@ -188,7 +178,7 @@ Formerly the OKR Planner. **Kept in step with the WordPress build** (`DistlDev/d
 - **Future tasks** tab: everything we might do for the client, grouped by template category. Search, collapse, drag between categories (which changes the category), pull into a period (moved, or kept as well), and send an objective back from a period with undo (`okr_future_objectives`, `okr_future_key_results`)
 - Objective templates for common SEO work (`/okr/templates`, in the sidebar); Add objective filters them by type with pills
 - Optional crosslink: an objective scoped to pages or a keyword group can name the sitemap pages it works on (`okr_objective_pages`), one page or a whole hub at a time. Entirely optional; clients with no sitemap are unaffected
-- Push to Monday creates subitems and posts each task's details and internal notes as an update; a retry sends only the tasks Monday refused
+- Push to Monday creates subitems and posts each task's details and internal notes as an update; a retry sends only the tasks Monday refused, and tasks already under the client on Monday are skipped
 - **Client view**: one switch in the header for the whole app (remembered per browser). Every client screen shows what the client sees: the SEO plan becomes a report (the goal, the Sitemap review that overlaps the period with clicks, times seen on Google, average ranking and the pages that moved, then the objectives and tasks), and the Sitemap goes read only: the latest version's tree or table and Keyword Research, with no review cadence, import, export, versions, URL Architecture or Templates, and a page panel with nothing to edit
 
 **Status:** Connected to Supabase (migrations 020 and 021 add Future tasks and the plain-English library wording)
@@ -226,12 +216,13 @@ Everything the WordPress build (`DistlDev/distl-app-wp`) had now lives here, its
 
 - **Blueprint** (`features/blueprint/`, `hooks/useBlueprint.js`, `lib/blueprint.js`): one board per client and prospect at `/clients/:client/blueprint`, with snapshots, the journey log, notes, client view and Export PDF. **Blueprint library** at `/blueprint/library` (`lib/blueprintLibrary.js` is the shipped library and starting points)
 - **Plans** (`features/planner/`, `hooks/useServicePlans.js`, `lib/servicePlanner.js`): Google Ads and Paid social at `/paid-media/:client/:service`, Organic social at `/social/:client`, Email at `/email/:client`. A plan tab shows when the service is running on the Blueprint, the client has a retainer for it, or a plan exists. Each service has its own switch (`plan_google_ads` …)
+- **Plan hours and Push to Monday** (`lib/planTasks.js`, `features/planner/components/PlanHours.jsx`): every plan has the SEO plan's retainer to hours maths ($180/hr, ad hoc 10%, account management 5%, per plan) with the AM / specialist split from the DM Client Health Check (30 / 70, Email all AM), and a Tasks and hours list (internal only, in `service_plans.settings.tasks`, each task linked to a campaign, channel or flow or to Account work, with a frequency). Push to Monday sends them to the service's board (`api/monday/_lib/boards.js`): Google Ads - Ongoing Campaigns, Paid Media - Ongoing Campaigns, Organic Socials - Ongoing Clients, Email Direct Marketing (EDM) - Ongoing Clients. One-off tasks spread across the period, recurring ones span it with their frequency set. Every push (the SEO plan's too) skips tasks already under the client on Monday. Shared `components/MondayPushModal.jsx`
 - **Results** (`features/hub/Results.jsx`, `lib/results.js`): `/clients/:client/results`, every service's periods in one place
 - **Settings** (`/settings`, `features/settings/PlatformSettings.jsx`, `lib/optionLists.js`): the editable lists and wording. Saved in `platform_settings` (admins only by RLS), loaded in `main.jsx` before the app imports (`lib/platformSettings.js`), because each module lays them over its defaults on import (`resolveList`). Sitemap statuses and review cadences, Blueprint services, columns, statuses, client stages and the plan lists all read from it
 - **Client stages**: `clients.stage` is prospect, active or past; `is_active` follows it
 - **Example client** (`lib/exampleClient.js`, `clients.is_example`): Saltbrook Homes, made up, above Clients in the sidebar and out of every list and count. Admins can put it back as shipped from the line above its tabs (`lib/exampleReset.js`)
 - **Uploads** (Blueprint and plan visuals) go to the public Supabase Storage bucket `attachments` (`lib/storage.js`); rows keep `storage_path`
-- **Tests**: `pnpm test` runs the sitemap tests plus the Blueprint, plans, routes, Results and Example checks (`scripts/*.test.mjs`)
+- **Tests**: `pnpm test` runs the sitemap tests plus the Blueprint, plans, routes, Results, Example and plan hours / Monday checks (`scripts/*.test.mjs`)
 
 ### Future App Ideas
 
@@ -301,6 +292,7 @@ wp_archive (table_name, rows jsonb)   -- every WordPress table as exported on th
 - Team members only (no client logins — we present to clients)
 - All apps share the same auth session
 - **Team access** (`/admin/access`, admins only, `features/admin/TeamAccess.jsx`): one switch per feature per person. `team_members` is keyed by login email (`role` admin or member, `features` jsonb of the person's own switches, `last_seen_at`); `platform_features` holds the Everyone switch per feature. Admins see everything. Anyone else gets their own switch if set, else Everyone, which starts on, or off for a feature marked `beta`. Every new login gets a member row (trigger on `auth.users`). Migration 025
+- **Team view** (admins only, switch in the header next to Client view): draws the whole UI as the team sees it, the Everyone switches, or as one member picked from the coral strip under the header, so Jack can check access or present without logging in as someone else. UI only: the admin's own database access is unchanged. Remembered per browser (`distl.viewAs`), handled in `hooks/useAccess.jsx` (`realIsAdmin` is the signed-in person's own role, `isAdmin` and `can` follow the view)
 - **The features list is `src/lib/features.js`.** A new feature or app goes in there; build it with `beta: true` so it ships hidden and Jack switches it on for testers in Team access, then for Everyone. In the UI use `useAccess().can(key)` or `<Feature name="key">` (`hooks/useAccess.jsx`), and `<Gate feature="key">` on its route in `App.jsx`. For a beta app's tables, `has_feature('key')` in the RLS policy locks the data too (switches alone only hide the UI)
 - **The API functions check the session.** Call them with `apiFetch` (`lib/apiFetch.js`), which sends the Supabase access token; each function starts with `requireUser` or `requireAdmin` (`api/_lib/auth.js`). `api/admin/invite.js` emails a Supabase invite (admins only)
 
@@ -324,9 +316,9 @@ wp_archive (table_name, rows jsonb)   -- every WordPress table as exported on th
 ## URL Structure
 
 ```
-/                     # Hub (dashboard)
+/                     # Redirects to /clients
 /clients              # All clients list
-/clients/:client      # Client overview (what we did vs what moved)
+/clients/:client      # Client overview (the big picture: services and why, retainers, now, results)
 /okr                  # Redirects to /clients: the SEO plan is reached from the client
 /okr/templates        # Objective templates
 /okr/:client          # SEO plan for a client (?period=<id> opens one period)
@@ -362,7 +354,7 @@ wp_archive (table_name, rows jsonb)   -- every WordPress table as exported on th
 
 - [x] SEO plan (formerly OKR Planner) — connected to Supabase, in step with the WordPress build
 - [x] Security — Auth gate, RLS policies, security headers
-- [ ] Hub — Basic dashboard exists, needs work
+- [x] Hub — removed; Clients is the home page and each client's Overview is the big picture
 - [x] Sitemap Tool — Built (SEO Foundations sitemap, keyword clusters, reviews, WordPress export)
 - [x] Team access — Jack is admin; per-person and Everyone switches for each feature, beta features start hidden
 - [ ] Full authentication — Login works, needs polish

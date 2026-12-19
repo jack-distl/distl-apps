@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { LayoutDashboard, LayoutTemplate, Map, ShieldCheck, Users, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Compass, SlidersHorizontal } from 'lucide-react'
+import { LayoutTemplate, Map, ShieldCheck, Users, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Compass, SlidersHorizontal } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
@@ -12,7 +12,6 @@ import { clientTabs, activeTab } from '../lib/clientTools'
 import { clientStage, isExample, EXAMPLE_LABEL, EXAMPLE_LINE } from '../lib/blueprint'
 
 const navItems = [
-  { label: 'Hub', href: '/', icon: LayoutDashboard },
   { label: 'Sitemap Tool', href: '/sitemap', icon: Map, feature: 'sitemap' },
   // The SEO plan lives on each client (Clients, then its tab); its shared
   // objective templates are edited here.

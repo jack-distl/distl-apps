@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { UndoToast } from '../../components/UndoToast'
 import { ClientEditModal } from '../../components/ClientEditModal'
-import { MondayPushModal } from './components/MondayPushModal'
+import { MondayPushModal } from '../../components/MondayPushModal'
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs'
 import { Badge } from '../../components/ui/badge'
 import {
@@ -132,7 +132,6 @@ export default function OkrPlanner() {
   // objectives then use the free-text scope detail alone.
   const [sitemapPages, setSitemapPages] = useState(null)
   const [linkingObjectiveId, setLinkingObjectiveId] = useState(null)
-  const [pushedPeriodIds, setPushedPeriodIds] = useState(() => new Set())
   // Future tasks tab: the Add objective modal (null = closed; category may be
   // null for "no preset") and the Add task modal's objective.
   const [futureAdd, setFutureAdd] = useState(null)
@@ -669,16 +668,9 @@ export default function OkrPlanner() {
 
   const openMondayPush = useCallback(() => {
     if (!currentPeriod) return
-    // Duplicate-push guard: Monday subitems aren't idempotent, so warn if this
-    // period was already pushed in the current session.
-    if (pushedPeriodIds.has(currentPeriod.id)) {
-      const again = window.confirm(
-        'This period was already pushed to Monday in this session. Pushing again will create duplicate subitems. Continue?'
-      )
-      if (!again) return
-    }
+    // No duplicate guard needed here: the push skips tasks already under the client on Monday.
     setShowMondayPush(true)
-  }, [currentPeriod, pushedPeriodIds])
+  }, [currentPeriod])
 
   // ─── Guard: client list still loading (the URL names the client) ──
 
@@ -1575,7 +1567,6 @@ export default function OkrPlanner() {
         onClose={() => setShowMondayPush(false)}
         client={client}
         currentPeriod={currentPeriod}
-        onPushed={periodId => setPushedPeriodIds(prev => new Set(prev).add(periodId))}
       />
 
 

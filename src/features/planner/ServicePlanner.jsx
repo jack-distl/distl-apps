@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Plus, Trash2, Loader2, Check, Circle, AlertTriangle, X, Copy } from 'lucide-react'
+import { ArrowLeft, Plus, Trash2, Loader2, Check, Circle, AlertTriangle, X, Copy, Upload } from 'lucide-react'
 import { ClientTabs, ClientToolbar } from '../../components/ClientTabs'
 import { PeriodPills, periodOrder } from '../../components/PeriodPills'
 import { UndoToast } from '../../components/UndoToast'
@@ -15,11 +15,24 @@ import {
 } from '../../lib/servicePlanner'
 import { clientPath } from '../../lib/clientRoutes'
 import PlanClientView from './PlanClientView'
-import { buildExamplePlan, withGoal } from '../../lib/planExamples'
+import { buildExamplePlan, isExamplePlan, withGoal } from '../../lib/planExamples'
 import {
   Panel, Field, MetricsEditor, ItemsEditor, LogEditor, ResultPicker, CommercialsRow, VisualsEditor, inputCls, smallInputCls,
 } from './components/PlanEditorParts'
 import { cn } from '../../lib/utils'
+import { MondayPushModal } from '../../components/MondayPushModal'
+import { useAccess } from '../../hooks/useAccess'
+import { isExample } from '../../lib/blueprint'
+import { planHours, buildPlanMondayTasks } from '../../lib/planTasks'
+import { HoursPanel, TasksEditor } from './components/PlanHours'
+
+// The Monday board each plan pushes to (api/monday/_lib/boards.js has the ids).
+const MONDAY_BOARD_LABELS = {
+  google_ads: 'Google Ads - Ongoing Campaigns',
+  paid_social: 'Paid Media - Ongoing Campaigns',
+  organic_social: 'Organic Socials - Ongoing Clients',
+  email: 'Email Direct Marketing (EDM) - Ongoing Clients',
+}
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
@@ -55,6 +68,8 @@ export default function ServicePlanner({ appId }) {
   // Client view shows shared periods only. It keeps its own selection, so
   // peeking at it never moves the period being edited.
   const [clientPlanId, setClientPlanId] = useState(null)
+  const [showMondayPush, setShowMondayPush] = useState(false)
+  const { can } = useAccess()
 
   // The first period, or the one the link names (?period=<id>, from Results).
   const [searchParams] = useSearchParams()
@@ -176,6 +191,11 @@ export default function ServicePlanner({ appId }) {
 
   const suggested = useMemo(() => (current ? suggestResult(current) : 'pending'), [current])
 
+  // The retainer to hours maths, as on the SEO plan, and the tasks for Monday.
+  const hours = useMemo(() => (current && service ? planHours(current, service, clientRetainer) : null), [current, service, clientRetainer])
+  const mondayTasks = useMemo(() => (current && service ? buildPlanMondayTasks(current, service, client?.abbreviation) : []), [current, service, client])
+  const setPlanSetting = useCallback((key, value) => updatePlan(p => ({ settings: { ...(p.settings || {}), [key]: value } })), [updatePlan])
+
   // ─── Guards ────────────────────────────────────────────────
   if (!app || !service) return <p className="text-ink-soft py-20 text-center">Unknown planner.</p>
   if (!client && !clientsLoading && clients.length) {
@@ -202,6 +222,7 @@ export default function ServicePlanner({ appId }) {
     )
   }
 
+  const example = current ? isExamplePlan(current) : false
   const clientPlan = isClientView ? (visiblePlans.find(p => p.id === clientPlanId) || visiblePlans.find(p => p.id === selectedId) || visiblePlans[0] || null) : null
 
   return (
@@ -236,6 +257,17 @@ export default function ServicePlanner({ appId }) {
           </h1>
         </div>
         <div className="flex items-center gap-4">
+          {/* The Example client and example plans are made up: nothing of them goes to Monday. */}
+          {current && can('monday_push') && !isExample(client) && !example && (
+            <button
+              onClick={() => setShowMondayPush(true)}
+              disabled={!mondayTasks.length}
+              title={mondayTasks.length ? `Create this period's tasks on the ${service.label} board in Monday` : 'Add tasks under Tasks and hours first'}
+              className="inline-flex items-center gap-1.5 h-9 px-4 text-sm font-medium rounded-full bg-ink text-white hover:bg-ink/80 transition-colors disabled:opacity-40 disabled:hover:bg-ink"
+            >
+              <Upload size={16} /> Push to Monday
+            </button>
+          )}
         </div>
       </div>
       </ClientToolbar>
@@ -334,6 +366,8 @@ export default function ServicePlanner({ appId }) {
                 </div>
               </Panel>
 
+              <HoursPanel calc={hours} onSetting={setPlanSetting} />
+
               <MetricsEditor
                 service={service}
                 metrics={current.metrics}
@@ -350,6 +384,8 @@ export default function ServicePlanner({ appId }) {
                   onRemove={id => removeWithUndo('items', id, `${kindConfig.label} removed`)}
                 />
               ))}
+
+              <TasksEditor service={service} plan={current} onChange={tasks => setPlanSetting('tasks', tasks)} />
 
               <VisualsEditor
                 attachments={current.attachments || []}
@@ -381,6 +417,20 @@ export default function ServicePlanner({ appId }) {
           plans={plans}
           onClose={() => setShowNew(false)}
           onCreate={addPlan}
+        />
+      )}
+
+      {current && (
+        <MondayPushModal
+          open={showMondayPush}
+          onClose={() => setShowMondayPush(false)}
+          client={client}
+          currentPeriod={current}
+          service={service.id}
+          tasks={mondayTasks}
+          boardLabel={MONDAY_BOARD_LABELS[service.id]}
+          groupNoun={null}
+          specialistLabel={`${service.label} specialist`}
         />
       )}
 
@@ -421,7 +471,7 @@ function NewPlanModal({ service, plans, onClose, onCreate }) {
     else onCreate(createBlankPlan(service.id, { startMonth, startYear }))
   }
   const rolled = latest ? rolloverPlan(latest) : null
-  const carried = ['the strategy', 'the commercials and settings', keepItems && 'the structure', keepMetrics && 'the targets (without actuals)'].filter(Boolean)
+  const carried = ['the strategy', 'the commercials and settings', 'the tasks and hours', keepItems && 'the structure', keepMetrics && 'the targets (without actuals)'].filter(Boolean)
   const fresh = ['the goal', !keepItems && 'the structure', !keepMetrics && 'the targets', 'the notes', 'the result', 'the summary'].filter(Boolean)
 
   return (
