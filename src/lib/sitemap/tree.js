@@ -5,13 +5,15 @@
 // Functional pages render in their own column and export last.
 
 import { slugify } from './csv.js'
+import { resolveList } from '../optionLists.js'
 
-export const STATUS_META = {
-  keep: { label: 'Keep', description: 'Existing page, has SEO opportunity' },
-  add: { label: 'Add', description: 'New page under existing parent' },
-  opportunity: { label: 'Opportunity', description: 'Net-new, for discussion' },
-  functional: { label: 'Functional', description: 'No keyword focus' },
-}
+// Keys match sitemap_pages.status; the words are editable in Settings.
+export const STATUS_META = Object.fromEntries(resolveList('sitemap.statuses', [
+  { key: 'keep', label: 'Keep', description: 'An existing page we keep and improve' },
+  { key: 'add', label: 'Add', description: 'A new page we are adding' },
+  { key: 'opportunity', label: 'Opportunity', description: 'A possible new page, to discuss' },
+  { key: 'functional', label: 'Functional', description: 'A page people need, like About or Contact, with no search to target' },
+]).map(({ key, ...m }) => [key, m]))
 
 export const STATUSES = Object.keys(STATUS_META)
 

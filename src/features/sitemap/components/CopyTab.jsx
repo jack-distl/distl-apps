@@ -124,7 +124,7 @@ function PageKeywords({ page, allCopy }) {
   }
   return (
     <div className="mt-3 rounded-lg border border-gray-200 bg-white p-3">
-      <div className="mb-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+      <div className="mb-1.5 flex items-center justify-between text-[10px] font-semibold text-gray-400">
         <span>Keywords for this page</span><span className="font-normal normal-case tracking-normal">volume /mo · used in copy</span>
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -154,7 +154,7 @@ function CopyPanel({ sitemap, page, hierarchy, onClose, onConfirm, onJumpTemplat
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 16 }}
       transition={{ duration: 0.18 }}
-      className="w-[32rem] shrink-0 rounded-xl border border-gray-200 bg-cream shadow-sm p-5 self-start sticky top-6 max-h-[calc(100vh-6rem)] overflow-y-auto"
+      className="w-[32rem] shrink-0 rounded-xl border border-gray-200 bg-cream shadow-sm p-5 self-start sticky top-[calc(5rem+var(--client-band,0px))] max-h-[calc(100vh-7rem-var(--client-band,0px))] overflow-y-auto"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -184,7 +184,7 @@ function CopyPanel({ sitemap, page, hierarchy, onClose, onConfirm, onJumpTemplat
 
       {!stats.template || !stats.sections.length ? (
         <div className="mt-4 rounded-lg border-2 border-dashed border-gray-200 px-4 py-10 text-center">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-300">Page wireframe will be added here</p>
+          <p className="text-[11px] font-semibold text-gray-300">Page wireframe will be added here</p>
           <p className="mt-1 text-xs text-gray-400">Give this page a template in the Sitemap tab, then write its copy here.</p>
         </div>
       ) : (
@@ -254,7 +254,7 @@ export function CopyTab({ sitemap, selectedPageId, onSelectPage, onJumpTemplate,
               })}
               {functional.filter(show).length > 0 && (
                 <div className="w-64 shrink-0 ml-2 pl-4 border-l border-dashed border-gray-300">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-2">Functional</div>
+                  <div className="text-[10px] font-semibold text-gray-400 mb-2">Functional</div>
                   <div className="space-y-2">{functional.filter(show).map(card)}</div>
                 </div>
               )}

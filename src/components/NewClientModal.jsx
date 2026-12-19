@@ -15,37 +15,50 @@ export function generateAbbreviation(name) {
     .slice(0, 5)
 }
 
+const STAGE_OPTIONS = [
+  { id: 'active', label: 'Client', help: 'A signed client: their Blueprint, plus the plans and tools for the work they have with us.' },
+  { id: 'prospect', label: 'Prospect', help: 'Being pitched. Gets a Blueprint; stays out of the client list until you move them across.' },
+]
+
 /**
- * Add a client. Used from the Clients list and the Sitemap Tool home.
- * `addClient` comes from useClients; `onAdded(client, seoRetainer)` fires
- * after the client (and its SEO retainer, when set) is saved.
+ * Add a client or a prospect, from the Clients page. `addClient` comes from
+ * useClients; `onAdded(client, seoRetainer)` fires after the client (and its
+ * SEO retainer, when set) is saved. The abbreviation is made from the name;
+ * change it later in Edit client if it needs to be different.
  */
-export function NewClientModal({ open, onClose, addClient, onAdded }) {
+export function NewClientModal({ open, onClose, addClient, onAdded, initialStage = 'active', allowStage = true }) {
   const [name, setName] = useState('')
   const [abbreviation, setAbbreviation] = useState('')
-  const [seoRetainer, setSeoRetainer] = useState(3600)
-  const [abbrevEdited, setAbbrevEdited] = useState(false)
+  const [stage, setStage] = useState(initialStage)
+  const [seoRetainer, setSeoRetainer] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const [openedWith, setOpenedWith] = useState(initialStage)
+
+  // Follow the caller's default when the modal is reopened for a different purpose
+  if (open && openedWith !== initialStage) { setOpenedWith(initialStage); setStage(initialStage) }
 
   function reset() {
-    setName(''); setAbbreviation(''); setSeoRetainer(3600); setAbbrevEdited(false); setSaving(false); setError(null)
+    setName(''); setAbbreviation(''); setSeoRetainer(''); setSaving(false); setError(null); setStage(initialStage)
   }
   function close() { onClose(); reset() }
 
   function handleNameChange(value) {
     setName(value)
-    if (!abbrevEdited) setAbbreviation(generateAbbreviation(value))
+    setAbbreviation(generateAbbreviation(value))
   }
+
+  const isProspect = stage === 'prospect'
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (!name.trim() || !abbreviation.trim()) return
+    if (!name.trim()) return
     setSaving(true)
     setError(null)
     try {
-      const client = await addClient({ name: name.trim(), abbreviation: abbreviation.trim().toUpperCase(), monthly_retainer: 0 })
-      const amount = Number(seoRetainer) || 0
+      const abbr = (abbreviation.trim() || generateAbbreviation(name.trim()) || name.trim().slice(0, 3)).toUpperCase().slice(0, 5)
+      const client = await addClient({ name: name.trim(), abbreviation: abbr, stage })
+      const amount = isProspect ? 0 : Number(seoRetainer) || 0
       if (client && amount > 0 && supabase) {
         await supabase.from('client_retainers').upsert(
           { client_id: client.id, service_type: 'seo', monthly_amount: amount },
@@ -61,38 +74,44 @@ export function NewClientModal({ open, onClose, addClient, onAdded }) {
   }
 
   return (
-    <Modal open={open} onClose={close} title="New Client">
+    <Modal open={open} onClose={close} title={isProspect ? 'Add a prospect' : 'Add a client'}>
       <form onSubmit={handleSubmit} className="space-y-4">
-        {error && <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">{error}</div>}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Client Name</label>
-          <Input type="text" value={name} onChange={e => handleNameChange(e.target.value)} placeholder="e.g. Swan River Brewing" required autoFocus />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Abbreviation</label>
-          <Input
-            type="text"
-            value={abbreviation}
-            onChange={e => { setAbbreviation(e.target.value.toUpperCase().slice(0, 5)); setAbbrevEdited(true) }}
-            placeholder="e.g. SRB"
-            maxLength={5}
-            className="uppercase"
-            required
-          />
-          <p className="text-xs text-gray-400 mt-1">2-5 characters, auto-generated from name</p>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">SEO Retainer</label>
-          <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>
-            <Input type="number" value={seoRetainer} onChange={e => setSeoRetainer(e.target.value)} min={0} className="pl-7" required />
+        {error && <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl">{error}</div>}
+        {allowStage && (
+          <div>
+            <div className="inline-flex h-10 items-center rounded-full border border-sage-line bg-white p-1">
+              {STAGE_OPTIONS.map(o => (
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => setStage(o.id)}
+                  className={`inline-flex h-8 items-center rounded-full px-4 text-sm font-medium transition-colors ${stage === o.id ? 'bg-ink text-white' : 'text-ink-soft hover:text-ink'}`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-ink-faint">{STAGE_OPTIONS.find(o => o.id === stage)?.help}</p>
           </div>
-          <p className="text-xs text-gray-400 mt-1">~{Math.round(Number(seoRetainer) / HOURLY_RATE)} hours at ${HOURLY_RATE}/hr. Leave at 0 if there is no SEO retainer.</p>
+        )}
+        <div>
+          <label className="block text-sm font-medium text-ink mb-1">{isProspect ? 'Business name' : 'Client name'}</label>
+          <Input id="new-client-name" type="text" value={name} onChange={e => handleNameChange(e.target.value)} placeholder="e.g. Swan River Brewing" required autoFocus />
         </div>
+        {!isProspect && (
+          <div>
+            <label htmlFor="new-client-seo" className="block text-sm font-medium text-ink mb-1">SEO retainer <span className="font-normal text-ink-faint">(optional)</span></label>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-faint">$</span>
+              <Input id="new-client-seo" type="number" value={seoRetainer} onChange={e => setSeoRetainer(e.target.value)} min={0} placeholder="Per month" className="pl-7" />
+            </div>
+            <p className="text-xs text-ink-faint mt-1">{Number(seoRetainer) > 0 ? `About ${Math.round(Number(seoRetainer) / HOURLY_RATE)} hours a month at $${HOURLY_RATE}/hr. ` : ''}Other retainers go in Edit client.</p>
+          </div>
+        )}
         <div className="flex gap-3 pt-2">
           <Button type="button" variant="outline" className="flex-1" onClick={close}>Cancel</Button>
-          <Button type="submit" className="flex-1" disabled={saving || !name.trim() || !abbreviation.trim()}>
-            {saving ? 'Adding...' : 'Add Client'}
+          <Button type="submit" className="flex-1" disabled={saving || !name.trim()}>
+            {saving ? 'Adding...' : isProspect ? 'Add prospect' : 'Add client'}
           </Button>
         </div>
       </form>

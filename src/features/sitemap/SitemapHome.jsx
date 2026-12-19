@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { isExample } from '../../lib/blueprint'
 import { useNavigate } from 'react-router-dom'
 import { Search, Map as MapIcon, ArrowRight, Plus, Sparkles } from 'lucide-react'
 import { motion } from 'framer-motion'
@@ -29,7 +30,7 @@ export default function SitemapHome() {
   if (loading) return <div className="max-w-5xl flex items-center justify-center py-20"><LoadingSpinner /></div>
 
   const q = search.trim().toLowerCase()
-  const active = clients.filter(c => c.is_active)
+  const active = clients.filter(c => c.is_active && !isExample(c))
   const filtered = q ? active.filter(c => c.name.toLowerCase().includes(q) || (c.abbreviation || '').toLowerCase().includes(q)) : active
 
   return (

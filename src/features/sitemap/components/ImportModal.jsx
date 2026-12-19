@@ -12,6 +12,7 @@ import { parseSitemapXml, looksLikeSitemapXml } from '@/lib/sitemap/sitemapXml'
 import { pathSections, urlsToSitemapRows, originFromInput } from '@/lib/sitemap/discovery'
 import { buildLandingPlan, diffLanding, planOperations } from '@/lib/sitemap/landing'
 import { cn } from '@/lib/utils'
+import { apiFetch } from '@/lib/apiFetch'
 
 const FIELD_LABELS = { name: 'Name', status: 'Status', title_tag: 'Title tag', meta_description: 'Meta description', h1: 'H1', post_type: 'Post type', template_id: 'Template' }
 
@@ -68,7 +69,7 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
     setError(null)
     setFetching(true)
     try {
-      const res = await window.fetch(`/api/sitemap/fetch?url=${encodeURIComponent(site.trim())}`)
+      const res = await apiFetch(`/api/sitemap/fetch?url=${encodeURIComponent(site.trim())}`)
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error || `Could not fetch the sitemap (${res.status})`)
       if (!data.urls?.length) throw new Error('The sitemap was found but contained no URLs')
@@ -194,7 +195,7 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
                           <span className="text-gray-400 shrink-0">{kept}{kept !== s.count ? ` of ${s.count}` : ''} page{s.count === 1 ? '' : 's'}</span>
                         </label>
                         {s.key !== '' && !excluded.has(s.key) && (
-                          <label className={cn('flex items-center gap-1 text-[10px] uppercase tracking-wider cursor-pointer shrink-0', postSections.has(s.key) ? 'text-charcoal' : 'text-gray-400')}>
+                          <label className={cn('flex items-center gap-1 text-[10px] cursor-pointer shrink-0', postSections.has(s.key) ? 'text-charcoal' : 'text-gray-400')}>
                             <input type="checkbox" checked={postSections.has(s.key)} onChange={() => toggle(setPostSections, s.key)} className="accent-[#E8806A]" /> posts
                           </label>
                         )}

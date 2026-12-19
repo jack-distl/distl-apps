@@ -23,7 +23,7 @@ export function TemplateBuilder({ sitemap, page, onSave }) {
   if (!open) {
     return (
       <div className="rounded-lg border-2 border-dashed border-gray-200 px-4 py-6 text-center">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-300">Page wireframe will be added here</p>
+        <p className="text-[11px] font-semibold text-gray-300">Page wireframe will be added here</p>
         <p className="mt-1 text-xs text-gray-400">Choose a template above, or build one for this page.</p>
         <Button size="sm" variant="secondary" className="mt-3" onClick={() => { setName(`${page.name} template`); setOpen(true) }}>
           <LayoutTemplate size={14} className="mr-1.5" /> Build a template here

@@ -10,7 +10,7 @@ function SortHead({ label, col, sort, onSort, align = 'right' }) {
   const active = sort.col === col
   return (
     <th className={cn('font-semibold pb-1.5 select-none', align === 'right' ? 'text-right' : 'text-left')}>
-      <button type="button" onClick={() => onSort(col)} className={cn('inline-flex items-center gap-0.5 uppercase tracking-wider hover:text-charcoal', active && 'text-charcoal')} title={`Sort by ${label.toLowerCase()}`}>
+      <button type="button" onClick={() => onSort(col)} className={cn('inline-flex items-center gap-0.5 hover:text-charcoal', active && 'text-charcoal')} title={`Sort by ${label.toLowerCase()}`}>
         {label}
         {active ? (sort.dir === 'asc' ? <ArrowUp size={10} /> : <ArrowDown size={10} />) : null}
       </button>
@@ -64,9 +64,9 @@ export function KeywordTable({ sitemap, version, page, onAdd, onUpdate, onSetPri
     <div>
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-[10px] uppercase tracking-wider text-gray-400">
+          <tr className="text-[10px] text-gray-400">
             <th className="pl-6 text-left font-semibold pb-1.5">
-              <button type="button" onClick={() => toggleSort('keyword')} className={cn('inline-flex items-center gap-0.5 uppercase tracking-wider hover:text-charcoal', sort.col === 'keyword' && 'text-charcoal')} title="Sort by keyword">
+              <button type="button" onClick={() => toggleSort('keyword')} className={cn('inline-flex items-center gap-0.5 hover:text-charcoal', sort.col === 'keyword' && 'text-charcoal')} title="Sort by keyword">
                 Keyword {sort.col === 'keyword' ? (sort.dir === 'asc' ? <ArrowUp size={10} /> : <ArrowDown size={10} />) : null}
               </button>
             </th>

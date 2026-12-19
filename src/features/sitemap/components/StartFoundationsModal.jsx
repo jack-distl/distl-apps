@@ -83,7 +83,7 @@ export function StartFoundationsModal({ open, onClose, clients, summaries, addCl
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Abbreviation</label>
-              <Input value={abbreviation} onChange={e => { setAbbreviation(e.target.value.toUpperCase().slice(0, 5)); setAbbrevEdited(true) }} placeholder="e.g. HL" maxLength={5} className="uppercase" />
+              <Input value={abbreviation} onChange={e => { setAbbreviation(e.target.value.toUpperCase().slice(0, 5)); setAbbrevEdited(true) }} placeholder="e.g. HL" maxLength={5} className="" />
               <p className="text-xs text-gray-400 mt-1">No retainer is set up here. Add one later from the client's card if they move to ongoing SEO.</p>
             </div>
           </>

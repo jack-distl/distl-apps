@@ -1,4 +1,5 @@
 import { Target, Map as MapIcon, Users, ArrowRight, TrendingUp, CheckCircle2, Flag, FileText } from 'lucide-react'
+import { isExample } from '../../lib/blueprint'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { LoadingSpinner, Hint } from '../../components'
@@ -35,7 +36,7 @@ function StatCard({ icon: Icon, label, value, sub, hint, accent = false }) {
 
 export default function Dashboard() {
   const { clients, loading } = useClients()
-  const activeClients = clients.filter(c => c.is_active)
+  const activeClients = clients.filter(c => c.is_active && !isExample(c))
   const { stats, loading: statsLoading } = useHubStats(activeClients)
 
   if (loading) {

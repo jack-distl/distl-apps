@@ -33,23 +33,21 @@ export function useClients() {
     setLoading(false)
   }
 
-  async function addClient({ name, abbreviation, monthly_retainer }) {
+  // `stage` is prospect | active | past. is_active follows it, so every
+  // "active clients" filter in the app keeps working unchanged.
+  async function addClient({ name, abbreviation, stage = 'active' }) {
+    const row = { name, abbreviation, stage, is_active: stage === 'active' }
     if (!supabase) {
-      // Local fallback — no persistence
-      const newClient = {
-        id: crypto.randomUUID(),
-        name,
-        abbreviation,
-        monthly_retainer,
-        is_active: true,
-      }
+      // Local fallback: kept in the mock list for the session
+      const newClient = { id: crypto.randomUUID(), ...row }
+      mockClients.push(newClient)
       setClients(prev => [...prev, newClient])
       return newClient
     }
 
     const { data, error } = await supabase
       .from('clients')
-      .insert({ name, abbreviation, monthly_retainer, is_active: true })
+      .insert(row)
       .select()
       .single()
 
@@ -60,6 +58,8 @@ export function useClients() {
 
   async function updateClient(id, fields) {
     if (!supabase) {
+      const m = mockClients.find(c => c.id === id)
+      if (m) Object.assign(m, fields)
       setClients(prev => prev.map(c => c.id === id ? { ...c, ...fields } : c))
       return
     }

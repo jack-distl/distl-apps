@@ -44,7 +44,7 @@ export function PageCard({ sitemap, version, page, selected, onSelect, className
         </div>
         <div className="flex items-center gap-1 shrink-0">
           {isReview
-            ? (showPerf && perf.primary ? <PositionChip position={perf.position} /> : <span className="text-[10px] uppercase tracking-wider text-gray-300 pt-0.5">{showPerf ? 'no keyword' : 'no data'}</span>)
+            ? (showPerf && perf.primary ? <PositionChip position={perf.position} /> : <span className="text-[10px] text-gray-300 pt-0.5">{showPerf ? 'no keyword' : 'no data'}</span>)
             : <StatusChip status={page.status} />}
           {onToggleCollapse && (
             <button

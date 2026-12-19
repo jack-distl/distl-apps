@@ -1,38 +1,92 @@
-import { useState } from 'react'
-import { LayoutDashboard, Target, LayoutTemplate, Map, Settings, Users, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { LayoutDashboard, LayoutTemplate, Map, ShieldCheck, Users, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Compass, SlidersHorizontal } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { Separator } from './ui/separator'
 import { useClients } from '../hooks/useClients'
-import { clientPath, findClientByRef } from '../lib/clientRoutes'
+import { findClientByRef } from '../lib/clientRoutes'
+import { useAccess } from '../hooks/useAccess'
+import { useActiveServices } from '../hooks/useActiveServices'
+import { clientTabs, activeTab } from '../lib/clientTools'
+import { clientStage, isExample, EXAMPLE_LABEL, EXAMPLE_LINE } from '../lib/blueprint'
 
 const navItems = [
   { label: 'Hub', href: '/', icon: LayoutDashboard },
-  { label: 'Sitemap Tool', href: '/sitemap', icon: Map },
+  { label: 'Sitemap Tool', href: '/sitemap', icon: Map, feature: 'sitemap' },
   // The SEO plan lives on each client (Clients, then its tab); its shared
   // objective templates are edited here.
-  { label: 'Objective templates', href: '/okr/templates', icon: LayoutTemplate },
-  { label: 'Settings', href: '/settings', icon: Settings, disabled: true },
+  { label: 'Objective templates', href: '/okr/templates', icon: LayoutTemplate, feature: 'objective_templates' },
+  { label: 'Blueprint library', href: '/blueprint/library', icon: Compass, feature: 'blueprint_library' },
+  { label: 'Settings', href: '/settings', icon: SlidersHorizontal, feature: 'settings' },
+  // Admins only: who sees which features
+  { label: 'Team access', href: '/admin/access', icon: ShieldCheck, adminOnly: true },
 ]
 
 function isMatch(href, pathname) {
   return pathname === href || (href !== '/' && pathname.startsWith(href + '/'))
 }
 
-// Per-client services linked from the sidebar client list
-const CLIENT_SERVICES = [
-  { label: 'SEO plan', href: c => clientPath('okr', c), icon: Target },
-  { label: 'Sitemap', href: c => clientPath('sitemap', c), icon: Map },
-]
+const CLIENT_PATH = /^\/(?:okr|sitemap|clients|paid-media|social|email|blueprint)\/([^/]+)/
+const byName = (a, b) => a.name.localeCompare(b.name)
+
+/** One client, its tabs a chevron away. */
+function ClientRow({ client: c, open, current, pathname, tabsFor, onToggle, onClose }) {
+  const tabs = tabsFor(c)
+  const on = current ? activeTab(tabs, pathname) : null
+  return (
+    <li>
+      <div className={cn('flex items-center rounded-md transition-colors', current ? 'text-white' : 'text-white/50 hover:bg-white/5')}>
+        <button
+          type="button"
+          onClick={onToggle}
+          title={open ? 'Hide tools' : 'Show tools'}
+          aria-label={open ? `Hide ${c.name} tools` : `Show ${c.name} tools`}
+          className="pl-4 pr-1 py-1.5 text-white/30 hover:text-white shrink-0"
+        >
+          {open ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+        </button>
+        <Link
+          to={tabs[0]?.href || '/clients'}
+          onClick={() => onClose?.()}
+          className={cn('flex-1 min-w-0 pr-2 py-1.5 text-[13px] truncate hover:text-white', current ? 'text-white' : 'text-white/50')}
+        >
+          {c.name}
+        </Link>
+      </div>
+      {open && (
+        <ul className="ml-6 mb-1 border-l border-white/10 pl-2 space-y-0.5">
+          {tabs.map(t => (
+            <li key={t.id}>
+              <Link
+                to={t.href}
+                onClick={() => onClose?.()}
+                className={cn('block truncate px-2 py-1 rounded-md text-xs transition-colors', on === t.id ? 'text-coral' : 'text-white/45 hover:text-white hover:bg-white/5')}
+              >
+                {t.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
 
 function ClientList({ pathname, onClose, collapsed }) {
   const { clients } = useClients()
+  const { can } = useAccess()
+  const { forClient } = useActiveServices()
   const [openId, setOpenId] = useState(null)
-  const active = clients.filter(c => c.is_active)
+  const [prospectsOpen, setProspectsOpen] = useState(false)
+  // The Example sits above Clients and is never counted; prospects come with the Blueprint
+  const examples = useMemo(() => (can('example_client') ? clients.filter(isExample).sort(byName) : []), [clients, can])
+  const active = useMemo(() => clients.filter(c => c.is_active && !isExample(c)).sort(byName), [clients])
+  const prospects = useMemo(() => (can('blueprint') ? clients.filter(c => clientStage(c) === 'prospect' && !isExample(c)).sort(byName) : []), [clients, can])
+  const tabsFor = c => clientTabs(c, forClient(c.id), { can })
   // Auto-expand the client whose page is open
-  const currentRef = pathname.match(/^\/(?:okr|sitemap|clients)\/([^/]+)/)?.[1] || null
-  const currentId = findClientByRef(active, currentRef)?.id || null
+  const currentRef = pathname.match(CLIENT_PATH)?.[1] || null
+  const currentId = findClientByRef(clients, currentRef)?.id || null
   const expanded = openId ?? currentId
 
   // Collapsed rail: just the Clients link, highlighted while inside a client
@@ -55,13 +109,32 @@ function ClientList({ pathname, onClose, collapsed }) {
     )
   }
 
+  const row = c => (
+    <ClientRow
+      key={c.id}
+      client={c}
+      open={expanded === c.id}
+      current={currentId === c.id}
+      pathname={pathname}
+      tabsFor={tabsFor}
+      onToggle={() => setOpenId(expanded === c.id ? '' : c.id)}
+      onClose={onClose}
+    />
+  )
+
   return (
-    <div className="px-3 pb-2">
+    <div className="px-3 pb-2 flex flex-col h-full min-h-0">
+      {examples.length > 0 && (
+        <div className="mb-2 shrink-0 border-b border-white/10 pb-2">
+          <p className="px-3 pb-0.5 text-[10px] font-medium text-white/30" title={EXAMPLE_LINE}>{EXAMPLE_LABEL}</p>
+          <ul className="space-y-0.5">{examples.map(row)}</ul>
+        </div>
+      )}
       <Link
         to="/clients"
         onClick={() => onClose?.()}
         className={cn(
-          'flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors',
+          'flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors shrink-0',
           pathname === '/clients' ? 'bg-white/10 text-white font-medium border-l-2 border-coral' : 'text-white/60 hover:bg-white/5 hover:text-white'
         )}
       >
@@ -69,59 +142,24 @@ function ClientList({ pathname, onClose, collapsed }) {
         Clients
         <span className="ml-auto text-[10px] text-white/30">{active.length}</span>
       </Link>
-      <ul className="mt-1 max-h-[38vh] overflow-y-auto pr-1 space-y-0.5">
-        {active.map(c => {
-          const isOpen = expanded === c.id
-          const isCurrent = currentId === c.id
-          return (
-            <li key={c.id}>
-              <div
-                className={cn(
-                  'flex items-center rounded-md transition-colors',
-                  isCurrent ? 'text-white' : 'text-white/50 hover:bg-white/5'
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={() => setOpenId(isOpen ? '' : c.id)}
-                  title={isOpen ? 'Hide tools' : 'Show tools'}
-                  aria-label={isOpen ? `Hide ${c.name} tools` : `Show ${c.name} tools`}
-                  className="pl-4 pr-1 py-1.5 text-white/30 hover:text-white shrink-0"
-                >
-                  {isOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-                </button>
-                <Link
-                  to={clientPath('clients', c)}
-                  onClick={() => onClose?.()}
-                  title={`${c.name} overview`}
-                  className={cn('flex-1 min-w-0 pr-2 py-1.5 text-[13px] truncate hover:text-white', isCurrent ? 'text-white' : 'text-white/50')}
-                >
-                  {c.name}
-                </Link>
-              </div>
-              {isOpen && (
-                <ul className="ml-6 mb-1 border-l border-white/10 pl-2 space-y-0.5">
-                  {CLIENT_SERVICES.map(svc => {
-                    const href = svc.href(c)
-                    const on = pathname === href || pathname.startsWith(href + '/')
-                    return (
-                      <li key={svc.label}>
-                        <Link
-                          to={href}
-                          onClick={() => onClose?.()}
-                          className={cn('flex items-center gap-2 px-2 py-1 rounded-md text-xs transition-colors', on ? 'text-coral' : 'text-white/45 hover:text-white hover:bg-white/5')}
-                        >
-                          <svc.icon className="w-3 h-3" /> {svc.label}
-                        </Link>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </li>
-          )
-        })}
+      <ul className="mt-1 min-h-0 flex-1 overflow-y-auto pr-1 space-y-0.5">
+        {active.map(row)}
         {!active.length && <li className="pl-4 py-1 text-xs text-white/30">No active clients</li>}
+        {prospects.length > 0 && (
+          <li className="mt-3 border-t border-white/10 pt-2">
+            <button
+              type="button"
+              onClick={() => setProspectsOpen(o => !o)}
+              aria-expanded={prospectsOpen}
+              className="flex w-full items-center gap-2 pl-4 pr-2 py-1.5 text-xs font-medium text-white/40 transition-colors hover:text-white"
+            >
+              {prospectsOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+              Prospects
+              <span className="ml-auto text-[10px] text-white/30">{prospects.length}</span>
+            </button>
+            {prospectsOpen && <ul className="space-y-0.5">{prospects.map(row)}</ul>}
+          </li>
+        )}
       </ul>
     </div>
   )
@@ -129,10 +167,14 @@ function ClientList({ pathname, onClose, collapsed }) {
 
 export function Sidebar({ open = false, onClose, collapsed = false, onToggleCollapsed }) {
   const { pathname } = useLocation()
+  const { can, isAdmin } = useAccess()
 
-  // Sub-items (with a `parent`) only appear while inside that section
+  // Sub-items (with a `parent`) only appear while inside that section;
+  // features switched off for this person drop out
   const visibleItems = navItems.filter(
-    item => !item.parent || pathname.startsWith(item.parent)
+    item => (!item.parent || pathname.startsWith(item.parent))
+      && (!item.feature || can(item.feature))
+      && (!item.adminOnly || isAdmin)
   )
 
   // Highlight only the most specific matching nav item.

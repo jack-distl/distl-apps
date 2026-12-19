@@ -81,7 +81,7 @@ export function FieldEditor({ label, value, onChange, limit, placeholder, hint, 
   return (
     <div className={className}>
       <div className="flex items-center justify-between mb-1">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{label}</span>
+        <span className="text-[11px] font-semibold text-gray-400">{label}</span>
         <span className="text-[11px] text-gray-400">
           {hint}
           {limit && (

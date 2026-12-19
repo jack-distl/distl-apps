@@ -31,7 +31,7 @@ export function VersionPills({ sitemap, currentId, onSelect, onRename, onDelete,
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mr-1 inline-flex items-center gap-1">Version <Hint>SEO Foundations is the plan. Each review layers Search Console and rank tracker data for the period it covers over the same sitemap; arrows show change against the previous review.</Hint></span>
+      <span className="text-[11px] font-semibold text-gray-400 mr-1 inline-flex items-center gap-1">Version <Hint>SEO Foundations is the plan. Each review layers Search Console and rank tracker data for the period it covers over the same sitemap; arrows show change against the previous review.</Hint></span>
       {versions.map(v => {
         const active = v.id === currentId
         const editing = editingId === v.id
@@ -55,7 +55,7 @@ export function VersionPills({ sitemap, currentId, onSelect, onRename, onDelete,
               <span className="font-medium">{v.name}</span>
             )}
             {v.type === 'review' && !editing && (
-              <span className={cn('text-[10px] uppercase tracking-wider', active ? 'text-white/50' : 'text-gray-400')}>review</span>
+              <span className={cn('text-[10px]', active ? 'text-white/50' : 'text-gray-400')}>review</span>
             )}
             {!editing && (
               <button

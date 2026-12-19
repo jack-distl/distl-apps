@@ -14,7 +14,7 @@ function SortableHead({ label, col, sort, onSort, className }) {
   const active = sort.col === col
   return (
     <TableHead className={className}>
-      <button type="button" onClick={() => onSort(col)} className={cn('inline-flex items-center gap-0.5 uppercase tracking-wider hover:text-charcoal', active && 'text-charcoal')} title={`Sort by ${label.toLowerCase()}`}>
+      <button type="button" onClick={() => onSort(col)} className={cn('inline-flex items-center gap-0.5 hover:text-charcoal', active && 'text-charcoal')} title={`Sort by ${label.toLowerCase()}`}>
         {label}{active ? (sort.dir === 'asc' ? <ArrowUp size={10} /> : <ArrowDown size={10} />) : null}
       </button>
     </TableHead>

@@ -1,4 +1,5 @@
 import { s } from './templateBlocks.js'
+import { resolveList } from '../optionLists.js'
 
 // Seed data for a new sitemap: page templates and WordPress menus.
 // These are starting points only. Everything is editable per client.
@@ -11,11 +12,11 @@ export const DEFAULT_MENUS = [
   'Above Primary Navigation',
 ]
 
-export const REVIEW_CADENCES = [
-  { value: 'quarterly', label: 'Quarterly' },
-  { value: 'biannual', label: 'Biannual' },
-  { value: 'annual', label: 'Annual' },
-]
+export const REVIEW_CADENCES = resolveList('sitemap.review_cadences', [
+  { key: 'quarterly', label: 'Quarterly' },
+  { key: 'biannual', label: 'Every six months' },
+  { key: 'annual', label: 'Annual' },
+]).map(({ key, label }) => ({ value: key, label }))
 
 // blocks: page outline sections, see lib/sitemap/templateBlocks.js
 export const DEFAULT_PAGE_TEMPLATES = [

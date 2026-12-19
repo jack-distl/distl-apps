@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Header, Sidebar, LoginPage, LoadingSpinner, AuthCallback, SetPassword } from './components'
 import { useAuth } from './hooks/useAuth'
@@ -14,6 +14,14 @@ import OkrPlanner from './features/okr/OkrPlanner'
 import TemplateEditor from './features/okr/TemplateEditor'
 import SitemapHome from './features/sitemap/SitemapHome'
 import SitemapTool from './features/sitemap/SitemapTool'
+import TeamAccess from './features/admin/TeamAccess'
+import ClientPage from './features/hub/ClientPage'
+import ServicePlanner from './features/planner/ServicePlanner'
+import LibraryManager from './features/blueprint/LibraryManager'
+import PlatformSettings from './features/settings/PlatformSettings'
+import { PLANNER_ROUTE_APPS } from './lib/apps'
+import { TAB_FEATURES } from './lib/clientTools'
+import { AccessProvider, useAccess } from './hooks/useAccess'
 
 const pageTransition = {
   initial: { opacity: 0, y: 8 },
@@ -71,6 +79,7 @@ export default function App() {
   }
 
   return (
+    <AccessProvider user={activeUser}>
     <TemplateProvider>
       <div className="min-h-screen bg-cream">
         <Sidebar
@@ -92,12 +101,28 @@ export default function App() {
                   <Route path="/" element={<Dashboard />} />
                   <Route path="/clients" element={<Clients />} />
                   <Route path="/clients/:clientRef" element={<ClientOverview />} />
+                  <Route path="/clients/:clientRef/blueprint" element={<Gate feature="blueprint"><ClientPage /></Gate>} />
+                  <Route path="/clients/:clientRef/results" element={<Gate feature="results"><ClientPage results /></Gate>} />
                   {/* The SEO plan is reached from a client: the Clients list, then its tab */}
                   <Route path="/okr" element={<Navigate to="/clients" replace />} />
-                  <Route path="/okr/templates" element={<TemplateEditor />} />
-                  <Route path="/okr/:clientRef" element={<OkrPlanner />} />
-                  <Route path="/sitemap" element={<SitemapHome />} />
-                  <Route path="/sitemap/:clientRef" element={<SitemapTool />} />
+                  <Route path="/okr/templates" element={<Gate feature="objective_templates"><TemplateEditor /></Gate>} />
+                  <Route path="/okr/:clientRef" element={<Gate feature="seo_plan"><OkrPlanner /></Gate>} />
+                  <Route path="/sitemap" element={<Gate feature="sitemap"><SitemapHome /></Gate>} />
+                  <Route path="/sitemap/:clientRef" element={<Gate feature="sitemap"><SitemapTool /></Gate>} />
+                  <Route path="/blueprint" element={<Navigate to="/clients" replace />} />
+                  <Route path="/blueprint/library" element={<Gate feature="blueprint_library"><LibraryManager /></Gate>} />
+                  <Route path="/blueprint/:clientRef" element={<ToBlueprint />} />
+                  <Route path="/settings" element={<Gate feature="settings"><PlatformSettings /></Gate>} />
+                  {PLANNER_ROUTE_APPS.map(app => (
+                    <Route key={app.id} path={app.href}>
+                      <Route index element={<Navigate to="/clients" replace />} />
+                      <Route path=":clientRef" element={<PlanGate app={app}><ServicePlanner appId={app.id} /></PlanGate>} />
+                      {app.services.length > 1 && (
+                        <Route path=":clientRef/:service" element={<PlanGate app={app}><ServicePlanner appId={app.id} /></PlanGate>} />
+                      )}
+                    </Route>
+                  ))}
+                  <Route path="/admin/access" element={<Gate admin><TeamAccess /></Gate>} />
                 </Routes>
               </motion.div>
             </AnimatePresence>
@@ -105,5 +130,34 @@ export default function App() {
         </div>
       </div>
     </TemplateProvider>
+    </AccessProvider>
   )
+}
+
+// A route switched off for this person (Team access) shows a short note
+// instead of the tool. Admin-only routes check the role.
+function Gate({ feature, admin = false, children }) {
+  const { can, isAdmin, loading } = useAccess()
+  if (loading) return <div className="py-16 flex justify-center"><LoadingSpinner size="lg" /></div>
+  const allowed = admin ? isAdmin : can(feature)
+  if (allowed) return children
+  return (
+    <div className="max-w-md mx-auto py-20 text-center">
+      <h1 className="text-xl font-semibold text-charcoal mb-2">This isn’t switched on for you yet</h1>
+      <p className="text-sm text-gray-500">Ask Jack to turn it on in Team access if you need it.</p>
+    </div>
+  )
+}
+
+/** A plan's route follows its service's switch (the first service when the URL names none). */
+function PlanGate({ app, children }) {
+  const { service } = useParams()
+  const id = app.services.includes(service) ? service : app.services[0]
+  return <Gate feature={TAB_FEATURES[id]}>{children}</Gate>
+}
+
+/** Old Blueprint links (/blueprint/:client) land on the client's Blueprint tab. */
+function ToBlueprint() {
+  const { clientRef } = useParams()
+  return <Navigate to={`/clients/${clientRef}/blueprint`} replace />
 }

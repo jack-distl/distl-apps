@@ -12,6 +12,7 @@ import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel } from '@/components/ui/dropdown-menu'
 import { useClientRoute, useAuth } from '@/hooks'
 import { useClientView } from '@/hooks/useClientView'
+import { useAccess } from '@/hooks/useAccess'
 import { ClientTabs } from '@/components/ClientTabs'
 import { useSitemapData } from '@/hooks/useSitemapData'
 import { REVIEW_CADENCES } from '@/lib/sitemap/defaults'
@@ -43,10 +44,10 @@ import { BulkKeywordsModal } from './components/BulkKeywordsModal'
 
 const TABS = [
   { value: 'sitemap', label: 'Sitemap' },
-  { value: 'keywords', label: 'Keyword Research' },
-  { value: 'urls', label: 'URL Architecture', foundationsOnly: true },
-  { value: 'templates', label: 'Templates', foundationsOnly: true },
-  { value: 'copy', label: 'Copywriting', foundationsOnly: true },
+  { value: 'keywords', label: 'Keyword Research', feature: 'sitemap_keywords' },
+  { value: 'urls', label: 'URL Architecture', foundationsOnly: true, feature: 'sitemap_urls' },
+  { value: 'templates', label: 'Templates', foundationsOnly: true, feature: 'sitemap_templates' },
+  { value: 'copy', label: 'Copywriting', foundationsOnly: true, feature: 'sitemap_copy' },
 ]
 
 const ROLLUPS = [
@@ -58,6 +59,7 @@ const ROLLUPS = [
 export default function SitemapTool() {
   const { client, clientId, clientsLoading } = useClientRoute()
   const { user } = useAuth()
+  const { can } = useAccess()
   const { clientView } = useClientView()
   const data = useSitemapData(clientId)
   const { sitemap, loading, error, saveStatus, saveError, retrySave } = data
@@ -102,7 +104,9 @@ export default function SitemapTool() {
   const selectedPage = sitemap?.pages.find(p => p.id === selectedPageId) || null
   // Templates and URL Architecture belong to SEO Foundations (the planning
   // version) and to the team; Client view keeps the Sitemap and Keyword Research
-  const visibleTabs = TABS.filter(t => !t.foundationsOnly || (!isReview && !clientView))
+  const visibleTabs = TABS.filter(t => (!t.foundationsOnly || (!isReview && !clientView)) && (!t.feature || can(t.feature)))
+  // A tab switched off for this person (Team access) falls back to the Sitemap
+  useEffect(() => { if (!visibleTabs.some(t => t.value === tab)) setTab('sitemap') }, [visibleTabs, tab])
 
   useEffect(() => { if ((isReview || clientView) && (tab === 'templates' || tab === 'urls' || tab === 'copy')) setTab('sitemap') }, [isReview, clientView, tab])
 
@@ -266,7 +270,7 @@ export default function SitemapTool() {
           review cadence, import, export or versions. */}
       {clientView ? (
         <div className="mb-5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-400">Sitemap{version ? ` · ${isReview ? (versionPeriodLabel(version) || version.name) : 'SEO Foundations'}` : ''}</div>
+          <div className="text-[11px] font-semibold text-gray-400">Sitemap{version ? ` · ${isReview ? (versionPeriodLabel(version) || version.name) : 'SEO Foundations'}` : ''}</div>
           <h1 className="text-2xl font-semibold text-charcoal">{client.name}</h1>
         </div>
       ) : (
@@ -274,7 +278,7 @@ export default function SitemapTool() {
         <div className="flex items-start gap-3">
           <Link to="/sitemap" className="text-gray-400 hover:text-gray-600 mt-1.5" title="Back to Sitemap Tool"><ArrowLeft size={20} /></Link>
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-400">Sitemap Tool · SEO Foundations</div>
+            <div className="text-[11px] font-semibold text-gray-400">Sitemap Tool · SEO Foundations</div>
             <h1 className="text-2xl font-semibold text-charcoal flex items-center gap-3">
               {client.name}
               {saveIndicator}
@@ -305,33 +309,41 @@ export default function SitemapTool() {
                 <Button variant="secondary"><Download size={15} className="mr-1.5" /> Export <ChevronDown size={14} className="ml-1 opacity-60" /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64">
-                <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-gray-400">For the build</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-[10px] text-gray-400">For the build</DropdownMenuLabel>
                 <DropdownMenuItem onClick={exportWordPress}><FileSpreadsheet size={14} className="mr-2 text-gray-400" /> WordPress import CSV</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setShowMenus(true)}><ListTree size={14} className="mr-2 text-gray-400" /> Edit WordPress menus…</DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-gray-400">Sitemap data</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-[10px] text-gray-400">Sitemap data</DropdownMenuLabel>
                 <DropdownMenuItem onClick={exportData}><MapIcon size={14} className="mr-2 text-gray-400" /> Sitemap &amp; metadata CSV{isReview ? ' (with performance)' : ''}</DropdownMenuItem>
                 <DropdownMenuItem onClick={exportKeywords}><FileSpreadsheet size={14} className="mr-2 text-gray-400" /> Keyword clusters CSV</DropdownMenuItem>
+                {can('sitemap_copy') && <>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-gray-400">Copywriting</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-[10px] text-gray-400">Copywriting</DropdownMenuLabel>
                 <DropdownMenuItem onClick={exportCopyBrief}><FileText size={14} className="mr-2 text-gray-400" /> Copywriting brief (for a writer or Claude)</DropdownMenuItem>
                 <DropdownMenuItem onClick={exportCopy}><FileSpreadsheet size={14} className="mr-2 text-gray-400" /> Copywriting CSV</DropdownMenuItem>
+                </>}
               </DropdownMenuContent>
             </DropdownMenu>
+            {(can('sitemap_copy') || can('sitemap_remake')) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="secondary" aria-label="More"><MoreHorizontal size={16} /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
-                <DropdownMenuItem onClick={() => setShowCopyImport(true)}>
-                  <Upload size={14} className="mr-2 text-gray-400" /> Import copywriting brief…
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setConfirmRemake(true)} className="text-red-600 focus:text-red-700">
-                  <RotateCcw size={14} className="mr-2" /> Remake SEO Foundations…
-                </DropdownMenuItem>
+                {can('sitemap_copy') && (
+                  <DropdownMenuItem onClick={() => setShowCopyImport(true)}>
+                    <Upload size={14} className="mr-2 text-gray-400" /> Import copywriting brief…
+                  </DropdownMenuItem>
+                )}
+                {can('sitemap_copy') && can('sitemap_remake') && <DropdownMenuSeparator />}
+                {can('sitemap_remake') && (
+                  <DropdownMenuItem onClick={() => setConfirmRemake(true)} className="text-red-600 focus:text-red-700">
+                    <RotateCcw size={14} className="mr-2" /> Remake SEO Foundations…
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
+            )}
           </div>
         )}
       </div>
@@ -410,7 +422,7 @@ export default function SitemapTool() {
                         <Hint>Only pages with a keyword cluster. Hides functional pages such as About and Contact.</Hint>
                       </label>
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 inline-flex items-center gap-1">Roll up <Hint>Sums clicks, impressions and volume up the tree. Site rolls every page into Home. Hubs sums each top-level page with the pages beneath it. All pages shows each page on its own.</Hint></span>
+                        <span className="text-[10px] font-semibold text-gray-400 inline-flex items-center gap-1">Roll up <Hint>Sums clicks, impressions and volume up the tree. Site rolls every page into Home. Hubs sums each top-level page with the pages beneath it. All pages shows each page on its own.</Hint></span>
                         <div className="flex bg-gray-100 rounded-lg p-0.5">
                           {ROLLUPS.map(r => (
                             <button
