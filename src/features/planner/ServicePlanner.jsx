@@ -1,7 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Plus, Trash2, Loader2, Check, Circle, AlertTriangle, X, Copy } from 'lucide-react'
-import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '../../components/ui/select'
 import { ClientTabs } from '../../components/ClientTabs'
 import { PeriodPills, periodOrder } from '../../components/PeriodPills'
 import { UndoToast } from '../../components/UndoToast'
@@ -11,7 +10,7 @@ import { useClientRetainers } from '../../hooks/useClientRetainers'
 import { useClientView } from '../../hooks/useClientView'
 import { useServicePlans, uploadPlanFile, deletePlanMedia } from '../../hooks/useServicePlans'
 import {
-  SERVICE_IDS, getService, getPlannerApp, plannerHref, planPeriodLabel, planMonths,
+  getService, getPlannerApp, planPeriodLabel, planMonths,
   createBlankPlan, rolloverPlan, suggestResult, createAttachment,
 } from '../../lib/servicePlanner'
 import { clientPath } from '../../lib/clientRoutes'
@@ -231,18 +230,8 @@ export default function ServicePlanner({ appId }) {
           <h1 className="text-3xl font-light tracking-tight text-ink flex flex-wrap items-center gap-x-2">
             {client.name}
             <span className="text-sage-deep">·</span>
-            <Select value={serviceId} onValueChange={v => { if (v !== serviceId) navigate(plannerHref(v, client)) }}>
-              <SelectTrigger
-                aria-label="Service"
-                title="Switch service"
-                className="h-auto w-auto gap-1.5 rounded-lg border-0 bg-transparent px-0 py-0 text-3xl font-light tracking-tight text-pink hover:text-pink-dark focus:ring-0 [&>svg]:h-6 [&>svg]:w-6 [&>svg]:opacity-70"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SERVICE_IDS.map(s => <SelectItem key={s} value={s}>{getService(s).label}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            {/* The client tabs switch between services, so the name is a plain label */}
+            <span className="text-pink">{getService(serviceId)?.label}</span>
             {saving ? <span className="ml-2 text-xs font-normal tracking-normal text-ink-faint inline-flex items-center gap-1"><Loader2 size={12} className="animate-spin" /> Saving…</span>
               : saveError ? <span className="ml-2 text-xs font-normal tracking-normal text-red-700 inline-flex items-center gap-1"><Circle size={8} fill="currentColor" /> Save failed</span>
               : saveStatus === 'unsaved' ? <span className="ml-2 text-xs font-normal tracking-normal text-amber-700 inline-flex items-center gap-1"><Circle size={8} fill="currentColor" /> Unsaved</span>
