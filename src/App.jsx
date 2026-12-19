@@ -18,6 +18,7 @@ import ClientPage from './features/hub/ClientPage'
 import ServicePlanner from './features/planner/ServicePlanner'
 import LibraryManager from './features/blueprint/LibraryManager'
 import PlatformSettings from './features/settings/PlatformSettings'
+import ProcessesPage from './features/processes/ProcessesPage'
 import { PLANNER_ROUTE_APPS } from './lib/apps'
 import { TAB_FEATURES } from './lib/clientTools'
 import { AccessProvider, useAccess } from './hooks/useAccess'
@@ -111,6 +112,8 @@ export default function App() {
                   <Route path="/blueprint" element={<Navigate to="/clients" replace />} />
                   <Route path="/blueprint/library" element={<Gate feature="blueprint_library"><LibraryManager /></Gate>} />
                   <Route path="/blueprint/:clientRef" element={<ToBlueprint />} />
+                  <Route path="/processes" element={<Gate feature="processes"><ProcessesPage /></Gate>} />
+                  <Route path="/processes/:key" element={<Gate feature="processes"><ProcessesPage /></Gate>} />
                   <Route path="/settings" element={<Gate feature="settings"><PlatformSettings /></Gate>} />
                   {PLANNER_ROUTE_APPS.map(app => (
                     <Route key={app.id} path={app.href}>

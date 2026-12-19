@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { LayoutTemplate, Map, ShieldCheck, Users, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Compass, SlidersHorizontal } from 'lucide-react'
+import { LayoutTemplate, Map, ShieldCheck, Users, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Compass, SlidersHorizontal, BookOpen } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
@@ -17,6 +17,7 @@ const navItems = [
   // objective templates are edited here.
   { label: 'Objective templates', href: '/okr/templates', icon: LayoutTemplate, feature: 'objective_templates' },
   { label: 'Blueprint library', href: '/blueprint/library', icon: Compass, feature: 'blueprint_library' },
+  { label: 'Retainers and processes', href: '/processes', icon: BookOpen, feature: 'processes' },
   { label: 'Settings', href: '/settings', icon: SlidersHorizontal, feature: 'settings' },
   // Admins only: who sees which features
   { label: 'Team access', href: '/admin/access', icon: ShieldCheck, adminOnly: true },
