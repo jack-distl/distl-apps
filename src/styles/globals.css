@@ -20,8 +20,8 @@
     --accent-foreground: 0 0% 10%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
+    --border: 220 13% 83%;
+    --input: 220 13% 83%;
     --ring: 11 72% 66%;
     --radius: 0.625rem;
   }
@@ -36,5 +36,35 @@
 
   h1, h2, h3, h4, h5, h6 {
     @apply text-charcoal font-semibold;
+  }
+}
+
+/* Tools that float over the page with no background behind them: the
+   sticky band under a client's tabs (ClientToolbar). Whatever scrolls past,
+   they keep an edge. Dark text and icons get a slight white halo, dark
+   buttons a white rim, white and light grey buttons a dark border. */
+@layer components {
+  .floating-tools {
+    text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 5px #fff, 0 0 10px #fff, 0 0 16px rgb(255 255 255 / 0.9);
+  }
+  .floating-tools svg {
+    filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 0 4px #fff);
+  }
+  .floating-tools :is(.bg-ink, .bg-charcoal, .bg-pink, .bg-coral) {
+    box-shadow: 0 0 0 1.5px #fff, 0 1px 3px rgb(0 0 0 / 0.15);
+    text-shadow: none;
+  }
+  .floating-tools :is(.bg-ink, .bg-charcoal, .bg-pink, .bg-coral) svg {
+    filter: none;
+  }
+  .floating-tools :is(.bg-white, .bg-muted, [role='tablist']) {
+    border: 1px solid rgb(26 26 26 / 0.45);
+    text-shadow: none;
+  }
+  .floating-tools :is(.bg-white, .bg-muted, [role='tablist']):hover {
+    border-color: #1A1A1A;
+  }
+  .floating-tools :is(.bg-white, .bg-muted, [role='tablist']) svg {
+    filter: none;
   }
 }

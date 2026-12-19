@@ -19,7 +19,7 @@ import ClientView from './ClientView'
 import FutureTasks, { FutureTaskPicker, UNCATEGORISED } from './FutureTasks'
 import { PageLinkPicker } from './components/PageLinkPicker'
 import { fetchClientSitemapPages } from '../../hooks/useSitemapData'
-import { Hint, Stat, StatRow, AddTile, SortableList, SortableItem, DragHandle, DragPreview, PeriodPills, periodOrder } from '../../components'
+import { Hint, Stat, StatRow, AddTile, SortableList, SortableItem, DragHandle, DragPreview, PeriodPills, periodOrder, ClientToolbar } from '../../components'
 import { useClientRoute } from '../../hooks'
 import { useClientView } from '../../hooks/useClientView'
 import { useAccess } from '../../hooks/useAccess'
@@ -770,10 +770,13 @@ export default function OkrPlanner() {
         </div>
       )}
 
-      {/* Header. In Client view the report carries the name and period, so only the tabs stay. */}
+      {/* Header. In Client view the report carries the name and period, so only the tabs stay.
+          Everything above the period pills sits in the sticky band under the tabs (ClientToolbar),
+          with no background of its own, so it follows you down the page. */}
       <ClientTabs client={client} />
       {!isClientView && (
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+      <ClientToolbar>
+      <div className="!pointer-events-none flex w-full flex-col sm:flex-row sm:items-center justify-between gap-4 [&>*]:pointer-events-auto">
         <div className="flex items-center gap-3">
           <button onClick={() => guardedNavigate(clientPath('clients', client))} className="text-ink-faint hover:text-ink-soft" aria-label={`Back to ${client.name}`}>
             <ArrowLeft size={20} />
@@ -859,6 +862,7 @@ export default function OkrPlanner() {
           )}
         </div>
       </div>
+      </ClientToolbar>
       )}
 
       {/* ── Future Tasks ───────────────────────────────────── */}
