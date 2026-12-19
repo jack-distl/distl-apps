@@ -44,10 +44,12 @@ export function clientPlanners({ active = [], retainers = {}, plans = {} } = {})
 }
 
 /**
- * The tabs the client never gets. None at the moment: the Sitemap shows in
- * Client view too, read only, without its imports, exports and versions.
+ * The tabs the client never gets: the Overview, which carries the retainers,
+ * hours and internal notes (in Client view it hands over to the Blueprint).
+ * The Sitemap shows in Client view too, read only, without its imports,
+ * exports and versions.
  */
-export const INTERNAL_TABS = []
+export const INTERNAL_TABS = ['overview']
 
 /**
  * [{ id, label, href }] for a client. `sources` is what useActiveServices
