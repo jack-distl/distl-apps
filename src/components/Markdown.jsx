@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 
 function Inline({ text }) {
   return parseInline(text).map((t, i) => {
-    if (t.type === 'bold') return <strong key={i} className="font-semibold text-ink">{t.text}</strong>
+    if (t.type === 'bold') return <strong key={i} className="font-medium text-ink">{t.text}</strong>
     if (t.type === 'link') return <a key={i} href={t.href} target="_blank" rel="noreferrer" className="font-medium text-pink underline-offset-2 hover:underline">{t.text}</a>
     return <span key={i}>{t.text}</span>
   })
@@ -30,42 +30,66 @@ function SplitBar({ parts }) {
   )
 }
 
-/** Numbered steps, each with its number in a circle. */
+/** Numbered steps, as the proposals number things: a light pink 01, 02. */
 function Steps({ items }) {
   return (
-    <ol className="space-y-2">
+    <ol className="divide-y divide-sage-line border-y border-sage-line">
       {items.map((it, j) => (
-        <li key={j} className="flex gap-3">
-          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-semibold text-ink ring-1 ring-sage-line">{j + 1}</span>
-          <span><Inline text={it} /></span>
+        <li key={j} className="flex items-baseline gap-4 py-2.5">
+          <span className="w-7 shrink-0 text-lg font-light tabular-nums text-pink-numeral">{String(j + 1).padStart(2, '0')}</span>
+          <span className="flex-1"><Inline text={it} /></span>
         </li>
       ))}
     </ol>
   )
 }
 
+// Bullets carry the proposals' short coral dash, not a dot
 const Bullets = ({ items }) => (
-  <ul className="list-disc space-y-1 pl-5 marker:text-pink">{items.map((it, j) => <li key={j}><Inline text={it} /></li>)}</ul>
+  <ul className="space-y-1.5">
+    {items.map((it, j) => (
+      <li key={j} className="flex gap-3">
+        <span className="mt-[0.7em] h-0.5 w-3 shrink-0 bg-pink" />
+        <span className="flex-1"><Inline text={it} /></span>
+      </li>
+    ))}
+  </ul>
 )
 
-/** A table whose columns are tiers: one card per tier, side by side. */
+/**
+ * A table whose columns are tiers: one card per tier, side by side, as the
+ * proposals' tier slides lay them out. The retainer (or the first row) is the
+ * big number at the top; every other row is a sentence-case label over its
+ * value, divided by hairlines.
+ */
 function TierCards({ head, rows }) {
   const tiers = head.slice(1)
+  const leadIdx = Math.max(0, rows.findIndex(r => /retainer|price|investment|fee/i.test(r[0])))
+  const lead = rows[leadIdx]
+  const rest = rows.filter((_, j) => j !== leadIdx)
   return (
-    <div className={cn('grid gap-3', tiers.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2')}>
-      {tiers.map((tier, t) => (
-        <div key={t} className="rounded-2xl border border-sage-line bg-cream p-4">
-          <div className="mb-3 text-sm font-semibold text-ink"><Inline text={tier} /></div>
-          <dl className="space-y-2.5">
-            {rows.map((r, j) => r[t + 1] ? (
-              <div key={j}>
-                <dt className="text-[11px] font-medium uppercase tracking-wide text-ink-faint"><Inline text={r[0]} /></dt>
-                <dd className="text-[13px] leading-snug text-ink"><Inline text={r[t + 1]} /></dd>
+    <div className="-mx-1 rounded-[2rem] bg-sage p-3 sm:p-4">
+      <div className={cn('grid gap-3', tiers.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2')}>
+        {tiers.map((tier, t) => (
+          <div key={t} className="flex flex-col rounded-[1.75rem] bg-white px-6 py-5">
+            <p className="text-base font-medium text-ink"><Inline text={tier} /></p>
+            {lead?.[t + 1] && (
+              <div className="mt-2">
+                <p className="text-2xl font-extralight leading-tight tracking-tight text-ink"><Inline text={lead[t + 1]} /></p>
+                <p className="text-xs text-ink-soft"><Inline text={lead[0]} /></p>
               </div>
-            ) : null)}
-          </dl>
-        </div>
-      ))}
+            )}
+            <dl className="mt-4 space-y-3">
+              {rest.map((r, j) => r[t + 1] ? (
+                <div key={j} className="border-t border-sage-line pt-2.5">
+                  <dt className="text-xs text-ink-soft"><Inline text={r[0]} /></dt>
+                  <dd className="mt-0.5 text-[13px] font-medium leading-snug text-ink"><Inline text={r[t + 1]} /></dd>
+                </div>
+              ) : null)}
+            </dl>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -91,8 +115,8 @@ const isTierTable = b => b.head.length >= 3 && b.head.slice(1).every(h => /^tier
 
 function Block({ b }) {
   switch (b.type) {
-    case 'h2': return <h3 className="pt-2 text-base font-semibold text-ink"><Inline text={b.text} /></h3>
-    case 'h3': return <h4 className="pt-2 text-sm font-semibold text-ink"><Inline text={b.text} /></h4>
+    case 'h2': return <h3 className="pt-3 text-xl font-light tracking-tight text-ink"><Inline text={b.text} /></h3>
+    case 'h3': return <h4 className="pt-2 text-sm font-medium text-ink"><Inline text={b.text} /></h4>
     case 'ul': return <Bullets items={b.items} />
     case 'ol': return <Steps items={b.items} />
     case 'split': return <SplitBar parts={b.parts} />
@@ -150,11 +174,9 @@ export function Markdown({ text, className, plain = false }) {
       {blocks.map((b, i) => b.type === 'groups' ? (
         <div key={i} className="grid gap-3 pt-1 md:grid-cols-2 xl:grid-cols-3">
           {b.groups.map((g, j) => (
-            <div key={j} className="rounded-2xl border border-sage-line bg-cream p-4">
-              <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink">
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-pink px-1.5 text-[11px] text-white">{j + 1}</span>
-                <Inline text={g.title} />
-              </div>
+            <div key={j} className="rounded-[1.75rem] bg-sage p-5">
+              <p className="text-2xl font-extralight tabular-nums text-pink">{String(j + 1).padStart(2, '0')}</p>
+              <p className="mb-3 mt-1 text-sm font-medium text-ink"><Inline text={g.title} /></p>
               <div className="space-y-2 text-[13px]">{g.body.map((x, k) => <Block key={k} b={x} />)}</div>
             </div>
           ))}
@@ -162,8 +184,8 @@ export function Markdown({ text, className, plain = false }) {
       ) : b.type === 'cards' ? (
         <div key={i} className={cn('grid gap-3', b.cards.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2')}>
           {b.cards.map((c, j) => (
-            <div key={j} className="rounded-2xl border border-sage-line bg-cream p-4">
-              <div className="mb-1.5 text-sm font-semibold text-ink"><Inline text={c.title} /></div>
+            <div key={j} className="rounded-[1.75rem] bg-sage p-5">
+              <div className="mb-1.5 text-sm font-medium text-ink"><Inline text={c.title} /></div>
               <p className="whitespace-pre-line text-[13px]"><Inline text={c.text} /></p>
             </div>
           ))}

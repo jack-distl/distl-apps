@@ -30,6 +30,8 @@ export default {
         pink: {
           50: '#FDF0ED',
           100: '#FCE0D8',
+          // The proposals' pink numerals (01, 02): large text only
+          numeral: '#F6ADC6',
           soft: '#FCE0D8',
           light: '#F2A090',
           DEFAULT: '#E8806A',
@@ -97,7 +99,9 @@ export default {
         panel: '1rem',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+        // Poppins, as in the proposals (Proposal Design System): hierarchy from
+        // weight, ExtraLight for big headings and numbers, Medium for labels.
+        sans: ['Poppins', 'Arial', 'system-ui', 'sans-serif'],
       },
       keyframes: {
         'accordion-down': {

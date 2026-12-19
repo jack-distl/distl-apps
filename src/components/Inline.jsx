@@ -58,7 +58,7 @@ export function InlineNumber({ value, onChange, placeholder = '—', prefix, suf
   const empty = value === null || value === undefined || value === ''
   const formatted = empty ? '' : Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })
   const shown = focused ? draft : formatted
-  const width = `${Math.max(1, (shown || placeholder).length) + 0.3}ch`
+  const text = shown || placeholder
   const affixes = !empty || focused
   if (readOnly) {
     return <span className={cn('tabular-nums', className)}>{empty ? placeholder : <>{prefix}{formatted}{suffix}</>}</span>
@@ -66,9 +66,13 @@ export function InlineNumber({ value, onChange, placeholder = '—', prefix, suf
   return (
     <span className={cn('inline-flex items-baseline tabular-nums', className)}>
       {prefix && affixes && <span>{prefix}</span>}
+      {/* An invisible copy of the text sizes the box, so it hugs the number in any font */}
+      <span className="inline-grid">
+      <span aria-hidden className="invisible col-start-1 row-start-1 whitespace-pre border border-transparent px-0.5">{text}</span>
       <input
         type="text"
         inputMode="decimal"
+        size={1}
         value={shown}
         placeholder={placeholder}
         aria-label={ariaLabel}
@@ -81,10 +85,10 @@ export function InlineNumber({ value, onChange, placeholder = '—', prefix, suf
           if (raw === '') onChange(null)
           else if (!Number.isNaN(Number(raw)) && !raw.endsWith('.')) onChange(Number(raw))
         }}
-        style={{ width }}
-        className={cn(INLINE, 'box-content px-0.5 py-0')}
+        className={cn(INLINE, 'col-start-1 row-start-1 w-full min-w-0 px-0.5 py-0')}
       />
-      {suffix && affixes && <span className="text-ink-faint">{suffix}</span>}
+      </span>
+      {suffix && affixes && <span className="ml-0.5 text-ink-faint">{suffix}</span>}
     </span>
   )
 }
