@@ -60,7 +60,7 @@ function StartForm({ hasChecklists, onStart, onCancel }) {
   )
 }
 
-function ChecklistCard({ row, onToggle, onRemove }) {
+function ChecklistCard({ row, onToggle, onSetMany, onRemove }) {
   const { done, total, complete } = checklistProgress(row)
   const [open, setOpen] = useState(!complete)
   const pct = total ? Math.round((done / total) * 100) : 0
@@ -89,9 +89,22 @@ function ChecklistCard({ row, onToggle, onRemove }) {
       {open && (
         <div className="border-t border-sage-line px-6 py-4">
           <div className="grid gap-x-10 gap-y-5 md:grid-cols-2">
-            {(row.groups || []).map(g => (
+            {(row.groups || []).map(g => {
+              const allTicked = g.items.length > 0 && g.items.every(item => row.ticks?.[item.id])
+              return (
               <div key={g.title}>
-                <div className="mb-2 text-xs font-medium text-ink-faint">{g.title}</div>
+                <div className="mb-2 flex items-baseline justify-between gap-3">
+                  <span className="text-xs font-medium text-ink-faint">{g.title}</span>
+                  {g.items.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => onSetMany(row.id, g.items.map(item => item.id), !allTicked)}
+                      className="shrink-0 text-xs font-medium text-pink hover:text-pink-dark"
+                    >
+                      {allTicked ? 'Untick all' : 'Tick all'}
+                    </button>
+                  )}
+                </div>
                 <ul className="space-y-1.5">
                   {g.items.map(item => {
                     const tick = row.ticks?.[item.id]
@@ -114,7 +127,8 @@ function ChecklistCard({ row, onToggle, onRemove }) {
                   })}
                 </ul>
               </div>
-            ))}
+              )
+            })}
           </div>
           <div className="mt-4 flex justify-end">
             <button
@@ -138,7 +152,7 @@ function ChecklistCard({ row, onToggle, onRemove }) {
  * with the process pages.
  */
 export function ClientChecklists({ client }) {
-  const { checklists, loading, error, toggle, remove, start } = useClientChecklists(client.id)
+  const { checklists, loading, error, toggle, setMany, remove, start } = useClientChecklists(client.id)
   const { pages } = useProcesses()
   const [adding, setAdding] = useState(false)
   const missingTable = error && /client_checklists|relation|schema cache/i.test(error)
@@ -171,7 +185,7 @@ export function ClientChecklists({ client }) {
         <p className="rounded-3xl border border-sage-line bg-white p-6 text-sm text-red-700">{error}</p>
       ) : loading ? null : checklists.length ? (
         <div className="space-y-3">
-          {checklists.map(row => <ChecklistCard key={row.id} row={row} onToggle={toggle} onRemove={remove} />)}
+          {checklists.map(row => <ChecklistCard key={row.id} row={row} onToggle={toggle} onSetMany={setMany} onRemove={remove} />)}
         </div>
       ) : !adding && (
         <p className="rounded-3xl border border-sage-line bg-white p-6 text-sm text-ink-faint">No checklists yet. Start one when they sign on, or when they add a service.</p>
