@@ -5,6 +5,9 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { Input } from './ui/input'
 import { useClientRetainers, SERVICE_TYPES, SERVICE_LABELS } from '../hooks/useClientRetainers'
 import { supabase } from '../lib/supabase'
+import { clientStage, stageFields, STAGES, STAGE_META } from '../lib/blueprint'
+import { recordStageChange } from '../hooks/useBlueprint'
+import { invalidateActiveServices } from '../hooks/useActiveServices'
 
 function generateAbbreviation(name) {
   return name
@@ -22,7 +25,7 @@ export function ClientEditModal({ client, isOpen, onClose, onSaved, onDeleted, u
   const [name, setName] = useState('')
   const [abbreviation, setAbbreviation] = useState('')
   const [abbrevEdited, setAbbrevEdited] = useState(false)
-  const [isActive, setIsActive] = useState(true)
+  const [stage, setStage] = useState('active')
   const [localRetainers, setLocalRetainers] = useState({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
@@ -35,7 +38,7 @@ export function ClientEditModal({ client, isOpen, onClose, onSaved, onDeleted, u
       setName(client.name || '')
       setAbbreviation(client.abbreviation || '')
       setAbbrevEdited(false)
-      setIsActive(client.is_active ?? true)
+      setStage(clientStage(client))
       setError(null)
     }
   }, [client])
@@ -59,11 +62,14 @@ export function ClientEditModal({ client, isOpen, onClose, onSaved, onDeleted, u
     setSaving(true)
     setError(null)
     try {
+      const before = clientStage(client)
       await updateClient(client.id, {
         name: name.trim(),
         abbreviation: abbreviation.trim().toUpperCase(),
-        is_active: isActive,
+        ...stageFields(stage),
       })
+      // The Blueprint's journey records a stage change wherever it happens
+      if (before !== stage) await recordStageChange(client.id, before, stage).catch(() => {})
 
       // Save all retainer values in a single batch upsert
       if (supabase) {
@@ -79,6 +85,7 @@ export function ClientEditModal({ client, isOpen, onClose, onSaved, onDeleted, u
       } else {
         SERVICE_TYPES.forEach(type => setRetainer(type, Number(localRetainers[type]) || 0))
       }
+      invalidateActiveServices()
 
       onSaved()
     } catch (err) {
@@ -106,7 +113,7 @@ export function ClientEditModal({ client, isOpen, onClose, onSaved, onDeleted, u
       <Modal open={isOpen} onClose={onClose} title={`Edit ${client.name}`}>
         <form onSubmit={handleSave} className="space-y-5">
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">
+            <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl">
               {error}
             </div>
           )}
@@ -114,7 +121,7 @@ export function ClientEditModal({ client, isOpen, onClose, onSaved, onDeleted, u
           {/* Client details */}
           <div className="space-y-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Client Name</label>
+              <label className="block text-sm font-medium text-ink mb-1">Client name</label>
               <Input
                 type="text"
                 value={name}
@@ -126,7 +133,7 @@ export function ClientEditModal({ client, isOpen, onClose, onSaved, onDeleted, u
 
             <div className="flex gap-3">
               <div className="flex-1">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Abbreviation</label>
+                <label className="block text-sm font-medium text-ink mb-1">Abbreviation</label>
                 <Input
                   type="text"
                   value={abbreviation}
@@ -138,35 +145,38 @@ export function ClientEditModal({ client, isOpen, onClose, onSaved, onDeleted, u
                   maxLength={5}
                   required
                 />
-                <p className="text-xs text-gray-400 mt-1">2–5 characters</p>
+                <p className="text-xs text-ink-faint mt-1">2–5 characters</p>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                <button
-                  type="button"
-                  onClick={() => setIsActive(v => !v)}
-                  className={`mt-0.5 px-3 py-2 text-sm rounded-lg border font-medium transition-colors ${
-                    isActive
-                      ? 'bg-green-50 border-green-200 text-green-700 hover:bg-green-100'
-                      : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100'
-                  }`}
-                >
-                  {isActive ? 'Active' : 'Inactive'}
-                </button>
+                <label className="block text-sm font-medium text-ink mb-1">Stage</label>
+                <div className="mt-0.5 inline-flex h-9 items-center rounded-full border border-sage-line bg-white p-1">
+                  {STAGES.map(s => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setStage(s)}
+                      title={STAGE_META[s].help}
+                      className={`inline-flex h-7 items-center rounded-full px-3 text-xs font-medium transition-colors ${stage === s ? 'bg-ink text-white' : 'text-ink-soft hover:text-ink'}`}
+                    >
+                      {STAGE_META[s].label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
 
           {/* Service retainers */}
           <div>
-            <p className="text-sm font-medium text-gray-700 mb-2">Monthly Retainers</p>
+            <p className="text-sm font-medium text-ink mb-0.5">Monthly retainers</p>
+            <p className="text-xs text-ink-faint mb-2">A retainer gives the client that plan's tab. The SEO retainer sets the SEO plan's hours.</p>
             <div className="grid grid-cols-2 gap-2">
               {SERVICE_TYPES.map(type => (
                 <div key={type}>
-                  <label className="block text-xs text-gray-500 mb-1">{SERVICE_LABELS[type]}</label>
+                  <label className="block text-xs text-ink-soft mb-1">{SERVICE_LABELS[type]}</label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-faint">$</span>
                     <Input
                       type="number"
                       min={0}
@@ -186,7 +196,7 @@ export function ClientEditModal({ client, isOpen, onClose, onSaved, onDeleted, u
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-between pt-1 border-t border-gray-100">
+          <div className="flex items-center justify-between pt-1 border-t border-sage-line">
             <button
               type="button"
               onClick={() => setShowDeleteConfirm(true)}
@@ -200,16 +210,16 @@ export function ClientEditModal({ client, isOpen, onClose, onSaved, onDeleted, u
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 transition-colors"
+                className="px-4 py-2 text-sm text-ink-soft hover:text-ink transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving || !name.trim() || abbreviation.trim().length < 2}
-                className="px-4 py-2 text-sm font-medium rounded-lg bg-charcoal text-white hover:bg-charcoal/90 disabled:opacity-40 transition-colors"
+                className="px-4 py-2 text-sm font-medium rounded-xl bg-charcoal text-white hover:bg-charcoal/90 disabled:opacity-40 transition-colors"
               >
-                {saving ? 'Saving…' : 'Save Changes'}
+                {saving ? 'Saving…' : 'Save changes'}
               </button>
             </div>
           </div>
@@ -220,8 +230,8 @@ export function ClientEditModal({ client, isOpen, onClose, onSaved, onDeleted, u
         open={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
-        title="Delete client?"
-        message={`This will permanently delete ${client.name} and their SEO plan. This cannot be undone.`}
+        title={`Delete ${client.name}?`}
+        message={`This permanently deletes ${client.name} and everything recorded for them: the Blueprint, the SEO plan, the Sitemap and its reviews, every plan and the retainers. It cannot be undone. To keep the record, set the stage to Past instead.`}
       />
     </>
   )

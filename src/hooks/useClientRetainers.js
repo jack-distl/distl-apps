@@ -1,18 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { mockClientRetainers } from '../lib/mockData'
-
-const SERVICE_TYPES = ['seo', 'google_ads', 'social_media', 'programmatic', 'email', 'branding', 'web']
-
-const SERVICE_LABELS = {
-  seo: 'SEO',
-  google_ads: 'Google Ads',
-  social_media: 'Social Media',
-  programmatic: 'Programmatic',
-  email: 'Email',
-  branding: 'Branding',
-  web: 'Web',
-}
+import { SERVICE_TYPES, SERVICE_LABELS } from '../lib/retainers'
 
 export { SERVICE_TYPES, SERVICE_LABELS }
 
@@ -83,7 +72,7 @@ export function useClientRetainers(clientId) {
   return { retainers, seoRetainer, loading, setRetainer, refetch: fetchRetainers }
 }
 
-// Lightweight fetch for all clients' retainers (used by PlannerHome, Dashboard)
+// Lightweight fetch for all clients' retainers (useActiveServices: the client tabs and cards)
 export async function fetchAllClientRetainers() {
   if (!supabase) return null
 

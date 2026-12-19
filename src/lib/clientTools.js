@@ -1,13 +1,47 @@
-// A client's tabs: Overview, SEO plan, Sitemap.
+// A client's tabs: Overview, Blueprint, SEO plan, Sitemap, one tab per plan
+// that is running (Google Ads, Paid social, Organic social, Email), then
+// Results. Each tab follows its switch in Team access (lib/features.js).
 //
-// The WordPress build (distl-app-wp) has the same row with more in it (the
-// Blueprint, the service plans, Results). This app has the SEO tools, so its
-// row is the client's Overview and those two. The labels and the Client view
-// rule match, so moving between the two apps feels the same.
+// A planner tab shows when the service is running on the Blueprint (green or
+// amber), when the client has a retainer for it, or when a plan already
+// exists, so the board is a guide and never a lock. Prospects get their
+// Blueprint only (or their Overview while the Blueprint is switched off).
 
+import { SERVICES, SERVICE_LIST, clientStage } from './blueprint.js'
+import { PLANNER_APPS, plannerHref } from './servicePlanner.js'
 import { clientPath } from './clientRoutes.js'
 
-export const TAB_LABELS = { overview: 'Overview', okr: 'SEO plan', sitemap: 'Sitemap' }
+/** Planner service ids, in tab order: every service a Service Planner covers. */
+export const PLANNER_SERVICES = PLANNER_APPS.flatMap(a => a.services)
+
+export const TAB_LABELS = { overview: 'Overview', blueprint: 'Blueprint', okr: 'SEO plan', sitemap: 'Sitemap', results: 'Results' }
+
+export const plannerTabLabel = id => SERVICES[id]?.label || id
+
+/** The Team access switch behind each tab. */
+export const TAB_FEATURES = {
+  blueprint: 'blueprint', okr: 'seo_plan', sitemap: 'sitemap', results: 'results',
+  google_ads: 'plan_google_ads', paid_social: 'plan_paid_social', organic_social: 'plan_organic_social', email: 'plan_email',
+}
+
+/**
+ * The planner services a client has: from the board's running services,
+ * the client's retainers ({ retainer type: amount }) and existing plans
+ * ({ serviceId: summary }).
+ */
+export function clientPlanners({ active = [], retainers = {}, plans = {} } = {}) {
+  const running = active instanceof Set ? active : new Set(active || [])
+  const out = new Set()
+  for (const s of SERVICE_LIST) {
+    if (s.planner && running.has(s.key)) out.add(s.planner)
+  }
+  for (const id of PLANNER_SERVICES) {
+    const retainerKey = SERVICES[id]?.retainerKey
+    if (retainerKey && Number(retainers?.[retainerKey]) > 0) out.add(id)
+    if (plans?.[id]) out.add(id)
+  }
+  return PLANNER_SERVICES.filter(id => out.has(id))
+}
 
 /**
  * The tabs the client never gets. None at the moment: the Sitemap shows in
@@ -16,16 +50,24 @@ export const TAB_LABELS = { overview: 'Overview', okr: 'SEO plan', sitemap: 'Sit
 export const INTERNAL_TABS = []
 
 /**
- * [{ id, label, href }] for a client. With `clientView` the internal tabs
- * are left out, which is the row the client sees in the room.
+ * [{ id, label, href }] for a client. `sources` is what useActiveServices
+ * gives for the client; `can` is useAccess().can. With `clientView` the
+ * internal tabs are left out, which is the row the client sees in the room.
  */
-export function clientTabs(client, { clientView = false, can = () => true } = {}) {
+export function clientTabs(client, sources = {}, { clientView = false, can = () => true } = {}) {
   if (!client) return []
+  const allowed = t => !TAB_FEATURES[t.id] || can(TAB_FEATURES[t.id])
+  const overview = { id: 'overview', label: TAB_LABELS.overview, href: clientPath('clients', client) }
+  const blueprint = { id: 'blueprint', label: TAB_LABELS.blueprint, href: clientPath('clients', client, 'blueprint') }
+  if (clientStage(client) === 'prospect') return can('blueprint') ? [blueprint] : [overview]
   const tabs = [
-    { id: 'overview', label: TAB_LABELS.overview, href: clientPath('clients', client) },
+    overview,
+    blueprint,
     { id: 'okr', label: TAB_LABELS.okr, href: clientPath('okr', client) },
     { id: 'sitemap', label: TAB_LABELS.sitemap, href: clientPath('sitemap', client) },
-  ].filter(t => (t.id === 'okr' ? can('seo_plan') : t.id === 'sitemap' ? can('sitemap') : true))
+    ...clientPlanners(sources).map(id => ({ id, label: plannerTabLabel(id), href: plannerHref(id, client) })),
+    { id: 'results', label: TAB_LABELS.results, href: clientPath('clients', client, 'results') },
+  ].filter(allowed)
   return clientView ? tabs.filter(t => !INTERNAL_TABS.includes(t.id)) : tabs
 }
 
@@ -35,4 +77,15 @@ export function activeTab(tabs, pathname) {
     .filter(t => pathname === t.href || pathname.startsWith(t.href + '/'))
     .sort((a, b) => b.href.length - a.href.length)[0]
   return match?.id || null
+}
+
+/**
+ * The services a client has running, as labels for their card: services
+ * green or amber on the Blueprint, plus the SEO retainer and the plans.
+ */
+export function clientServiceLabels(sources = {}) {
+  const keys = new Set(sources.active instanceof Set ? sources.active : (sources.active || []))
+  if (Number(sources.retainers?.seo) > 0) keys.add('seo')
+  for (const id of clientPlanners(sources)) keys.add(id)
+  return SERVICE_LIST.filter(s => keys.has(s.key)).map(s => s.label || s.key)
 }

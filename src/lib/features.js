@@ -14,6 +14,7 @@ export const FEATURE_GROUPS = [
   { id: 'apps', label: 'Apps' },
   { id: 'okr', label: 'SEO plan' },
   { id: 'sitemap', label: 'Sitemap' },
+  { id: 'plans', label: 'Plans' },
   { id: 'general', label: 'Everywhere' },
 ]
 
@@ -21,6 +22,12 @@ export const FEATURES = [
   { key: 'seo_plan', group: 'apps', label: 'SEO plan', description: 'The SEO plan tab on every client' },
   { key: 'sitemap', group: 'apps', label: 'Sitemap', description: 'The Sitemap Tool and the Sitemap tab on every client' },
   { key: 'objective_templates', group: 'apps', label: 'Objective templates', description: 'Editing the shared objective templates' },
+  // Moved across from the WordPress build (December 2026): beta until Jack switches them on for Everyone
+  { key: 'blueprint', group: 'apps', label: 'Blueprint', description: 'The Blueprint tab on every client, and prospects', beta: true },
+  { key: 'blueprint_library', group: 'apps', label: 'Blueprint library', description: 'Editing what Distl can put on a Blueprint, and the starting points', beta: true },
+  { key: 'results', group: 'apps', label: 'Results', description: 'The Results tab on every client', beta: true },
+  { key: 'settings', group: 'apps', label: 'Settings', description: 'The lists and wording page (only admins can change it)', beta: true },
+  { key: 'example_client', group: 'apps', label: 'Example client', description: 'The made-up Example above Clients, for demos', beta: true },
 
   { key: 'future_tasks', group: 'okr', label: 'Future tasks', description: 'The Future tasks tab in the SEO plan' },
   { key: 'monday_push', group: 'okr', label: 'Push to Monday', description: 'Sending a period’s tasks to the Monday board' },
@@ -30,6 +37,11 @@ export const FEATURES = [
   { key: 'sitemap_templates', group: 'sitemap', label: 'Templates', description: 'The page templates tab' },
   { key: 'sitemap_copy', group: 'sitemap', label: 'Copywriting', description: 'The Copywriting tab and the copywriting brief import and export' },
   { key: 'sitemap_remake', group: 'sitemap', label: 'Remake SEO Foundations', description: 'Deleting a whole sitemap and starting again' },
+
+  { key: 'plan_google_ads', group: 'plans', label: 'Google Ads', description: 'The Google Ads plan tab', beta: true },
+  { key: 'plan_paid_social', group: 'plans', label: 'Paid social', description: 'The Paid social plan tab', beta: true },
+  { key: 'plan_organic_social', group: 'plans', label: 'Organic social', description: 'The Organic social plan tab', beta: true },
+  { key: 'plan_email', group: 'plans', label: 'Email', description: 'The Email plan tab', beta: true },
 
   { key: 'client_view', group: 'general', label: 'Client view', description: 'The Client view switch in the header' },
 ]
