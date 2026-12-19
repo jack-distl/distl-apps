@@ -159,8 +159,8 @@ export default function AssistantDock() {
                   isAdmin={isAdmin}
                   onClose={() => setOpen(false)}
                   extras={[
-                    showSprinkles && { label: sprinklesOn ? 'Had enough sprinkles? Turn them off' : 'Do you want to add sprinkles to the app?', run: () => setSprinkles(!sprinklesOn) },
-                    showKarts && !karts && { label: 'Do you want to play bumper karts?', run: startKarts },
+                    showSprinkles && { label: sprinklesOn ? 'Turn off sprinkles' : 'Add sprinkles', run: () => setSprinkles(!sprinklesOn) },
+                    showKarts && !karts && { label: 'Play bumper karts', run: startKarts },
                   ].filter(Boolean)}
                 />
               )}
@@ -398,9 +398,12 @@ function ChatPanel({ can, isAdmin, onClose, extras = [] }) {
         </button>
       </form>
       {extras.length > 0 && (
-        <div className="flex flex-wrap gap-x-3 gap-y-0.5 px-4 pb-2.5 text-[11px] text-gray-400">
-          {extras.map(x => (
-            <button key={x.label} type="button" onClick={x.run} className="hover:text-coral hover:underline">{x.label}</button>
+        <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 px-4 pb-2.5 text-[11px] text-gray-400">
+          <span>I can also:</span>
+          {extras.map((x, i) => (
+            <span key={x.label}>
+              <button type="button" onClick={x.run} className="text-gray-500 hover:text-coral hover:underline">{x.label}</button>{i < extras.length - 1 ? ',' : ''}
+            </span>
           ))}
         </div>
       )}
