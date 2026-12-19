@@ -389,6 +389,14 @@ function tablesToText(text) {
 
 const stripMd = s => tablesToText(s).replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*/g, '').replace(/^#+\s*/gm, '').replace(/^\[split\].*$/gm, '').replace(/\n{2,}/g, '\n').trim()
 
+// Cut long text at a line or sentence end near max, never mid-word
+function cutAt(text, max) {
+  if (text.length <= max) return text
+  const slice = text.slice(0, max)
+  const end = Math.max(slice.lastIndexOf('\n'), slice.lastIndexOf('. '))
+  return `${slice.slice(0, end > max * 0.5 ? end + 1 : slice.lastIndexOf(' ')).trim()}…`
+}
+
 async function answerProcess({ question, service, data }) {
   const pages = await data.processPages()
   const q = norm(question)
@@ -421,7 +429,7 @@ async function answerProcess({ question, service, data }) {
   }
   const body = stripMd(best.section.body)
   return {
-    text: `From [${best.page.title}](${link}), **${best.section.title}**${best.section.email ? ' (a client email you can copy from the page)' : ''}:\n${body.slice(0, 600)}${body.length > 600 ? '…' : ''}`,
+    text: `From [${best.page.title}](${link}), **${best.section.title}**${best.section.email ? ' (a client email you can copy from the page)' : ''}:\n${cutAt(body, 600)}\n\n[${body.length > 600 ? 'Read the rest on the process page' : 'Take me to the process'}](${link})`,
     link,
   }
 }

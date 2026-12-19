@@ -15,7 +15,9 @@ import Penguin from './Penguin'
 // at the end. Nothing is clicked, typed or saved, and the page still takes
 // clicks as normal while you drive. Keys typed into a field stay with it.
 
-const R = 24 // a kart's bumper radius
+const R = 30 // a kart's bumper radius
+const KW = 81 // a kart's drawn size
+const KH = 113
 const MAX_SPEED = 640
 const MAX_REVERSE = 240
 const ACCEL = 880
@@ -71,7 +73,10 @@ export default function KartMode({ onExit }) {
   mutedRef.current = muted
   const [score, setScore] = useState({ you: 0, pip: 0 })
   const [level, setLevel] = useState(1)
-  const [intro, setIntro] = useState(true)
+  const [phase, setPhase] = useState('rules') // rules, countdown, go
+  const [count, setCount] = useState(3)
+  const startedRef = useRef(false)
+  const audioRef = useRef(null)
   const [seated, setSeated] = useState(false)
   const [line, setLine] = useState(null)
   // Where Pip parks his kart, and where he jumps from (the dock)
@@ -79,9 +84,25 @@ export default function KartMode({ onExit }) {
 
   useEffect(() => {
     const t = setTimeout(() => setSeated(true), PIP_START * 600)
-    const i = setTimeout(() => setIntro(false), 6000)
-    return () => { clearTimeout(t); clearTimeout(i) }
+    return () => clearTimeout(t)
   }, [])
+
+  // Ok, I'm ready: 3, 2, 1, go (a beep each, a higher one on go)
+  const ready = () => {
+    audioRef.current?.ctx.resume?.()
+    setPhase('countdown')
+    setCount(3)
+    beep(audioRef.current, 440, mutedRef.current)
+  }
+  useEffect(() => {
+    if (phase !== 'countdown') return
+    const t = setTimeout(() => {
+      if (count > 1) { setCount(count - 1); beep(audioRef.current, 440, mutedRef.current) }
+      else if (count === 1) { setCount(0); beep(audioRef.current, 880, mutedRef.current); startedRef.current = true; setLine(PIP_LINES.start) }
+      else setPhase('go')
+    }, count === 0 ? 700 : 850)
+    return () => clearTimeout(t)
+  }, [phase, count])
 
   useEffect(() => {
     if (!line) return
@@ -102,7 +123,6 @@ export default function KartMode({ onExit }) {
     let raf = 0
     let last = performance.now()
     const say = text => setLine(text)
-    setTimeout(() => say(PIP_LINES.start), PIP_START * 600 + 100)
 
     // Canvases: skid marks fade slowly, effects are redrawn every frame
     const skid = skidRef.current
@@ -148,6 +168,7 @@ export default function KartMode({ onExit }) {
       noise.connect(band).connect(screechGain).connect(ctx.destination)
       noise.start()
       audio = { ctx, engine, engineGain, screechGain }
+      audioRef.current = audio
     } catch { /* no sound, still fun */ }
 
     const typing = () => {
@@ -157,9 +178,9 @@ export default function KartMode({ onExit }) {
     const onDown = e => {
       if (e.key === 'Escape') { onExit(); return }
       if (!(e.key.startsWith('Arrow') || e.key === ' ') || typing()) return
+      if (!startedRef.current) return
       e.preventDefault()
       keys.add(e.key)
-      setIntro(false)
       audio?.ctx.resume?.()
     }
     const onUp = e => { keys.delete(e.key); if (e.key === ' ' && !typing()) e.preventDefault() }
@@ -235,8 +256,8 @@ export default function KartMode({ onExit }) {
       if (skidding) {
         sctx.fillStyle = 'rgba(40,40,40,0.28)'
         for (const side of [-1, 1]) {
-          const wx = s.x - hx * 18 - hy * side * 16
-          const wy = s.y - hy * 18 + hx * side * 16
+          const wx = s.x - hx * 24 - hy * side * 22
+          const wy = s.y - hy * 24 + hx * side * 22
           sctx.beginPath(); sctx.arc(wx, wy, 3, 0, Math.PI * 2); sctx.fill()
         }
       }
@@ -244,7 +265,7 @@ export default function KartMode({ onExit }) {
     }
 
     const fire = (s, dirX, dirY, from) => {
-      rockets.push({ x: s.x + dirX * 30, y: s.y + dirY * 30, vx: s.vx * 0.4 + dirX * (from === 'me' ? ROCKET_SPEED : 640 + level() * 30), vy: s.vy * 0.4 + dirY * (from === 'me' ? ROCKET_SPEED : 640 + level() * 30), life: 1.6, from })
+      rockets.push({ x: s.x + dirX * 40, y: s.y + dirY * 40, vx: s.vx * 0.4 + dirX * (from === 'me' ? ROCKET_SPEED : 640 + level() * 30), vy: s.vy * 0.4 + dirY * (from === 'me' ? ROCKET_SPEED : 640 + level() * 30), life: 1.6, from })
       whoosh(audio)
     }
     const level = () => Math.min(MAX_LEVEL, 1 + Math.floor(Math.max(0, elapsed - PIP_START) / LEVEL_EVERY))
@@ -252,6 +273,8 @@ export default function KartMode({ onExit }) {
     const tick = t => {
       const dt = Math.min(0.033, (t - last) / 1000)
       last = t
+      // Nothing moves until the countdown says go
+      if (!startedRef.current) { raf = requestAnimationFrame(tick); return }
       elapsed += dt
       const W = window.innerWidth
       const H = window.innerHeight
@@ -384,7 +407,7 @@ export default function KartMode({ onExit }) {
         const throttle = on ? 1 : Math.min(0.5, Math.abs(s.speed) / MAX_SPEED)
         if (ref.current) ref.current.style.transform = `scaleY(${0.3 + throttle * (0.75 + Math.random() * 0.35)})`
         if (on && Math.random() < 0.6) {
-          puffs.push({ x: s.x - h.hx * 44 + (Math.random() - 0.5) * 8, y: s.y - h.hy * 44 + (Math.random() - 0.5) * 8, vx: -h.hx * 120, vy: -h.hy * 120, r: 2.5, grow: 10, life: 0.4, max: 0.4, c: 'smoke' })
+          puffs.push({ x: s.x - h.hx * 60 + (Math.random() - 0.5) * 8, y: s.y - h.hy * 60 + (Math.random() - 0.5) * 8, vx: -h.hx * 120, vy: -h.hy * 120, r: 2.5, grow: 10, life: 0.4, max: 0.4, c: 'smoke' })
         }
       }
 
@@ -415,9 +438,9 @@ export default function KartMode({ onExit }) {
         audio.screechGain.gain.setTargetAtTime(on && mine.skidding ? Math.min(0.06, mine.slip / 6000) : 0, now, 0.03)
       }
 
-      if (meRef.current) meRef.current.style.transform = `translate(${me.x - 30}px, ${me.y - 42}px) rotate(${me.angle}rad)`
-      if (pipRef.current) pipRef.current.style.transform = `translate(${pip.x - 30}px, ${pip.y - 42}px) rotate(${pip.angle}rad)`
-      if (bubbleRef.current) bubbleRef.current.style.transform = `translate(${Math.max(90, Math.min(W - 90, pip.x))}px, ${Math.max(110, pip.y - 58)}px) translate(-50%, -100%)`
+      if (meRef.current) meRef.current.style.transform = `translate(${me.x - KW / 2}px, ${me.y - KH / 2}px) rotate(${me.angle}rad)`
+      if (pipRef.current) pipRef.current.style.transform = `translate(${pip.x - KW / 2}px, ${pip.y - KH / 2}px) rotate(${pip.angle}rad)`
+      if (bubbleRef.current) bubbleRef.current.style.transform = `translate(${Math.max(90, Math.min(W - 90, pip.x))}px, ${Math.max(110, pip.y - 70)}px) translate(-50%, -100%)`
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
@@ -446,11 +469,11 @@ export default function KartMode({ onExit }) {
     <div data-kart-ignore>
       <canvas ref={skidRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[44]" />
       <canvas ref={fxRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[46]" />
-      <div ref={meRef} aria-hidden="true" className="pointer-events-none fixed left-0 top-0 z-[47]" style={{ width: 60, height: 84, transformOrigin: '30px 42px', transform: `translate(${window.innerWidth / 2 - 30}px, ${window.innerHeight - 182}px)` }}>
-        <Kart flameRef={meFlame} body="#E8806A" trim="#C9573F" driver="you" />
+      <div ref={meRef} aria-hidden="true" className="pointer-events-none fixed left-0 top-0 z-[47]" style={{ width: KW, height: KH, transformOrigin: `${KW / 2}px ${KH / 2}px`, transform: `translate(${window.innerWidth / 2 - KW / 2}px, ${window.innerHeight - 140 - KH / 2}px)` }}>
+        <Kart flameRef={meFlame} body="#F08A6E" trim="#A9412E" glow="#FFC857" driver="you" />
       </div>
-      <div ref={pipRef} aria-hidden="true" className="pointer-events-none fixed left-0 top-0 z-[47]" style={{ width: 60, height: 84, transformOrigin: '30px 42px', transform: `translate(${spawn.x - 30}px, ${spawn.y - 42}px) rotate(${-Math.PI / 2}rad)` }}>
-        <Kart flameRef={pipFlame} body="#7CC6E8" trim="#3F8DB5" driver={seated ? 'pip' : 'empty'} />
+      <div ref={pipRef} aria-hidden="true" className="pointer-events-none fixed left-0 top-0 z-[47]" style={{ width: KW, height: KH, transformOrigin: `${KW / 2}px ${KH / 2}px`, transform: `translate(${spawn.x - KW / 2}px, ${spawn.y - KH / 2}px) rotate(${-Math.PI / 2}rad)` }}>
+        <Kart flameRef={pipFlame} body="#4A5BB5" trim="#1F2A60" glow="#6FE3FF" driver={seated ? 'pip' : 'empty'} />
       </div>
 
       {/* Pip jumps out of the corner and into his kart */}
@@ -467,7 +490,7 @@ export default function KartMode({ onExit }) {
       )}
 
       {/* What Pip says, over his kart */}
-      <div ref={bubbleRef} className="pointer-events-none fixed left-0 top-0 z-[49]" style={{ transform: `translate(${spawn.x}px, ${spawn.y - 58}px) translate(-50%, -100%)` }}>
+      <div ref={bubbleRef} className="pointer-events-none fixed left-0 top-0 z-[49]" style={{ transform: `translate(${spawn.x}px, ${spawn.y - 70}px) translate(-50%, -100%)` }}>
         {line && (
           <motion.div key={line} initial={{ opacity: 0, y: 6, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} className="whitespace-nowrap rounded-2xl border border-sage-line bg-white px-3 py-1.5 text-sm font-medium text-charcoal shadow-lg">
             {line}
@@ -480,7 +503,7 @@ export default function KartMode({ onExit }) {
         <div className="flex items-center gap-3 whitespace-nowrap font-semibold text-charcoal">
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-coral" />You {score.you}</span>
           <span className="text-gray-300">|</span>
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#7CC6E8]" />Pip {score.pip}</span>
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#4A5BB5]" />Pip {score.pip}</span>
         </div>
         <div className="hidden items-center gap-1.5 md:flex" title="Pip's aim gets sharper every few seconds">
           <span className="whitespace-nowrap text-xs">Pip's aim</span>
@@ -501,22 +524,93 @@ export default function KartMode({ onExit }) {
         </button>
       </div>
 
-      {/* How to play, until the first key or a few seconds */}
-      {intro && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}
-          className="pointer-events-none fixed left-1/2 top-1/3 z-[70] w-[340px] -translate-x-1/2 rounded-3xl border border-sage-line bg-white/95 p-5 text-center shadow-2xl backdrop-blur"
-        >
-          <p className="text-lg font-semibold text-charcoal">Pip's in his kart and coming for you!</p>
-          <div className="mt-4 space-y-2.5 text-sm text-gray-600">
-            <div className="flex items-center justify-center gap-1.5"><Key>←</Key><Key>↑</Key><Key>↓</Key><Key>→</Key><span className="ml-1">drive</span></div>
-            <div className="flex items-center justify-center gap-1.5"><Key wide>Space</Key><span className="ml-1">shoot rockets back</span></div>
-            <div className="flex items-center justify-center gap-1.5"><Key>Esc</Key><span className="ml-1">stop and tidy up</span></div>
-          </div>
-          <p className="mt-3 text-xs text-gray-400">His aim gets better every few seconds</p>
-        </motion.div>
+      {/* The rules, with a big chequered flag, until you're ready */}
+      {phase === 'rules' && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-charcoal/40 backdrop-blur-[2px]">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.85, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 220, damping: 18 }}
+            className="w-[420px] max-w-[92vw] rounded-3xl bg-white p-7 text-center shadow-2xl"
+          >
+            <div className="flex justify-center gap-3">
+              <ChequeredFlag />
+              <ChequeredFlag flip />
+            </div>
+            <p className="mt-3 text-2xl font-bold text-charcoal">Bumper karts</p>
+            <p className="mt-1 text-sm text-gray-500">Pip's jumped in his kart and he's coming for you.</p>
+            <ul className="mx-auto mt-5 max-w-[320px] space-y-3 text-left text-sm text-gray-700">
+              <li className="flex items-center gap-2"><span className="flex gap-1"><Key>←</Key><Key>↑</Key><Key>↓</Key><Key>→</Key></span><span>drive, and plough through the page</span></li>
+              <li className="flex items-center gap-2"><Key wide>Space</Key><span>shoot rockets back at Pip</span></li>
+              <li className="flex items-center gap-2"><Key>Esc</Key><span>stop and put everything back</span></li>
+            </ul>
+            <p className="mt-5 rounded-2xl bg-cream px-4 py-2.5 text-sm text-gray-600">Every hit is a point. Pip's aim gets sharper every few seconds, so keep moving.</p>
+            <button
+              type="button"
+              autoFocus
+              onClick={ready}
+              className="mt-6 w-full rounded-2xl bg-coral py-3.5 text-lg font-bold text-white shadow-lg transition hover:bg-coral-dark hover:shadow-xl focus:outline-none focus-visible:ring-4 focus-visible:ring-coral/40"
+            >
+              Ok, I'm ready
+            </button>
+          </motion.div>
+        </div>
+      )}
+
+      {/* 3, 2, 1, go */}
+      {phase === 'countdown' && (
+        <div className="pointer-events-none fixed inset-0 z-[80] flex flex-col items-center justify-center">
+          <motion.div
+            key={count}
+            initial={{ scale: 2.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 16 }}
+            className={`text-[160px] font-black leading-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.25)] ${count === 0 ? 'text-coral' : 'text-charcoal'}`}
+            style={{ WebkitTextStroke: '6px white', paintOrder: 'stroke fill' }}
+          >
+            {count === 0 ? 'Go!' : count}
+          </motion.div>
+          {count === 0 && <div className="mt-4 flex gap-3"><ChequeredFlag /><ChequeredFlag flip /></div>}
+        </div>
       )}
     </div>
+  )
+}
+
+function beep(audio, freq, muted) {
+  if (!audio || muted) return
+  try {
+    const { ctx } = audio
+    const now = ctx.currentTime
+    const o = ctx.createOscillator()
+    const g = ctx.createGain()
+    o.type = 'square'
+    o.frequency.value = freq
+    g.gain.setValueAtTime(0.06, now)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + (freq > 500 ? 0.5 : 0.22))
+    o.connect(g).connect(ctx.destination)
+    o.start()
+    o.stop(now + 0.55)
+  } catch { /* fine */ }
+}
+
+// A chequered flag on a pole, waving
+function ChequeredFlag({ flip = false }) {
+  const cells = []
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 7; c++) if ((r + c) % 2 === 0) cells.push(<rect key={`${r}-${c}`} x={6 + c * 8} y={4 + r * 8} width="8" height="8" fill="#1A1A1A" />)
+  return (
+    <svg
+      width="74" height="84" viewBox="0 0 64 72" aria-hidden="true"
+      style={{ transform: flip ? 'scaleX(-1)' : undefined, overflow: 'visible' }}
+    >
+      <rect x="2" y="0" width="4" height="72" rx="2" fill="#6B7280" />
+      <circle cx="4" cy="1" r="3" fill="#E8806A" />
+      <motion.g
+        animate={{ skewY: [0, -6, 0, 6, 0], scaleX: [1, 0.96, 1, 0.97, 1] }}
+        transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
+        style={{ originX: '6px', originY: '24px' }}
+      >
+        <rect x="6" y="4" width="56" height="40" fill="#FFFFFF" stroke="#1A1A1A" strokeWidth="1.5" />
+        {cells}
+      </motion.g>
+    </svg>
   )
 }
 
@@ -616,87 +710,117 @@ function drawRocket(ctx, m) {
   ctx.restore()
 }
 
-// A rocket kart from above, nose up: four fat wheels, bumpers front and
-// back, a rocket launcher on the nose, a thruster flame behind (scaled
-// through flameRef) and the driver: you in a charcoal helmet, or Pip.
-function Kart({ flameRef, body, trim, driver }) {
+// A hover kart from above, nose up: no wheels, four glowing hover pods, swept
+// fins with neon edges, a glass canopy over the driver, a nose cannon and
+// twin thrusters whose flames grow with the throttle (scaled through
+// flameRef). Its own design: body colour, trim and glow are per kart.
+function Kart({ flameRef, body, trim, glow, driver }) {
   const g = `kart-${body.slice(1)}`
+  const pods = [[9, 18], [51, 18], [7, 60], [53, 60]]
   return (
-    <svg width="60" height="84" viewBox="0 0 60 84" style={{ overflow: 'visible', filter: 'drop-shadow(0 6px 7px rgba(0,0,0,0.28))' }}>
+    <svg width={KW} height={KH} viewBox="0 0 60 84" style={{ overflow: 'visible', filter: 'drop-shadow(0 8px 8px rgba(0,0,0,0.3))' }}>
       <defs>
         <linearGradient id={`${g}-body`} x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor={trim} />
-          <stop offset="0.45" stopColor={body} />
+          <stop offset="0.35" stopColor={body} />
+          <stop offset="0.55" stopColor={body} />
           <stop offset="1" stopColor={trim} />
         </linearGradient>
-        <linearGradient id={`${g}-tyre`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#111317" />
-          <stop offset="0.5" stopColor="#3A3F4A" />
-          <stop offset="1" stopColor="#111317" />
+        <linearGradient id={`${g}-fin`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={body} />
+          <stop offset="1" stopColor={trim} />
         </linearGradient>
+        <radialGradient id={`${g}-under`} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor={glow} stopOpacity="0.55" />
+          <stop offset="1" stopColor={glow} stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${g}-pod`} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#FFFFFF" />
+          <stop offset="0.35" stopColor={glow} />
+          <stop offset="1" stopColor={glow} stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${g}-glass`} cx="0.35" cy="0.3" r="0.8">
+          <stop offset="0" stopColor="#FFFFFF" stopOpacity="0.75" />
+          <stop offset="0.5" stopColor="#BFE9FF" stopOpacity="0.35" />
+          <stop offset="1" stopColor="#3A6A9A" stopOpacity="0.45" />
+        </radialGradient>
         <linearGradient id={`${g}-flame`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="0.3" stopColor="#FFE08A" />
-          <stop offset="0.7" stopColor="#F29A86" stopOpacity="0.8" />
-          <stop offset="1" stopColor="#E8806A" stopOpacity="0" />
+          <stop offset="0.25" stopColor={glow} />
+          <stop offset="1" stopColor={glow} stopOpacity="0" />
         </linearGradient>
+        <filter id={`${g}-neon`} x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="1.6" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
       </defs>
 
-      {/* Thruster flame */}
-      <g ref={flameRef} style={{ transformOrigin: '30px 80px', transformBox: 'view-box' }}>
-        <path d="M24 80c0 9 3 16 6 20 3-4 6-11 6-20z" fill={`url(#${g}-flame)`} />
+      {/* Underglow, pulsing */}
+      <ellipse cx="30" cy="44" rx="34" ry="44" fill={`url(#${g}-under)`}>
+        <animate attributeName="opacity" values="0.7;1;0.7" dur="1.4s" repeatCount="indefinite" />
+      </ellipse>
+
+      {/* Twin thruster flames */}
+      <g ref={flameRef} style={{ transformOrigin: '30px 78px', transformBox: 'view-box' }} filter={`url(#${g}-neon)`}>
+        <path d="M19 78c0 9 2 17 4.5 21 2.5-4 4.5-12 4.5-21z" fill={`url(#${g}-flame)`} />
+        <path d="M32 78c0 9 2 17 4.5 21 2.5-4 4.5-12 4.5-21z" fill={`url(#${g}-flame)`} />
       </g>
 
-      {/* Wheels and axles */}
-      <path d="M8 20h44M6 60h48" stroke="#4B5563" strokeWidth="3" />
-      {[[1, 12], [47, 12], [0, 51], [46, 51]].map(([x, y], i) => (
+      {/* Swept rear fins */}
+      <path d="M16 46L1 72c-1 3 1 6 4 5l14-6z" fill={`url(#${g}-fin)`} />
+      <path d="M44 46l15 26c1 3-1 6-4 5l-14-6z" fill={`url(#${g}-fin)`} />
+      <path d="M15 50L3 72M45 50l12 22" stroke={glow} strokeWidth="1.6" strokeLinecap="round" filter={`url(#${g}-neon)`} />
+      {/* Front canards */}
+      <path d="M20 22L6 30c-2 1-1.5 3.5.8 3.4L21 31z" fill={`url(#${g}-fin)`} />
+      <path d="M40 22l14 8c2 1 1.5 3.5-.8 3.4L39 31z" fill={`url(#${g}-fin)`} />
+
+      {/* Hover pods: dark rings with glowing cores */}
+      {pods.map(([x, y], i) => (
         <g key={i}>
-          <rect x={x} y={y} width="13" height="18" rx="4" fill={`url(#${g}-tyre)`} />
-          <path d={`M${x + 2} ${y + 4}h9M${x + 2} ${y + 9}h9M${x + 2} ${y + 14}h9`} stroke="#5B6270" strokeWidth="1" />
+          <circle cx={x} cy={y} r="9" fill={`url(#${g}-pod)`} opacity="0.7">
+            <animate attributeName="r" values="8;10;8" dur={`${0.9 + i * 0.15}s`} repeatCount="indefinite" />
+          </circle>
+          <circle cx={x} cy={y} r="6" fill="#1E2129" stroke="#5B6270" strokeWidth="1.2" />
+          <circle cx={x} cy={y} r="3.2" fill={glow} filter={`url(#${g}-neon)`} />
+          <circle cx={x - 1} cy={y - 1} r="1" fill="#FFFFFF" />
         </g>
       ))}
 
-      {/* Bumpers */}
-      <rect x="9" y="2" width="42" height="7" rx="3.5" fill="#1E2129" />
-      <rect x="9" y="74" width="42" height="7" rx="3.5" fill="#1E2129" />
+      {/* Hull */}
+      <path d="M30 2c7 4 12 12 13.5 22l2.5 32c.6 10-4 20-16 20s-16.6-10-16-20l2.5-32C17.9 14 23 6 30 2z" fill={`url(#${g}-body)`} stroke={trim} strokeWidth="1" />
+      {/* Neon trim along the hull */}
+      <path d="M22 18c-1.5 6-2.5 14-3.2 24l-1 16M38 18c1.5 6 2.5 14 3.2 24l1 16" stroke={glow} strokeWidth="1.3" strokeLinecap="round" fill="none" filter={`url(#${g}-neon)`} />
+      {/* Gloss */}
+      <path d="M26 8c-3 5-4.5 11-5 18" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" fill="none" opacity="0.55" />
+      {/* Nose cannon with a glowing tip */}
+      <rect x="27" y="-3" width="6" height="12" rx="3" fill="#2A2F3A" stroke="#5B6270" strokeWidth="0.8" />
+      <circle cx="30" cy="-2" r="2.2" fill={glow} filter={`url(#${g}-neon)`} />
+      {/* Thruster nozzles */}
+      <rect x="18" y="72" width="11" height="8" rx="3" fill="#2A2F3A" stroke={glow} strokeWidth="1" />
+      <rect x="31" y="72" width="11" height="8" rx="3" fill="#2A2F3A" stroke={glow} strokeWidth="1" />
+      {/* Panel lines */}
+      <path d="M24 62h12M25 66h10" stroke="#FFFFFF" strokeWidth="1" opacity="0.35" strokeLinecap="round" />
 
-      {/* Body */}
-      <path d="M16 8h28c4 0 6 3 6 7l-2 50c0 6-4 10-9 10H21c-5 0-9-4-9-10L10 15c0-4 2-7 6-7z" fill={`url(#${g}-body)`} stroke={trim} strokeWidth="1" />
-      <path d="M17 11h26l-3 12H20z" fill="#FFFFFF" opacity="0.25" />
-      {/* Rocket launcher on the nose */}
-      <rect x="25" y="0" width="10" height="16" rx="3" fill="#E3E6EB" stroke="#A9AFB9" strokeWidth="0.8" />
-      <path d="M25 3a5 3 0 0 1 10 0z" fill={trim} />
-      <circle cx="30" cy="10" r="2" fill="#4B5563" />
-      {/* Side pods */}
-      <rect x="12" y="38" width="4" height="16" rx="2" fill="#FFFFFF" opacity="0.6" />
-      <rect x="44" y="38" width="4" height="16" rx="2" fill="#FFFFFF" opacity="0.6" />
-      {/* Engine at the back */}
-      <rect x="22" y="66" width="16" height="10" rx="3" fill="#4B5563" />
-      <rect x="25" y="68" width="10" height="2" rx="1" fill="#9CA3AF" />
-
-      {/* Seat and steering wheel */}
-      <rect x="19" y="36" width="22" height="24" rx="8" fill="#1E2129" opacity="0.9" />
-      <path d="M22 32a8 4 0 0 1 16 0" stroke="#1E2129" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-
+      {/* Driver, under the canopy */}
       {driver === 'you' && (
         <g>
-          <circle cx="30" cy="45" r="8" fill="#1E2129" stroke="#4B5563" strokeWidth="1" />
-          <path d="M30 37v16" stroke={body} strokeWidth="2.6" />
-          <path d="M23.5 41.5a8 8 0 0 1 13 0l-1.4 1.4a6.2 6.2 0 0 0-10.2 0z" fill="#9CCBE3" />
-          <path d="M24 39.5c1.5-2 3.6-3.2 6-3.4" stroke="#FFFFFF" strokeWidth="1.2" strokeLinecap="round" fill="none" opacity="0.6" />
+          <circle cx="30" cy="42" r="7.5" fill="#1E2129" stroke="#4B5563" strokeWidth="1" />
+          <path d="M30 34.5v15" stroke={body} strokeWidth="2.4" />
+          <path d="M24 38.8a7.5 7.5 0 0 1 12 0l-1.3 1.3a5.8 5.8 0 0 0-9.4 0z" fill={glow} />
         </g>
       )}
       {driver === 'pip' && (
         <g>
-          <ellipse cx="20" cy="44" rx="2.4" ry="4.5" fill="#1E2129" transform="rotate(-25 20 44)" />
-          <ellipse cx="40" cy="44" rx="2.4" ry="4.5" fill="#1E2129" transform="rotate(25 40 44)" />
-          <circle cx="30" cy="45" r="8.5" fill="#E8806A" stroke="#C25A45" strokeWidth="1" />
-          <path d="M30 36.5v17" stroke="#FFFFFF" strokeWidth="2.8" />
-          <path d="M23 41.5a8.5 8.5 0 0 1 14 0l-1.5 1.6a7 7 0 0 0-11 0z" fill="#1E2129" />
-          <path d="M28.3 36.8l1.7-2.8 1.7 2.8z" fill="#F4A261" />
-          <path d="M23.5 39c1.6-2.4 3.8-3.8 6.4-4.2" stroke="#FFFFFF" strokeWidth="1.3" strokeLinecap="round" fill="none" opacity="0.7" />
+          <ellipse cx="21" cy="42" rx="2.2" ry="4.2" fill="#1E2129" transform="rotate(-25 21 42)" />
+          <ellipse cx="39" cy="42" rx="2.2" ry="4.2" fill="#1E2129" transform="rotate(25 39 42)" />
+          <circle cx="30" cy="42" r="8" fill="#E8806A" stroke="#C25A45" strokeWidth="1" />
+          <path d="M30 34v16" stroke="#FFFFFF" strokeWidth="2.6" />
+          <path d="M23.4 38.8a8 8 0 0 1 13.2 0l-1.4 1.5a6.4 6.4 0 0 0-10.4 0z" fill="#1E2129" />
+          <path d="M28.4 34.4l1.6-2.6 1.6 2.6z" fill="#F4A261" />
         </g>
       )}
+      <ellipse cx="30" cy="42" rx="11" ry="13" fill={`url(#${g}-glass)`} stroke="#FFFFFF" strokeOpacity="0.6" strokeWidth="1" />
+      <path d="M23 36c1.5-3.5 4-5.5 7-6" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" fill="none" opacity="0.8" />
     </svg>
   )
 }
