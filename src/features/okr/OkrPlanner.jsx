@@ -917,8 +917,9 @@ export default function OkrPlanner() {
         </div>
       )}
 
-      {/* The periods, oldest to newest, with the next one on the end */}
-      <div className="flex flex-wrap items-center gap-3 mb-6">
+      {/* The periods, oldest to newest, with the next one on the end. They stick with the header. */}
+      <ClientToolbar>
+      <div className="!pointer-events-none flex w-full flex-wrap items-center gap-3 [&>*]:pointer-events-auto">
         <PeriodPills
           periods={[...visiblePeriods].sort((a, b) => periodOrder(a) - periodOrder(b)).map(p => ({
             id: p.id,
@@ -939,6 +940,7 @@ export default function OkrPlanner() {
           </button>
         )}
       </div>
+      </ClientToolbar>
 
       {/* No period state */}
       {!currentPeriod && (
