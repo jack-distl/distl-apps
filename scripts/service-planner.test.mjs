@@ -125,6 +125,28 @@ const rewritten = { ...exPlan, ...ex.withGoal(exPlan, 'Lift click rate to 3%') }
 check(!ex.isExamplePlan(rewritten) && rewritten.settings.esp === exPlan.settings.esp && !('example' in rewritten.settings), 'rewriting the goal drops the example flag, keeps the other settings')
 check(ex.isExamplePlan(m.rolloverPlan(exPlan)), 'rolling an example forward keeps it unshareable until a goal is written')
 
+console.log('Targets per campaign')
+{
+  const ga = m.getService('google_ads')
+  const kind = m.targetKind(ga)
+  check(kind?.kind === 'campaign' && m.targetKind(m.getService('organic_social'))?.kind === 'channel' && m.targetKind(m.getService('email'))?.kind === 'flow', 'campaigns, channels and flows carry targets')
+  const camp = (title, targets, share) => ({ ...m.createItem(kind), title, detail: { share, targets } })
+  const t = (label, unit, target, actual, lowerIsBetter = false) => ({ id: label + target, label, unit, target, actual, lowerIsBetter })
+  const leads = { ...m.createMetric({ label: 'Leads', unit: 'number' }), target: 1, actual: 1 }
+  const cpl = { ...m.createMetric({ label: 'Cost per lead', unit: 'currency', lowerIsBetter: true }), target: 75, actual: 80 }
+  const plan = { ...m.createBlankPlan('google_ads', { startMonth: 7, startYear: 2026 }), mediaSpend: 10000,
+    metrics: [leads, cpl],
+    items: [camp('A', [t('Leads', 'number', 100, 60), t('Cost per lead', 'currency', 70, 72, true)], 40), camp('B', [t('leads ', 'number', 80, null)], 60)] }
+  const synced = m.syncRollups(plan)
+  const sl = synced.metrics.find(x => x.label === 'Leads')
+  check(sl.target === 180 && sl.actual === 60, 'an account target with the same name adds up the campaigns (name matched loosely)')
+  check(synced.metrics.find(x => x.label === 'Cost per lead').target === 75, 'cost targets never add up: the account keeps its own')
+  check(m.syncRollups({ ...plan, items: [] }).metrics[0].target === 1, 'with no campaign targets the account target stands alone')
+  check(m.syncRollups(synced) === synced, 'syncing twice changes nothing')
+  const spend = m.itemSpend(plan, plan.items[0])
+  check(spend.month === 4000 && spend.period === 12000 && m.itemSpend({ ...plan, mediaSpend: 0 }, plan.items[0]) === null, 'a campaign\'s spend is its share of the media budget, a month and over the period')
+}
+
 console.log('Registry')
 const apps = await import('../src/lib/apps.js')
 check(apps.PLANNER_ROUTE_APPS.length === 3 && apps.PLANNER_ROUTE_APPS.every(a => a.services.length > 0 && a.icon && a.href.startsWith('/') && m.PLANNER_APPS.some(p => p.id === a.id)), 'the three planner route apps are the ones with services')

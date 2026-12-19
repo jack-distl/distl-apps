@@ -17,12 +17,12 @@ console.log('Hours')
 const ga = sp.getService('google_ads')
 const plan = { ...sp.createBlankPlan('google_ads', { startMonth: 1, startYear: 2027 }), settings: {} }
 const h = pt.planHours(plan, ga, 1800)
-// $1,800 × 3 = $5,400 ÷ 180 = 30h; ad hoc 10% = 3h; AM 5% = 1.5h; 25.5h for the work
-check(h.gross === 5400 && h.baseHours === 30 && h.bufferHours === 3 && h.accountManagementHours === 1.5 && h.availableHours === 25.5, 'retainer × months ÷ $180, less ad hoc 10% and account management 5%')
-check(h.split.am === 0.3 && h.specialistHours === 19 && h.amHours === 6.5 && h.amHours + h.specialistHours === h.availableHours, 'Google Ads splits 30% AM, 70% specialist (DM Client Health Check), adding up to the hours for the work')
-check(h.availablePerMonth === 8.5 && h.specialistPerMonth === 6.5 && h.amPerMonth === 2, 'hours a month')
+// $1,800 × 3 = $5,400 ÷ 180 = 30h, no buffers on these plans
+check(h.gross === 5400 && h.baseHours === 30 && h.availableHours === 30 && h.bufferHours === undefined, 'retainer × months ÷ $180, no ad hoc or account management buffers')
+check(h.split.am === 0.3 && h.specialistHours === 21 && h.amHours === 9 && h.amHours + h.specialistHours === h.availableHours, 'Google Ads splits 30% AM, 70% specialist (DM Client Health Check), adding up to the hours')
+check(h.availablePerMonth === 10 && h.specialistPerMonth === 7 && h.amPerMonth === 3, 'hours a month')
 check(pt.planHours({ ...plan, retainer: 3600 }, ga, 1800).baseHours === 60, "the plan's own retainer wins over the client's")
-check(pt.planHours({ ...plan, settings: { adHocPercent: 0, accountManagementPercent: 0 } }, ga, 1800).availableHours === 30, 'the buffers are per plan')
+check(pt.planHours({ ...plan, settings: { adHocPercent: 50 } }, ga, 1800).availableHours === 30, 'an old buffer setting on a plan changes nothing')
 const em = pt.planHours({ ...plan, service: 'email' }, sp.getService('email'), 1800)
 check(pt.hoursSplit(sp.getService('email')).am === 1 && em.specialistHours === 0 && em.amHours === em.availableHours, 'Email hours are all AM, as on Monday')
 check(pt.planHours(plan, ga, 0).baseHours === 0, 'no retainer, no hours')

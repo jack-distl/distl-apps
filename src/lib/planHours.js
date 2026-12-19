@@ -4,22 +4,16 @@
 //
 // These plans carry no task list (only the SEO plan has a chunk of tasks
 // worth planning and pushing to Monday), so the hours say what the retainer
-// buys: the period's hours, what is held back, and the AM / specialist split.
-// The two percentages are kept per plan on its settings
-// (`settings.adHocPercent`, `settings.accountManagementPercent`).
+// buys and how it splits. No ad hoc or account management buffers: with no
+// tasks to plan against, holding hours back changes nothing (Jack, Dec 2026).
+// The buffers stay on the SEO plan only.
 //
-//   retainer × months ÷ $180 = base hours
-//   − ad hoc (10%)            held back for unplanned requests
-//   − account management (5%) reserved from AM time
-//   = hours for the work
+//   retainer × months ÷ $180 = hours
 // split between AM and the specialist as on the DM Client Health Check board
 // in Monday: 30% AM, 70% specialist for Google Ads, Paid social and Organic
 // social, and all AM for Email.
 
-import {
-  HOURLY_RATE, DEFAULT_ADHOC_PERCENT, DEFAULT_ACCOUNT_MANAGEMENT_PERCENT,
-  roundToHalf, calculatePeriodMonths,
-} from './constants.js'
+import { HOURLY_RATE, roundToHalf, calculatePeriodMonths } from './constants.js'
 
 /** The AM / specialist split for a service, from its config (30 / 70 when unset). */
 export function hoursSplit(service) {
@@ -39,22 +33,15 @@ export function planHours(plan, service, clientRetainer = 0) {
   const gross = retainerAmount * months
   const baseHours = roundToHalf(gross / HOURLY_RATE)
 
-  const adHocPercent = plan.settings?.adHocPercent ?? DEFAULT_ADHOC_PERCENT
-  const bufferHours = roundToHalf(baseHours * (adHocPercent / 100))
-  const netPool = roundToHalf(baseHours - bufferHours)
-
-  const accountManagementPercent = plan.settings?.accountManagementPercent ?? DEFAULT_ACCOUNT_MANAGEMENT_PERCENT
-  const accountManagementHours = roundToHalf(baseHours * (accountManagementPercent / 100))
-  const availableHours = roundToHalf(netPool - accountManagementHours)
+  const availableHours = baseHours
 
   const split = hoursSplit(service)
-  const specialistHours = roundToHalf(netPool * split.specialist)
-  const amHours = roundToHalf(Math.max(0, netPool * split.am - accountManagementHours))
+  const specialistHours = roundToHalf(baseHours * split.specialist)
+  const amHours = roundToHalf(baseHours - specialistHours)
   const perMonth = h => (months > 0 ? roundToHalf(h / months) : 0)
 
   return {
-    retainerAmount, months, gross, baseHours, bufferHours, adHocPercent,
-    accountManagementPercent, accountManagementHours, availableHours,
+    retainerAmount, months, gross, baseHours, availableHours,
     amHours, specialistHours, split,
     availablePerMonth: perMonth(availableHours),
     amPerMonth: perMonth(amHours),

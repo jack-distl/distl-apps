@@ -97,6 +97,8 @@ const paidCampaignKind = service => ({
   plural: 'Campaigns',
   hint: 'How the account is structured. One card per campaign the specialist runs; the funnel stage is what the client view groups by.',
   groupBy: 'stage',
+  // Campaigns can carry their own targets, which add up into the account's.
+  targets: true,
   fields: [
     { key: 'stage', label: 'Funnel stage', type: 'select', options: FUNNEL_STAGES, client: true },
     { key: 'type', label: 'Type', type: 'select', options: asOptions(PLATFORM_TYPES[service]), client: true },
@@ -210,6 +212,7 @@ export const SERVICES = {
         label: 'Channel',
         plural: 'Channels',
         hint: 'One per platform we post to, with what that channel is for.',
+        targets: true,
         fields: [
           { key: 'platform', label: 'Platform', type: 'select', options: asOptions(SOCIAL_PLATFORMS), client: true },
           { key: 'goal', label: 'Channel goal', type: 'text', placeholder: 'e.g. Reach homeowners 35–55 in Perth’s northern suburbs', client: true },
@@ -270,6 +273,7 @@ export const SERVICES = {
         label: 'Automation',
         plural: 'Automations',
         hint: 'The flows that run on their own once built: welcome series, abandoned cart, post-purchase, lead nurture, renewals.',
+        targets: true,
         fields: [
           { key: 'trigger', label: 'Trigger', type: 'text', placeholder: 'e.g. New subscriber · Cart abandoned 1h', client: true },
           { key: 'emails', label: 'Emails in flow', type: 'number', client: true },
@@ -574,4 +578,60 @@ export function createMetric(preset = {}) {
 export function createLogEntry(kind) {
   const k = LOG_KINDS.find(x => x.id === kind) || LOG_KINDS.find(x => x.id === LEGACY_LOG_KINDS[kind]) || LOG_KINDS[0]
   return { id: generateId(), kind: k.id, body: '', isClient: true }
+}
+
+// ─── Targets per campaign, channel or flow ───────────────────
+//
+// A plan's metrics are its account-wide targets. A campaign (or channel, or
+// flow) can carry targets of its own in `detail.targets`, shaped like a
+// metric. Where an account target has the same name and adds up (a count, or
+// money where more is better), it becomes the total of the campaigns' targets
+// and actuals, so some clients run one account-wide goal and others a goal
+// per campaign that adds up to it. Cost and rate targets never add up: they
+// stay per campaign beside the account's own.
+
+/** The item kind whose cards carry targets (campaigns, channels, flows), or null. */
+export const targetKind = service => service?.itemKinds?.find(k => k.targets) || null
+
+export const itemTargets = item => (Array.isArray(item?.detail?.targets) ? item.detail.targets : [])
+
+/** True for a target that adds up across campaigns. */
+export const isAdditiveMetric = m => m?.unit === 'number' || (m?.unit === 'currency' && !m?.lowerIsBetter)
+
+const sameLabel = (a, b) => {
+  const x = String(a || '').trim().toLowerCase()
+  return !!x && x === String(b || '').trim().toLowerCase()
+}
+
+/** The campaigns' targets that add up into one account metric: { count, target, actual } or null. */
+export function metricRollup(metric, items) {
+  if (!isAdditiveMetric(metric)) return null
+  const parts = []
+  for (const item of items || []) for (const t of itemTargets(item)) if (sameLabel(t.label, metric.label)) parts.push(t)
+  if (!parts.length) return null
+  const has = v => v !== null && v !== undefined && v !== ''
+  const sum = key => (parts.some(t => has(t[key])) ? parts.reduce((total, t) => total + (Number(t[key]) || 0), 0) : null)
+  return { count: parts.length, target: sum('target'), actual: sum('actual') }
+}
+
+/** The plan with every account metric that adds up from its campaigns set to their totals. */
+export function syncRollups(plan) {
+  const items = plan.items || []
+  let changed = false
+  const metrics = (plan.metrics || []).map(m => {
+    const r = metricRollup(m, items)
+    if (!r || (r.target === m.target && r.actual === m.actual)) return m
+    changed = true
+    return { ...m, target: r.target, actual: r.actual }
+  })
+  return changed ? { ...plan, metrics } : plan
+}
+
+/** What a campaign's budget share comes to: { month, period } in dollars, or null without a media budget. */
+export function itemSpend(plan, item, shareKey = 'share') {
+  const share = Number(item?.detail?.[shareKey]) || 0
+  const budget = Number(plan?.mediaSpend) || 0
+  if (!budget || !share) return null
+  const month = Math.round(budget * share / 100)
+  return { month, period: month * planMonths(plan) }
 }

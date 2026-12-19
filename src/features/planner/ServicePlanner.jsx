@@ -10,15 +10,14 @@ import { useClientRetainers } from '../../hooks/useClientRetainers'
 import { useClientView } from '../../hooks/useClientView'
 import { useServicePlans, uploadPlanFile, deletePlanMedia } from '../../hooks/useServicePlans'
 import {
-  getService, getPlannerApp, planPeriodLabel, PLAN_RESULTS, optionLabel,
+  getService, getPlannerApp, planPeriodLabel, targetKind, syncRollups,
   createBlankPlan, rolloverPlan, suggestResult, createAttachment,
 } from '../../lib/servicePlanner'
 import { clientPath } from '../../lib/clientRoutes'
 import PlanClientView from './PlanClientView'
 import { buildExamplePlan, isExamplePlan } from '../../lib/planExamples'
-import {
-  MetricsEditor, ItemsEditor, LogEditor, ResultPicker, VisualsEditor, Section, AutoText, smallInputCls,
-} from './components/PlanEditorParts'
+import { VisualsEditor, smallInputCls } from './components/PlanEditorParts'
+import { ResultsPanel, ItemsPanel, NotesPanel, LandedPanel } from './components/PlanBoard'
 import { PlanOverview } from './components/PlanOverview'
 import { cn } from '../../lib/utils'
 import { planHours } from '../../lib/planHours'
@@ -119,7 +118,8 @@ export default function ServicePlanner({ appId }) {
   const current = plans.find(p => p.id === selectedId) || null
   const updatePlan = useCallback((patch) => {
     if (!selectedId) return
-    setPlans(prev => prev.map(p => p.id === selectedId ? { ...p, ...(typeof patch === 'function' ? patch(p) : patch) } : p))
+    // Account targets that add up from the campaigns follow every change.
+    setPlans(prev => prev.map(p => p.id === selectedId ? syncRollups({ ...p, ...(typeof patch === 'function' ? patch(p) : patch) }) : p))
     queueSave(selectedId)
   }, [selectedId, setPlans, queueSave])
 
@@ -181,7 +181,7 @@ export default function ServicePlanner({ appId }) {
 
   // The retainer to hours maths, as on the SEO plan.
   const hours = useMemo(() => (current && service ? planHours(current, service, clientRetainer) : null), [current, service, clientRetainer])
-  const setPlanSetting = useCallback((key, value) => updatePlan(p => ({ settings: { ...(p.settings || {}), [key]: value } })), [updatePlan])
+  const resultsKind = service ? targetKind(service) : null
 
   // ─── Guards ────────────────────────────────────────────────
   if (!app || !service) return <p className="text-ink-soft py-20 text-center">Unknown planner.</p>
@@ -305,7 +305,7 @@ export default function ServicePlanner({ appId }) {
           )}
 
           {current && (
-            <div className="space-y-10 pb-10">
+            <div className="space-y-6 pb-10">
               {/* The plan at a glance: goal and strategy, hours, and the commercials as a strip of boxes */}
               <PlanOverview
                 service={service}
@@ -314,23 +314,26 @@ export default function ServicePlanner({ appId }) {
                 clientRetainer={clientRetainer}
                 client={client}
                 onChange={updatePlan}
-                onSetting={setPlanSetting}
               />
 
-              <MetricsEditor
+              <ResultsPanel
                 service={service}
-                metrics={current.metrics}
-                onChange={metrics => updatePlan({ metrics })}
-                onRemove={id => removeWithUndo('metrics', id, 'Metric removed')}
+                plan={current}
+                kindConfig={resultsKind}
+                onChangeMetrics={metrics => updatePlan({ metrics })}
+                onRemoveMetric={id => removeWithUndo('metrics', id, 'Target removed')}
+                onChangeItems={items => updatePlan({ items })}
+                onRemoveItem={id => removeWithUndo('items', id, `${resultsKind?.label || 'Item'} removed`)}
               />
 
-              {service.itemKinds.map(kindConfig => (
-                <ItemsEditor
+              {service.itemKinds.filter(k => k !== resultsKind).map(kindConfig => (
+                <ItemsPanel
                   key={kindConfig.kind}
+                  service={service}
+                  plan={current}
                   kindConfig={kindConfig}
-                  items={current.items}
-                  onChange={items => updatePlan({ items })}
-                  onRemove={id => removeWithUndo('items', id, `${kindConfig.label} removed`)}
+                  onChangeItems={items => updatePlan({ items })}
+                  onRemoveItem={id => removeWithUndo('items', id, `${kindConfig.label} removed`)}
                 />
               ))}
 
@@ -341,23 +344,14 @@ export default function ServicePlanner({ appId }) {
                 onRemove={id => removeWithUndo('attachments', id, 'Visual removed', a => { if (a?.kind === 'file' && a.storage_path) deletePlanMedia(a.storage_path) })}
               />
 
-              <LogEditor
+              <NotesPanel
+                service={service}
                 log={current.log}
                 onChange={log => updatePlan({ log })}
                 onRemove={id => removeWithUndo('log', id, 'Note removed')}
               />
 
-              <Section
-                id="result"
-                title="How the period landed"
-                hint="Set at the review. Drives the badge on the client view and the history strip; the metrics suggest an answer but the team decides."
-                summary={optionLabel(PLAN_RESULTS, current.result || 'pending')}
-              >
-                <div className="space-y-3 rounded-2xl border border-sage-line bg-white p-5">
-                  <ResultPicker value={current.result || 'pending'} suggested={suggested} onChange={result => updatePlan({ result })} />
-                  <AutoText value={current.summary} onChange={summary => updatePlan({ summary })} placeholder="One or two sentences summing the period up for the client." className="text-sm leading-relaxed" />
-                </div>
-              </Section>
+              <LandedPanel plan={current} suggested={suggested} onChange={updatePlan} />
             </div>
           )}
         </div>
