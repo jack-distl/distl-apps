@@ -132,6 +132,8 @@ const HOURS_GENERAL = `We turn every monthly retainer into hours at $${HOURLY_RA
 ### SEO
 The SEO retainer is turned straight into hours, and the hours are split **60% to the specialist and 40% to the AM**.
 
+[split] Specialist 60 | AM 40
+
 For example, a $1,800 SEO retainer is 10 hours: 6 hours for the specialist and 4 hours for the AM.
 
 The SEO plan then works back from those hours to plan the quarter's tasks, after holding back the buffers below.
@@ -139,16 +141,20 @@ The SEO plan then works back from those hours to plan the quarter's tasks, after
 ### Google Ads, paid social and organic social
 The management fee is the retainer plus 10% of the planned media spend (Google Ads and paid social only, organic social has no media spend). The hours are split **70% to the specialist and 30% to the AM**.
 
+[split] Specialist 70 | AM 30
+
 For example, a Google Ads client on a $1,500 retainer with $3,000 of planned media spend pays $1,500 plus $300, so a $1,800 management fee. That's 10 hours: 7 hours for the specialist and 3 hours for the AM.
 
 ### Email
-All of the email retainer's hours go to the AM, because the AM plans, builds and sends the campaigns.`
+All of the email retainer's hours go to the AM, because the AM plans, builds and sends the campaigns.
+
+[split] AM 100`
 
 const WFM_CHECK = `WorkflowMax is the source of truth for whether a client's retainer is right. The hours above are the plan, and the time logged in WorkflowMax is what actually happened.
 
-1. Every month, compare each client's planned hours with the hours actually logged in WorkflowMax, as a rolling average over the last three months. One busy month on its own doesn't mean anything.
-2. If a client is consistently over their planned hours, the AM raises it with the marketing team lead and Ryan, so leadership can decide whether the retainer, the scope or the buffers need to change.
-3. The marketing team lead also checks these numbers every month, and raises it with the AM if a client is over and it isn't already being dealt with.`
+1. Every month, the marketing team lead compares each client's planned hours with the hours logged in WorkflowMax, as a rolling average over the last three months. One busy month on its own doesn't mean anything.
+2. If a client is significantly over, the marketing team lead talks to the AM about it.
+3. The AM can raise it with the marketing team lead at any time, whenever they feel the retainer is wrong or something needs changing. They don't need to wait for the monthly check.`
 
 // The SEO plan's buffers: a starting point, not a rule.
 const BUFFERS = `### SEO buffers are a baseline
@@ -240,7 +246,7 @@ export const PROCESS_PAGES = [
     sections: [
       s('rate', 'The basics', `- We work out every retainer at **$${HOURLY_RATE} an hour**. This rate is for our own planning and never goes to the client.
 - Every service has three tiers. A tier gives the starting direction for the hours, how often we report and how we report. It's where the plan starts, and the plan is adjusted to suit the client.
-- Each tier sets what the specialist delivers for reporting, for example their comments on a monthly KPI report. When a client is on several services and their total retainer is large, the AM can give them more reporting than their tier includes, such as a meeting instead of an emailed report. That extra reporting comes out of the AM's time, and what's expected of the specialist doesn't change.`),
+- Each tier sets what's expected of the specialist for reporting, for example their comments on a monthly KPI report, and that stays the same however big the client is. The AM can do more or less reporting around it to suit the client, for example a meeting instead of an emailed report for a client on several services with a large total retainer.`),
       s('quarterly', 'Working in quarters', `All of our retainers and processes are designed around quarters. Each quarter we set the objectives or targets, do the work, report on how it went and plan the next quarter. Strategy normally changes at the end of a quarter, not part way through.
 
 You can change this when a different rhythm suits the client better, for example a six month SEO block, or changing course mid-quarter when the client's focus changes in a big way.`),
@@ -312,7 +318,11 @@ Thank you.
 | Automated tech audit | Monthly | Monthly | Monthly |
 | Monthly reporting | Automated KPI report | Automated KPI report with specialist recommendations | In person meeting with specialist recommendations |
 | Quarterly reporting | Automated KPI report with AM recommendations | In person meeting with specialist recommendations | In person meeting with specialist recommendations |`),
-      s('hours', 'How the hours are worked out', `We turn the SEO retainer into hours at $${HOURLY_RATE} an hour, and split them **60% to the specialist and 40% to the AM**. For example, a $1,800 retainer is 10 hours: 6 for the specialist and 4 for the AM. The hours are an estimated plan, not a limit where work stops.
+      s('hours', 'How the hours are worked out', `We turn the SEO retainer into hours at $${HOURLY_RATE} an hour, and split them **60% to the specialist and 40% to the AM**.
+
+[split] Specialist 60 | AM 40
+
+For example, a $1,800 retainer is 10 hours: 6 for the specialist and 4 for the AM. The hours are an estimated plan, not a limit where work stops.
 
 The SEO plan does this maths for each period:
 
@@ -325,7 +335,7 @@ The SEO plan does this maths for each period:
 
 ${BUFFERS}
 
-WorkflowMax is the source of truth: each month, check the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
+WorkflowMax is the source of truth: the marketing team lead checks the rolling three-month average of logged hours against the plan each month. The full check is on Every client.`),
       s('who-for', 'Who each tier suits', `**Tier 1.** Brands that want to hold their rankings and aren't in a competitive industry. Short customer decision windows. A single range of products or services.
 
 **Tier 2.** Brands that want to lead their industry on website UX and content, or aim for top rankings, outside a competitive industry.
@@ -421,9 +431,11 @@ Thank you
 **Set-up add-ons:** complex tracking, GA4, Tag Manager, Merchant Centre, YouTube, DV360, CM360 and Microsoft Advertising accounts, product feed management, CRM or Zapier linking.`),
       s('hours', 'How the hours are worked out', `The management fee is the retainer plus 10% of the planned media spend. We turn it into hours at $${HOURLY_RATE} an hour and split them **70% to the specialist and 30% to the AM**.
 
+[split] Specialist 70 | AM 30
+
 For example, a $1,500 retainer with $3,000 of planned media spend is a $1,800 management fee, so 10 hours: 7 for the specialist and 3 for the AM.
 
-The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth: each month, check the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
+The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth: the marketing team lead checks the rolling three-month average of logged hours against the plan each month. The full check is on Every client.`),
       s('who-for', 'Who each tier suits', `**Tier 1.** Local targeting only. One objective or campaign type. Short decision windows. One range of products or services. Not a fit for monthly one-off promotions (ads get switched on and off before they've learned), products that each need their own messaging, or targeting interstate or overseas.
 
 **Tier 2.** Several objectives or campaign types, several regions interstate, long decision windows, or several product types.
@@ -510,9 +522,11 @@ If you have any questions in the meantime, please don't hesitate to reach out.
 A one-off **paid media strategy** is $2,450: an account audit, platform and audience overview, a full funnel campaign plan, audiences, a testing framework, creative best practice, KPIs, budget options and an implementation timeline.`),
       s('hours', 'How the hours are worked out', `The management fee is the retainer plus 10% of the planned media spend. We turn it into hours at $${HOURLY_RATE} an hour and split them **70% to the specialist and 30% to the AM**.
 
+[split] Specialist 70 | AM 30
+
 For example, a $1,500 retainer with $3,000 of planned media spend is a $1,800 management fee, so 10 hours: 7 for the specialist and 3 for the AM.
 
-The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth: each month, check the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
+The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth: the marketing team lead checks the rolling three-month average of logged hours against the plan each month. The full check is on Every client.`),
       s('who-for', 'Who each tier suits', `**Tier 1.** One objective. Short decision windows. One range of products. Not a fit for monthly one-off promotions, eCommerce (it needs fast ad turnover), or products that each need their own messaging.
 
 **Tier 2.** Several objectives or product types, long decision windows, or one range that needs several touchpoints. The client can supply new media at least quarterly.
@@ -597,9 +611,11 @@ If you have any questions in the meantime, please don't hesitate to reach out.
 **One-off fees.** Workshop $2,000. Strategy deck $1,800. Set-up $1,000 for one platform or $1,500 for two (Vista Social and client access, profile optimisation, Canva Pro).`),
       s('hours', 'How the hours are worked out', `The management fee is the retainer (there's no media spend). We turn it into hours at $${HOURLY_RATE} an hour and split them **70% to the specialist and 30% to the AM**.
 
+[split] Specialist 70 | AM 30
+
 For example, a $1,800 retainer is 10 hours: 7 for the specialist and 3 for the AM.
 
-The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth: each month, check the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
+The hours are an estimated plan, not a limit where work stops. The plan holds back ad hoc ${DEFAULT_ADHOC_PERCENT}% and account management ${DEFAULT_ACCOUNT_MANAGEMENT_PERCENT}% as a baseline the AM can push up or down. WorkflowMax is the source of truth: the marketing team lead checks the rolling three-month average of logged hours against the plan each month. The full check is on Every client.`),
       s('who-for', 'Who each tier suits', `**Tier 1.** Local or small businesses who need help with their pages and content for their site. Not a fit for monthly promotions (we only shoot every six months), eCommerce, or niche industries needing research and specific copy.
 
 **Tier 2.** Small to mid-sized businesses needing regular professional photos and video, with more than one product or service to show.
@@ -649,9 +665,13 @@ The hours are an estimated plan, not a limit where work stops. The plan holds ba
 **One-off emails.** Starter template from $600, growth from $900, enterprise from $1,200, double for templates editable in the ESP.
 
 **Add-ons.** Extra campaign from $300, new template component from $600, copy review $150 an hour, copywriting $180 an hour, custom graphics from $180.`),
-      s('hours', 'How the hours are worked out', `We turn the email retainer into hours at $${HOURLY_RATE} an hour, and **all of them go to the AM**, who plans, builds and sends the campaigns. For example, a $1,800 retainer is 10 AM hours.
+      s('hours', 'How the hours are worked out', `We turn the email retainer into hours at $${HOURLY_RATE} an hour, and **all of them go to the AM**, who plans, builds and sends the campaigns.
 
-The hours are an estimated plan, not a limit where work stops. WorkflowMax is the source of truth: each month, check the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
+[split] AM 100
+
+For example, a $1,800 retainer is 10 AM hours.
+
+The hours are an estimated plan, not a limit where work stops. WorkflowMax is the source of truth: the marketing team lead checks the rolling three-month average of logged hours against the plan each month. The full check is on Every client.`),
       s('setup', 'Set-up', `1. **Onboard.** Get the ESP login and store it in Keeper. No ESP? Add an hour of dev time and have the client create one: Mailchimp for lead generation, Klaviyo for eCommerce. Set up their Stripo workspace, add them to the [EDM clients board](${SOURCES.edmClientsBoard}) and gather brand guidelines, or use their website.
 2. **Design brief.** Client and industry, brand guidelines, the templates their tier includes, the modules needed (header, hero, content blocks, product grids, CTAs, footer), anything special like dark mode, and whether to lean mobile (most B2C) or desktop (most B2B). Submit it through Brand Support Requests and get the client's approval on the designs.
 3. **Templates in Stripo.** Designers build the masters as saved modules, named ClientName_ModuleType_Version, with image sizes in brackets and key content centred. Set up merge tags, test on desktop, mobile and tablet, and export to the ESP for testing and approval.
