@@ -242,6 +242,16 @@ Beta features `assistant`, `sprinkles` and `karts` (Team access). All hidden in 
 - **Sprinkles** (`Sprinkles.jsx`): every click throws sprinkles that pool into mounds at the bottom of the screen until a reload. Pip offers them about a minute in (pulls an ice cream from behind his back), once a session, and about ten clicks in says to refresh to tidy them up. The ice cream cone switch only shows when Pip is switched off; otherwise they're turned on and off from Pip's offer or the line under his chat box.
 - **Bumper karts** (`KartMode.jsx`): opens on a rules card with chequered flags and a big Ok, I'm ready button, then a 3, 2, 1, Go countdown with beeps. You drive a glowing hover kart (hover pods, swept fins, twin thrusters; an original design) with the arrow keys and Pip jumps out of the corner into his own kart to hunt you, firing rockets that get more accurate every five seconds (aim level 1 to 10: leads you more, wobbles less, fires faster). Space fires yours back; a hit spins a kart round once, then it blinks and can't be hit for a second, and counts on the scoreboard. Your kart ploughs boxes out of the way and your rockets blast them; Pip's kart and rockets glide over everything. Boxes only get CSS transforms (nothing is clicked or saved); Esc or the X stops it and everything slides back. The controls show as key caps in the bar along the top and on the rules card. Pip's process answers end with a link to the process page. Pip offers it about two minutes in, in his driving helmet. Both also sit under the chat box as "I can also: Add sprinkles, Play bumper karts". The dock tucks away to a tab (remembered per browser).
 
+### Claude connector (`api/mcp.js`, `api/_lib/mcp/`)
+
+Beta feature `claude_connector`. The app as a remote MCP server, so the team can use it from Claude (claude.ai, desktop, mobile, Claude Code). Added once in Claude under Organization settings, Connectors, Add, Custom, with the URL `https://<app>/api/mcp`, Sign in now, Register automatically. Each person then connects with their app login.
+
+- **Sign-in:** Supabase Auth's OAuth 2.1 server (Authentication, OAuth Server: on, authorization path `/oauth/consent`, dynamic client registration on). `api/oauth-protected-resource.js` (served at `/.well-known/oauth-protected-resource`, vercel.json rewrites) points Claude at it; the consent page is `components/OAuthConsent.jsx`, outside the main layout. The token Claude gets is the person's own Supabase session, so every call runs as them and RLS applies
+- **Access follows Team view:** the person's own switches, else Everyone, admins everything (`loadAccess` from Pip's `api/assistant/_lib/data.js`). Tools only register for switches that are on; the server checks switches itself because most tables only check signed in. Example client out unless switched on
+- **Tools:** reads (`find_clients`, `get_client`, `get_seo_plan`, `get_future_tasks`, `get_blueprint`, `get_plan`, `get_sitemap`, `get_process`, `query`), then `propose_change` (saves nothing, returns before and after plus a change code signed with `MCP_CHANGE_SECRET`, else the service key, for two hours) and `apply_change` (only that person's codes, refuses if the fields moved since). Add and edit only: SEO objectives, tasks and period goal, Future tasks, Blueprint goal, items and team notes (status changes go in the journey log), plan goal, strategy, summary and items, and process sections for admins. No deletes, retainers, dates, media budgets, new clients or Monday push
+- **Know-how:** the server's `INSTRUCTIONS` (`api/_lib/mcp/server.js`) teach Claude how the app hangs together, the house rules on hours and wording, and workshop-first: read, talk it through, propose, wait for a yes, apply, link. No separate skill. Keep them in step when the app changes
+- Every save is logged in `assistant_changes` (migration 030) with the values it replaced. `pnpm test:mcp`
+
 ### Future App Ideas
 
 - **Reporting Dashboard** — Generate monthly client reports
@@ -351,6 +361,8 @@ wp_archive (table_name, rows jsonb)   -- every WordPress table as exported on th
 /processes            # Retainers and processes (/processes/:key for one page)
 /settings             # Settings: lists and wording
 /admin/access         # Team access: who sees which features (admins only)
+/oauth/consent        # Allow Claude (or another app) to connect as you
+/api/mcp              # The Claude connector (MCP server)
 ```
 
 `:client` is the client's name as a slug (`/okr/amped-digital`), the same as the WordPress build; an id still resolves, so old links keep working (`lib/clientRoutes.js`, `hooks/useClientRoute.js`).

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Internal tools platform for Distl \u2014 Brand Purity. Digital Potency.",
+  "description": "Internal tools platform for Distl — Brand Purity. Digital Potency.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -17,14 +17,16 @@
     "test:monday": "node scripts/plan-hours-monday.test.mjs",
     "test:overview": "node scripts/client-summary.test.mjs",
     "test:processes": "node scripts/processes.test.mjs",
-    "test": "pnpm test:sitemap && pnpm test:planner && pnpm test:blueprint && pnpm test:routes && pnpm test:results && pnpm test:example && pnpm test:monday && pnpm test:overview && pnpm test:processes && pnpm test:assistant",
-    "test:assistant": "node scripts/assistant.test.mjs"
+    "test": "pnpm test:sitemap && pnpm test:planner && pnpm test:blueprint && pnpm test:routes && pnpm test:results && pnpm test:example && pnpm test:monday && pnpm test:overview && pnpm test:processes && pnpm test:assistant && pnpm test:mcp",
+    "test:assistant": "node scripts/assistant.test.mjs",
+    "test:mcp": "node scripts/mcp.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@radix-ui/react-alert-dialog": "^1.1.15",
     "@radix-ui/react-avatar": "^1.1.11",
     "@radix-ui/react-dialog": "^1.1.15",
@@ -43,7 +45,8 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.22.0",
-    "tailwind-merge": "^3.5.0"
+    "tailwind-merge": "^3.5.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.2.1",
