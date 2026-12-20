@@ -239,7 +239,7 @@ Everything the WordPress build (`DistlDev/distl-app-wp`) had now lives here, its
 Beta feature `snapshot`. One page a client opens from a link with no login: their goal, the monthly investment split by service, the journey so far (when each service started, then what's next), one panel per service with the plan running now beside its latest results, and Coming up next. In the proposals' look (Poppins, ExtraLight numbers, tint panels, ink panel for the money, pink numerals, coral dashes).
 
 - Built from the Overview's summary and Results (client view), so it says nothing those screens don't. No hours, no team notes, no Blueprint whys. Results are never framed as better or worse: each target shows as a bar with a tick for what we expected and a pill, Ahead of what we expected (10% or more better), As expected (from 5% under) or A little short. SEO shows search clicks each quarter as bars, then times seen and ranking against the quarter before; a plan's main count gets bars too once it has three periods. `pnpm test:snapshot`
-- **Client snapshot** on the Overview header opens `/clients/:client/snapshot`: the page exactly as the client sees it, with Make a link above it. A link keeps the page as it is that day (`client_snapshots.data`, migration 031), so it never changes under the client; make a fresh one after each quarter's results, and Turn off old ones. Each link shows how many times it was opened
+- **Client snapshot** on the Overview header opens `/clients/:client/snapshot`: the page exactly as the client sees it, with Make a link above it. A link keeps the page as it is that day (`client_snapshots.data`, migration 032), so it never changes under the client; make a fresh one after each quarter's results, and Turn off old ones. Each link shows how many times it was opened
 - The link is `/s/:token` (24 random characters), drawn outside the login and the app layout (`PublicSnapshot.jsx`). It reads through `api/snapshot.js`, the one API function with no session check: service key, token only, live links only, counts the open, noindex. A turned-off or unknown link says it has expired
 
 ### Pip, Sprinkles and bumper karts (bottom right, `src/components/assistant/`)
@@ -321,7 +321,7 @@ service_plan_items, service_plan_metrics, service_plan_log, service_plan_attachm
 platform_settings (setting_key, value jsonb)   -- Settings lists; admins write
 process_pages (key, title, sections jsonb, updated_by_name)   -- Retainers and processes edits (migration 029); admins write
 client_checklists (client_id, kind onboarding|service, services, groups jsonb, ticks jsonb, started_by, completed_at)   -- migration 029
-client_snapshots (token unique, client_id, data jsonb, created_by, revoked_at, open_count, last_opened_at)   -- snapshot links (migration 031)
+client_snapshots (token unique, client_id, data jsonb, created_by, revoked_at, open_count, last_opened_at)   -- snapshot links (migration 032)
 wp_archive (table_name, rows jsonb)   -- every WordPress table as exported on the move (migration 028), no policies: service role only
 ```
 

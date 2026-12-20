@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { actorFields } from '../lib/blueprint'
 import { snapshotToken } from '../lib/clientSnapshot'
 
-// A client's snapshot links (client_snapshots, migration 031). Without the
+// A client's snapshot links (client_snapshots, migration 032). Without the
 // database (local mock data) they live in memory for the visit.
 
 const memory = {} // clientId: rows, when there's no database
