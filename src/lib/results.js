@@ -72,6 +72,10 @@ export function priorityView(m) {
   return {
     count: n,
     empty: false,
+    clicks: m.hasSearches ? m.clicks : null,
+    impressions: m.hasSearches ? m.impressions : null,
+    clicksChange: m.clicksChange,
+    impressionsChange: m.impressionsChange,
     figures: figuresFor({ clicks: m.clicks, clicksChange: m.clicksChange, impressions: m.impressions, impressionsChange: m.impressionsChange, avgPosition: m.avgPosition, avgPositionChange: avgChange }),
     value: m.avgPosition != null ? String(m.avgPosition) : null,
     label: `average ranking for ${listWords}`,
@@ -110,6 +114,12 @@ export function priorityPagesView(sitemap, version) {
     count: n,
     empty: false,
     label: `the ${n === 1 ? 'priority page' : `${n} priority pages`} we're working on`,
+    clicks: all.clicks,
+    impressions: all.impressions,
+    clicksChange: all.clicksChange,
+    impressionsChange: all.impressionsChange,
+    avgPosition: all.avgPosition,
+    avgPositionChange: all.avgPositionChange,
     figures: figuresFor(all),
     pages: scope.map(p => {
       const a = aggregatePages(sitemap, version, [p])
@@ -118,6 +128,41 @@ export function priorityPagesView(sitemap, version) {
   }
 }
 
+
+/**
+ * SEO's numbers two ways, for the one switch on Results: the priority work
+ * (clicks and times seen for the priority pages, ranking for this review's
+ * priority keywords) or the whole site. Each is a headline (clicks) and two
+ * figures (times seen, average ranking), labelled for what they cover.
+ * `priority` is null when no priority pages or keywords are set.
+ */
+export function seoScopes(all, kw, pg) {
+  const hasKw = !!(kw && !kw.empty)
+  const hasPg = !!(pg && !pg.empty)
+  const site = {
+    headline: { value: formatNumber(all.clicks), raw: all.clicks, label: 'clicks from Google, the whole site', change: all.clicksChange },
+    figures: [
+      { key: 'impressions', label: 'Times seen on Google', value: formatNumber(all.impressions), change: all.impressionsChange },
+      { key: 'position', label: 'Average ranking, every tracked keyword', value: all.avgPosition != null ? String(all.avgPosition) : null, change: all.avgPositionChange, lowerIsBetter: true },
+    ],
+    ranking: all.avgPosition ?? null,
+  }
+  if (!hasKw && !hasPg) return { site, priority: null }
+  // Clicks come from the priority pages; with no pages flagged, from the priority keywords' searches
+  const from = hasPg ? pg : (kw.clicks != null ? kw : null)
+  const clicksLabel = hasPg ? `clicks to ${pg.label}` : `clicks on ${kw.label.replace(/^average ranking for /, '')}`
+  const priority = {
+    headline: from ? { value: formatNumber(from.clicks), raw: from.clicks, label: clicksLabel, change: from.clicksChange } : null,
+    figures: [
+      { key: 'impressions', label: 'Times seen on Google', value: from ? formatNumber(from.impressions) : null, change: from?.impressionsChange },
+      hasKw
+        ? { key: 'position', label: `Average ranking, ${kw.count === 1 ? 'the priority keyword' : `${kw.count} priority keywords`}`, value: kw.value, change: kw.figures[2].change, lowerIsBetter: true }
+        : { key: 'position', label: 'Average ranking, the priority pages\' keywords', value: pg.avgPosition != null ? String(pg.avgPosition) : null, change: pg.avgPositionChange, lowerIsBetter: true },
+    ],
+    ranking: hasKw ? (kw.value != null ? Number(kw.value) : null) : (pg.avgPosition ?? null),
+  }
+  return { site, priority }
+}
 
 /** The word a plan's result shows the client. */
 export function resultLabel(result) {
@@ -136,6 +181,10 @@ function metricChange(m) {
 
 // ─── SEO ─────────────────────────────────────────────────────
 
+const seoSeries = (periods, pick) => periods
+  .filter(p => p.reviewed && pick(p) != null)
+  .map(p => ({ id: p.id, label: p.label, actual: Number(pick(p)), expected: null }))
+
 /**
  * SEO as one service: each Sitemap review is a period, with the SEO plan's
  * work in those months. OKR periods with no review yet still appear (as
@@ -150,6 +199,7 @@ export function buildSeoResults(sitemap, okrPeriods = []) {
     const work = summariseOkrPeriods(r.okrPeriods)
     const pk = r.priorityKeywords
     const priority = priorityView(pk)
+    const pagesView = priorityPagesView(sitemap, r.version)
     out.push({
       id: r.version.id,
       label: r.label,
@@ -163,7 +213,8 @@ export function buildSeoResults(sitemap, okrPeriods = []) {
       // Ranking is reported on this period's priority keywords only
       second: priority.value != null ? { value: priority.value, label: priority.label } : null,
       priority,
-      priorityPages: priorityPagesView(sitemap, r.version),
+      priorityPages: pagesView,
+      scopes: seoScopes(r.all, priority, pagesView),
       doing: r.okrPeriods.flatMap(p => (p.objectives || []).filter(o => o.isActioned !== false).map(o => ({ id: o.id, text: o.title, on: true }))),
       result: null,
       planPeriodId: r.okrPeriods[0]?.id || null,
@@ -201,6 +252,7 @@ export function buildSeoResults(sitemap, okrPeriods = []) {
       second: null,
       priority: null,
       priorityPages: null,
+      scopes: null,
       doing: (p.objectives || []).filter(o => o.isActioned !== false).map(o => ({ id: o.id, text: o.title, on: true })),
       result: null,
       planPeriodId: p.id,
@@ -231,6 +283,21 @@ export function buildSeoResults(sitemap, okrPeriods = []) {
     altSeries: out.filter(p => p.priority?.value != null).map(p => ({ id: p.id, label: p.label, actual: Number(p.priority.value), expected: null })),
     altSeriesLabel: 'Average priority keyword ranking',
     altLowerIsBetter: true,
+    // The chart on the right follows the Priority / Whole site switch: clicks or ranking for each
+    scopeSeries: {
+      priority: {
+        clicks: seoSeries(out, p => p.scopes?.priority?.headline?.raw),
+        ranking: seoSeries(out, p => p.scopes?.priority?.ranking),
+        clicksLabel: 'Clicks to the priority pages',
+        rankingLabel: 'Average ranking of the priority keywords',
+      },
+      site: {
+        clicks: seoSeries(out, p => p.scopes?.site?.headline?.raw),
+        ranking: seoSeries(out, p => p.scopes?.site?.ranking),
+        clicksLabel: 'Clicks from Google, the whole site',
+        rankingLabel: 'Average ranking of every tracked keyword',
+      },
+    },
     latest: [...out].reverse().find(p => p.reviewed) || out[out.length - 1] || null,
     hasSitemap: overview.hasSitemap,
   }

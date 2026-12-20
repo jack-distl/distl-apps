@@ -125,6 +125,19 @@ console.log('Priority keywords')
   check(f.clicks.value === '30' && f.clicks.change.kind === 'up' && f.clicks.change.delta === 15 && f.impressions.value === '300', 'priority keywords: clicks and times seen from their searches, against the last review')
   const pg = res.periods[2].priorityPages
   check(pg.count === 12 && pg.label === "the 12 priority pages we're working on" && pg.figures[0].value === '60' && pg.figures[0].change.kind === 'up' && pg.pages[0].name === 'Page 1', 'priority pages: clicks, times seen and ranking, a row per page, the unflagged page left out')
+
+  // One switch: the priority work or the whole site, numbers and chart
+  const sc = res.periods[2].scopes
+  check(sc.priority.headline.value === '60' && sc.priority.headline.label === "clicks to the 12 priority pages we're working on" && sc.priority.figures[1].label === 'Average ranking, 12 priority keywords' && sc.priority.ranking === Number(res.periods[2].priority.value), 'priority: clicks to the priority pages, ranking of the priority keywords')
+  check(sc.site.headline.label === 'clicks from Google, the whole site' && sc.site.figures[1].label === 'Average ranking, every tracked keyword', 'whole site: labelled as the whole site')
+  check(res.scopeSeries.priority.clicks.length === 3 && res.scopeSeries.priority.clicks[2].actual === 60 && res.scopeSeries.priority.ranking.length === 3 && res.scopeSeries.site.ranking.length === 3, 'the chart has clicks and ranking for each side of the switch')
+
+  // A priority Home page is just itself, not the whole site under it
+  const home = { id: 'home', name: 'Home', url: '/', is_priority: true, keywords: [] }
+  const hs = { pages: [home, ...pages.map(x => ({ ...x, is_priority: x.id === 'pp0' }))], versions: [] }
+  check(perf.priorityPageScope(hs).map(x => x.id).sort().join() === 'home,pp0', 'a priority Home page counts as itself only')
+  const hub = { pages: [{ id: 'svc', name: 'Services', url: '/services/', is_priority: true }, { id: 'seo', name: 'SEO', url: '/services/seo/' }, { id: 'other', name: 'About', url: '/about/' }], versions: [] }
+  check(perf.priorityPageScope(hub).map(x => x.id).join() === 'svc,seo', 'any other priority hub still brings its pages')
 }
 
 console.log('Everything')

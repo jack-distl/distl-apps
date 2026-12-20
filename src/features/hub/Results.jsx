@@ -132,6 +132,7 @@ function planLink(service, client, periodId = null) {
 }
 
 function ServicePanel({ service, client, clientView }) {
+  const [scopeChoice, setScope] = useState('priority')
   const p = service.latest
   if (!p) return null
   const noun = service.noun || 'quarter'
@@ -139,7 +140,12 @@ function ServicePanel({ service, client, clientView }) {
   const expectation = p.expectation || p.goal
   const behind = !clientView && p.summary
   const next = !clientView ? (p.next || []).map(n => n.text).join(' ') : ''
-  const hasNumbers = !!(p.headline && p.headline.raw != null)
+  const isSeo = service.kind === 'seo'
+  // SEO: one switch for the whole panel, numbers and chart. Priority work first, the whole site on a click
+  const hasPriority = !!p.scopes?.priority
+  const scope = isSeo && p.scopes ? (scopeChoice === 'priority' && hasPriority ? 'priority' : 'site') : null
+  const head = scope ? p.scopes[scope].headline : p.headline
+  const hasNumbers = !!(head && head.raw != null)
   // Client view shows only what's filled in: no "not written yet", no empty
   // headings, no lists of work that hasn't been planned.
   const earlier = service.periods.filter(x => x.id !== p.id && (!clientView || x.expectation || x.goal || x.headline?.raw != null)).reverse()
@@ -152,6 +158,13 @@ function ServicePanel({ service, client, clientView }) {
             <h2 className="text-xl font-medium text-ink">{service.label}</h2>
             <span className="text-sm text-ink-faint">{p.label}</span>
           </div>
+          {scope && (hasPriority || !clientView) && (
+            <div className="inline-flex self-start rounded-full bg-white p-0.5 text-xs">
+              {[['priority', 'Priority pages and keywords', hasPriority], ['site', 'Whole site', true]].map(([v, label, on]) => (
+                <button key={v} type="button" disabled={!on} onClick={() => setScope(v)} className={cn('rounded-full px-3 py-1 font-medium transition-colors disabled:opacity-40', scope === v ? 'bg-ink text-white' : 'text-ink-soft hover:text-ink')}>{label}</button>
+              ))}
+            </div>
+          )}
           {(expectation || !clientView) && (
             <div className="space-y-2 rounded-2xl bg-white p-4">
               <AimPill aim={p.aim} />
@@ -161,15 +174,15 @@ function ServicePanel({ service, client, clientView }) {
           {(hasNumbers || !clientView) && <p className="mt-1 flex flex-wrap items-center gap-2 text-[15px] font-medium text-ink">What happened <LandedPill landed={p.landed} /></p>}
           {hasNumbers ? (
             <div>
-              <p className="text-6xl font-extralight leading-none tracking-tight text-ink tabular-nums">{p.headline.value}</p>
-              <p className="mt-1 text-[15px] text-ink-soft">{p.headline.label}</p>
-              {p.headline.expected && <p className="mt-2 text-[15px] text-ink-soft">We expected about <b className="font-medium text-ink">{p.headline.expected}</b></p>}
+              <p className="text-6xl font-extralight leading-none tracking-tight text-ink tabular-nums">{head.value}</p>
+              <p className="mt-1 text-[15px] text-ink-soft">{head.label}{scope && <ChangeSince change={head.change} />}</p>
+              {head.expected && <p className="mt-2 text-[15px] text-ink-soft">We expected about <b className="font-medium text-ink">{head.expected}</b></p>}
             </div>
           ) : clientView ? null : (
             <p className="text-sm text-ink-faint">{service.kind === 'seo' ? 'Numbers follow once these months are reviewed in the Sitemap.' : 'Numbers follow as the period runs.'}</p>
           )}
-          {service.kind === 'seo' ? (
-            <PriorityRanking period={p} client={client} clientView={clientView} />
+          {isSeo ? (
+            <SeoDetail period={p} scope={scope} client={client} clientView={clientView} />
           ) : p.second && (
             <p className="flex flex-wrap items-baseline gap-2 text-[15px] text-ink">
               <span className="text-2xl font-extralight tabular-nums">{p.second.value}</span>
@@ -188,7 +201,7 @@ function ServicePanel({ service, client, clientView }) {
         </div>
 
         <div className="flex flex-col justify-center gap-5 lg:col-span-7">
-          <Chart service={service} />
+          <Chart service={service} scope={scope} />
           {p.doing.length > 0 && (
             <div className="space-y-2">
               <p className="flex justify-between gap-2 text-sm text-ink-soft">
@@ -224,9 +237,9 @@ function ServicePanel({ service, client, clientView }) {
                 <span className="font-medium text-ink md:col-span-2">{e.label}</span>
                 <span className="text-ink-soft md:col-span-6">
                   {(e.expectation || e.goal || !clientView) && <AimPill aim={e.aim} className="mr-2" />}{e.expectation || e.goal}
-                  {e.priority?.value != null && <span className="mt-1 block text-xs">Priority keywords: average ranking {e.priority.value}{e.priority.movement ? `. ${e.priority.movement}` : ''}</span>}
+                  {scope !== 'site' && e.priority?.value != null && <span className="mt-1 block text-xs">Priority keywords: average ranking {e.priority.value}{e.priority.movement ? `. ${e.priority.movement}` : ''}</span>}
                 </span>
-                <span className="text-ink md:col-span-2">{e.headline?.raw != null ? <><b className="font-medium">{e.headline.value}</b>{e.headline.expected ? <span className="text-ink-faint"> of {e.headline.expected}</span> : null}</> : !clientView && <span className="text-ink-faint">To come</span>}</span>
+                <span className="text-ink md:col-span-2">{e.headline?.raw != null ? <><b className="font-medium">{scope ? (e.scopes?.[scope]?.headline?.value ?? '—') : e.headline.value}</b>{scope && <span className="text-ink-faint"> clicks</span>}{e.headline.expected ? <span className="text-ink-faint"> of {e.headline.expected}</span> : null}</> : !clientView && <span className="text-ink-faint">To come</span>}</span>
                 <span className="md:col-span-2 md:text-right"><LandedPill landed={e.landed} /></span>
               </li>
             ))}
@@ -240,15 +253,19 @@ function ServicePanel({ service, client, clientView }) {
 const fmt = (v, unit) => (unit ? formatMetric(v, unit) : formatNumber(v))
 
 /** Bars with a mark for what we expected, or plain columns where nothing was set (SEO's clicks). */
-function Chart({ service: svc }) {
+function Chart({ service: svc, scope = null }) {
   const [alt, setAlt] = useState(false)
-  const hasAlt = (svc.altSeries || []).length > 0
-  const service = alt && hasAlt ? { ...svc, series: svc.altSeries, seriesLabel: svc.altSeriesLabel, lowerIsBetter: svc.altLowerIsBetter } : svc
+  // SEO follows the panel's Priority / Whole site switch, clicks or ranking
+  const set = scope && svc.scopeSeries ? svc.scopeSeries[scope] : null
+  const base = set ? { ...svc, series: set.clicks, seriesLabel: set.clicksLabel, lowerIsBetter: false } : svc
+  const altSeries = set ? set.ranking : svc.altSeries
+  const hasAlt = (altSeries || []).length > 0
+  const service = alt && hasAlt ? { ...svc, series: altSeries, seriesLabel: set ? set.rankingLabel : svc.altSeriesLabel, lowerIsBetter: true, perList: scope !== 'site' } : base
   const data = (service.series || []).slice(-6)
   if (!data.length) return null
   const toggle = hasAlt && (
     <div className="inline-flex rounded-full bg-white p-0.5 text-xs">
-      {[[false, 'Clicks'], [true, 'Priority keyword ranking']].map(([v, label]) => (
+      {[[false, 'Clicks'], [true, 'Ranking']].map(([v, label]) => (
         <button key={label} type="button" onClick={() => setAlt(v)} className={cn('rounded-full px-3 py-1 font-medium transition-colors', alt === v ? 'bg-ink text-white' : 'text-ink-soft hover:text-ink')}>{label}</button>
       ))}
     </div>
@@ -310,7 +327,7 @@ function PositionChart({ service, data, toggle }) {
   return (
     <div className="space-y-3">
       {toggle}
-      <p className="text-sm text-ink-soft">{service.seriesLabel}, each period on its own list. Lower is better, so a taller column is a better ranking.</p>
+      <p className="text-sm text-ink-soft">{service.seriesLabel}{service.perList ? ', each period on its own list' : ''}. Lower is better, so a taller column is a better ranking.</p>
       <div>
         <div className="grid h-48 auto-cols-fr grid-flow-col items-end gap-2 pt-6">
           {data.map((d, i) => (
@@ -341,7 +358,7 @@ function ChangeText({ change, places = false }) {
 /** Clicks, times seen and average ranking for the set, each with its change since the last review. */
 function Figures({ figures }) {
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className={cn('grid gap-2', figures.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
       {figures.map(f => (
         <div key={f.key} className="rounded-2xl bg-white p-3">
           <p className="text-2xl font-extralight tabular-nums leading-tight text-ink">{f.value ?? '—'}</p>
@@ -353,110 +370,102 @@ function Figures({ figures }) {
   )
 }
 
+/** "up 120 since the last review" after a headline label. */
+function ChangeSince({ change }) {
+  if (!change || change.kind === 'none' || change.kind === 'new') return null
+  if (change.kind === 'flat') return <span>, the same as the last review</span>
+  return <span>, {change.kind === 'up' ? 'up' : 'down'} {formatNumber(change.delta)} since the last review</span>
+}
+
 /**
- * SEO's priority work, as a toggle: Priority keywords (this period's own
- * list) or Priority pages, each with clicks, times seen and the average
- * ranking, then the detail behind a click. Labelled as the priority list,
- * never as the site's average. In Client view, nothing shows when no list
- * is set.
+ * Under SEO's headline: times seen and the average ranking for the scope the
+ * switch is on, then for the priority work how the keywords moved and the
+ * pages and keywords behind a click. The ranking is labelled with what it
+ * covers: the priority keywords, or every tracked keyword for the whole site.
+ * With no priority list, team view says where to set one; Client view says nothing.
  */
-function PriorityRanking({ period: p, client, clientView }) {
-  const [view, setView] = useState('keywords')
-  const [open, setOpen] = useState(false)
-  if (!p.reviewed) return null
+function SeoDetail({ period: p, scope, client, clientView }) {
+  const [open, setOpen] = useState(null)
+  if (!p.reviewed || !p.scopes) return null
+  const set = p.scopes[scope]
   const kw = p.priority
   const pg = p.priorityPages
   const hasKw = kw && !kw.empty
   const hasPg = pg && !pg.empty
-  if (!hasKw && !hasPg) {
-    if (clientView) return null
-    return (
-      <p className="rounded-2xl bg-white p-4 text-sm text-ink-soft">
-        No priority keywords set for this period. <Link to={clientPath('sitemap', client)} className="font-medium text-pink hover:text-pink-dark">Set them on the Sitemap</Link>, in this review.
-      </p>
-    )
-  }
-  const showing = view === 'pages' ? (hasPg ? 'pages' : 'keywords') : (hasKw ? 'keywords' : 'pages')
-  const toggle = (
-    <div className="inline-flex self-start rounded-full bg-white p-0.5 text-xs">
-      {[['keywords', 'Priority keywords', hasKw], ['pages', 'Priority pages', hasPg]].filter(([, , on]) => on || !clientView).map(([v, label, on]) => (
-        <button key={v} type="button" disabled={!on} onClick={() => { setView(v); setOpen(false) }} className={cn('rounded-full px-3 py-1 font-medium transition-colors disabled:opacity-40', showing === v ? 'bg-ink text-white' : 'text-ink-soft hover:text-ink')}>{label}</button>
-      ))}
-    </div>
-  )
-  const showButton = (
-    <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="inline-flex items-center gap-1 text-sm font-medium text-ink hover:text-ink-soft">
-      {open ? `Hide the ${showing}` : `Show the ${showing}`} <ChevronDown size={14} className={cn('transition-transform', open && 'rotate-180')} />
-    </button>
-  )
   const th = 'py-1.5 pr-3 text-right font-normal'
   const td = 'py-1.5 pr-3 text-right tabular-nums'
-
-  if (showing === 'pages') {
-    return (
-      <div className="flex flex-col gap-2">
-        {toggle}
-        <p className="text-[15px] text-ink">For {pg.label}</p>
-        <Figures figures={pg.figures} />
-        {pg.pages.length > 0 && showButton}
-        {open && (
-          <div className="overflow-x-auto rounded-2xl bg-white p-3">
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-xs text-ink-soft"><th className="py-1.5 pr-3 font-normal">Page</th><th className={th}>Clicks</th><th className={th}>Times seen</th><th className="py-1.5 text-right font-normal">Average ranking</th></tr></thead>
-              <tbody className="divide-y divide-sage-line">
-                {pg.pages.map(r => (
-                  <tr key={r.id}>
-                    <td className="py-1.5 pr-3 text-ink">{r.name}</td>
-                    <td className={td}>{formatNumber(r.clicks)} <span className="block text-xs"><ChangeText change={r.clicksChange} /></span></td>
-                    <td className={cn(td, 'text-ink-soft')}>{formatNumber(r.impressions)}</td>
-                    <td className="py-1.5 text-right tabular-nums">{r.avgPosition ?? '—'} <span className="block text-xs"><ChangeText change={r.avgPositionChange} places /></span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    )
-  }
-
+  const showButton = (key, label) => (
+    <button type="button" onClick={() => setOpen(o => (o === key ? null : key))} aria-expanded={open === key} className="inline-flex items-center gap-1 text-sm font-medium text-ink hover:text-ink-soft">
+      {open === key ? `Hide the ${label}` : `Show the ${label}`} <ChevronDown size={14} className={cn('transition-transform', open === key && 'rotate-180')} />
+    </button>
+  )
   return (
     <div className="flex flex-col gap-2">
-      {toggle}
-      <p className="text-[15px] text-ink">For {kw.label.replace(/^average ranking for /, '')}</p>
-      <Figures figures={kw.figures} />
-      {kw.movement && <p className="text-[15px] text-ink">{kw.movement}{kw.detail ? <span className="text-ink-soft">, {kw.detail}</span> : null}.</p>}
-      {kw.newToList.length > 0 && <p className="text-sm text-ink-soft">New to the list this period: {keywordList(kw.newToList)}</p>}
-      {kw.newRanking.length > 0 && <p className="text-sm text-ink-soft">Ranking for the first time: {keywordList(kw.newRanking)}</p>}
-      {kw.notRanking.length > 0 && <p className="text-sm text-ink-soft">Not ranking: {keywordList(kw.notRanking)}</p>}
-      {showButton}
-      {open && (
-        <div className="overflow-x-auto rounded-2xl bg-white p-3">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-ink-soft">
-                <th className="py-1.5 pr-3 font-normal">Keyword</th>
-                <th className={th}>Clicks</th>
-                <th className={th}>Times seen</th>
-                <th className={th}>Last review</th>
-                <th className={th}>This review</th>
-                <th className="py-1.5 text-right font-normal">Change</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-sage-line">
-              {kw.keywords.map(k => (
-                <tr key={k.id}>
-                  <td className="py-1.5 pr-3 text-ink">{k.keyword}</td>
-                  <td className={td}>{k.clicks != null ? formatNumber(k.clicks) : '—'}</td>
-                  <td className={cn(td, 'text-ink-soft')}>{k.impressions != null ? formatNumber(k.impressions) : '—'}</td>
-                  <td className={cn(td, 'text-ink-soft')}>{k.before ?? '—'}</td>
-                  <td className={cn(td, 'text-ink')}>{k.position ?? 'Not ranking'}</td>
-                  <td className="py-1.5 text-right tabular-nums">{changeCell(k)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <Figures figures={set.figures} />
+      {scope === 'site' && !p.scopes.priority && !clientView && (
+        <p className="rounded-2xl bg-white p-4 text-sm text-ink-soft">
+          No priority keywords set for this period. <Link to={clientPath('sitemap', client)} className="font-medium text-pink hover:text-pink-dark">Set them on the Sitemap</Link>, in this review.
+        </p>
+      )}
+      {scope === 'priority' && (
+        <>
+          {hasKw && kw.movement && <p className="text-[15px] text-ink">Priority keywords: {kw.movement.charAt(0).toLowerCase() + kw.movement.slice(1)}{kw.detail ? <span className="text-ink-soft">, {kw.detail}</span> : null}.</p>}
+          {hasKw && kw.newToList.length > 0 && <p className="text-sm text-ink-soft">New to the list this period: {keywordList(kw.newToList)}</p>}
+          {hasKw && kw.newRanking.length > 0 && <p className="text-sm text-ink-soft">Ranking for the first time: {keywordList(kw.newRanking)}</p>}
+          {hasKw && kw.notRanking.length > 0 && <p className="text-sm text-ink-soft">Not ranking: {keywordList(kw.notRanking)}</p>}
+          {!hasKw && !clientView && (
+            <p className="text-sm text-ink-soft">No priority keywords set for this period. <Link to={clientPath('sitemap', client)} className="font-medium text-pink hover:text-pink-dark">Set them on the Sitemap</Link>.</p>
+          )}
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
+            {hasPg && pg.pages.length > 0 && showButton('pages', `${pg.count === 1 ? 'page' : `${pg.count} pages`}`)}
+            {hasKw && showButton('keywords', `${kw.count === 1 ? 'keyword' : `${kw.count} keywords`}`)}
+          </div>
+          {open === 'pages' && hasPg && (
+            <div className="overflow-x-auto rounded-2xl bg-white p-3">
+              <table className="w-full text-sm">
+                <thead><tr className="text-left text-xs text-ink-soft"><th className="py-1.5 pr-3 font-normal">Page</th><th className={th}>Clicks</th><th className={th}>Times seen</th><th className="py-1.5 text-right font-normal">Average ranking</th></tr></thead>
+                <tbody className="divide-y divide-sage-line">
+                  {pg.pages.map(r => (
+                    <tr key={r.id}>
+                      <td className="py-1.5 pr-3 text-ink">{r.name}</td>
+                      <td className={td}>{formatNumber(r.clicks)} <span className="block text-xs"><ChangeText change={r.clicksChange} /></span></td>
+                      <td className={cn(td, 'text-ink-soft')}>{formatNumber(r.impressions)}</td>
+                      <td className="py-1.5 text-right tabular-nums">{r.avgPosition ?? '—'} <span className="block text-xs"><ChangeText change={r.avgPositionChange} places /></span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {open === 'keywords' && hasKw && (
+            <div className="overflow-x-auto rounded-2xl bg-white p-3">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-ink-soft">
+                    <th className="py-1.5 pr-3 font-normal">Keyword</th>
+                    <th className={th}>Clicks</th>
+                    <th className={th}>Times seen</th>
+                    <th className={th}>Last review</th>
+                    <th className={th}>This review</th>
+                    <th className="py-1.5 text-right font-normal">Change</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-sage-line">
+                  {kw.keywords.map(k => (
+                    <tr key={k.id}>
+                      <td className="py-1.5 pr-3 text-ink">{k.keyword}</td>
+                      <td className={td}>{k.clicks != null ? formatNumber(k.clicks) : '—'}</td>
+                      <td className={cn(td, 'text-ink-soft')}>{k.impressions != null ? formatNumber(k.impressions) : '—'}</td>
+                      <td className={cn(td, 'text-ink-soft')}>{k.before ?? '—'}</td>
+                      <td className={cn(td, 'text-ink')}>{k.position ?? 'Not ranking'}</td>
+                      <td className="py-1.5 text-right tabular-nums">{changeCell(k)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
     </div>
   )
