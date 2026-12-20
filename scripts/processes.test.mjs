@@ -91,5 +91,21 @@ check(edited.edited && edited.updatedBy === 'Jack' && edited.sections.length ===
 const g = cl.buildChecklistGroups('service', ['email'], [lib.getProcessPage('general'), edited])
 check(g.some(x => x.items.some(i => i.text === 'Only step')), 'an edited page flows into new checklists')
 
+console.log('\nOnboarding timeline')
+{
+  const groups = cl.buildChecklistGroups('onboarding', ['seo', 'google_ads'], lib.PROCESS_PAGES)
+  const first = groups.find(g => g.title === 'SEO: Brief')?.items[0].id
+  const lines = cl.checklistLines({ kind: 'onboarding', groups, ticks: { [first]: { by: 'Jack' } } })
+  const seo = lines.find(l => l.key === 'seo')
+  check(lines.map(l => l.label).join() === 'Getting started,SEO,Google Ads', 'one line per service, getting started first')
+  check(seo.stages.map(s => s.title).join() === 'Brief,Strategy,Underway', 'SEO set-up splits into its stages')
+  check(seo.done === 1 && seo.current === 0 && seo.next.stage === 'Brief', 'a line knows its stage and next step')
+  for (const s of cl.CHECKLIST_SERVICES) {
+    const g = cl.buildChecklistGroups('service', [s.id], lib.PROCESS_PAGES).filter(x => x.items[0].id.startsWith(s.id + ':'))
+    check(g.length > 1, `${s.label}: set-up has stages`)
+  }
+}
+
 console.log(failures ? `\n${failures} failed` : '\nAll passed')
 process.exit(failures ? 1 : 0)
+
