@@ -34,6 +34,26 @@ export function normaliseUrl(input) {
   return s.toLowerCase()
 }
 
+/**
+ * A URL from Search Console or a rank tracker as a path on this site, for
+ * matching pages: protocol, `www.` and the site's own domain come off, then
+ * normaliseUrl (no query string or anchor, trailing slash, lower case).
+ * A bare host with no protocol (`distl.com.au/seo`) is read as a host too.
+ * Returns null when the URL is on a different site from `domain`.
+ */
+export function sitePath(input, domain = null) {
+  let s = String(input ?? '').trim()
+  if (!s) return null
+  const site = domain ? String(domain).trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '') : null
+  const withHost = s.match(/^(?:[a-z]+:)?\/\/([^/?#]+)(.*)$/i) || (!s.startsWith('/') && s.match(/^([a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?)([/?#].*)?$/i))
+  if (withHost) {
+    const host = withHost[1].toLowerCase().replace(/:\d+$/, '').replace(/^www\./, '')
+    if (site && host !== site) return null
+    s = withHost[2] || '/'
+  }
+  return normaliseUrl(s)
+}
+
 /** Path from a full URL for GSC matching (case-insensitive, trailing slash). */
 export function pathOfUrl(u) {
   return normaliseUrl(u)

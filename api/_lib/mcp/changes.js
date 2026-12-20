@@ -15,6 +15,7 @@ import { PROCESS_PAGES, mergeProcessPage } from '../../../src/lib/processLibrary
 import { logEntry } from '../../../src/lib/blueprint.js'
 import { clientSlug } from '../../../src/lib/clientRoutes.js'
 import { plannerHref } from '../../../src/lib/servicePlanner.js'
+import { SITEMAP_ACTIONS } from './sitemap.js'
 
 const PROPOSAL_MINUTES = 120
 
@@ -286,6 +287,8 @@ export const ACTIONS = {
       }
     },
   },
+  // Sitemap: domain and cadence, reviews, review numbers, keywords (./sitemap.js)
+  ...SITEMAP_ACTIONS,
 }
 
 // Plan features in one place for the tests
@@ -304,7 +307,7 @@ export function cleanFields(action, fields) {
   }
   for (const k of def.required || []) if (!(k in out) || out[k] === '') throw new Error(`${action} needs ${k}.`)
   if (!Object.keys(out).length) throw new Error('Nothing to change: fields is empty.')
-  return out
+  return def.clean ? def.clean(out) : out
 }
 
 // ─── Signing ─────────────────────────────────────────────────
@@ -333,6 +336,32 @@ export function readChange(code, { userId, now = Date.now() } = {}) {
 
 // The bits of the "before" row that this change would touch
 const touched = (before, fields) => (before ? Object.fromEntries(Object.keys(fields).map(k => [k, before[k] ?? null])) : null)
+// What apply checks hasn't moved: the action's own state (imports, keywords) or the touched fields
+const stateOf = (plan, fields) => (plan.state !== undefined ? plan.state : touched(plan.before, fields))
+
+// Big changes (an import's rows) wait on the server, so the change code stays
+// short and apply_change doesn't need the rows again. Only the person who
+// proposed it can read them back (assistant_proposals, migration 034).
+const INLINE_LIMIT = 2000
+
+async function holdFields(fields, ctx, exp) {
+  const json = JSON.stringify(fields)
+  if (json.length <= INLINE_LIMIT) return { f: fields }
+  await db.delete(`assistant_proposals?actor_email=${eq(ctx.user.email)}&expires_at=lt.${encodeURIComponent(new Date().toISOString())}`, ctx.token).catch(() => {})
+  const row = (await db.insert('assistant_proposals', { actor_email: ctx.user.email, fields, expires_at: new Date(exp).toISOString() }, ctx.token))[0]
+  if (!row) throw new Error("Couldn't hold the proposal on the server. Nothing is saved.")
+  return { p: row.id, h: fingerprint(fields) }
+}
+
+async function heldFields(payload, ctx) {
+  if (!payload.p) return payload.f
+  const row = (await db.get(`assistant_proposals?select=fields&id=${eq(payload.p)}`, ctx.token))[0]
+  if (!row || fingerprint(row.fields) !== payload.h) throw new Error("That proposal's rows aren't on the server any more. Propose it again.")
+  return row.fields
+}
+
+// A short line for the change log instead of a thousand rows
+const loggable = fields => (Array.isArray(fields.rows) ? { ...fields, rows: `${fields.rows.length} rows` } : fields)
 
 // ─── Propose and apply ───────────────────────────────────────
 
@@ -340,13 +369,18 @@ export async function proposeChange({ action, target, fields }, ctx) {
   const clean = cleanFields(action, fields)
   const plan = await ACTIONS[action].load(target, clean, ctx)
   const before = touched(plan.before, clean)
-  const changes = Object.keys(clean).map(k => ({ field: k, before: before ? before[k] : undefined, after: clean[k] }))
-  const code = signChange({ a: action, t: target, f: clean, b: fingerprint(before), u: ctx.user.id, exp: Date.now() + PROPOSAL_MINUTES * 60000 })
-  return {
+  const exp = Date.now() + PROPOSAL_MINUTES * 60000
+  const held = await holdFields(clean, ctx, exp)
+  const code = signChange({ a: action, t: target, ...held, b: fingerprint(stateOf(plan, clean)), u: ctx.user.id, exp })
+  const out = {
     change: code,
     what: plan.where,
-    action: plan.op === 'insert' ? 'add' : 'edit',
-    changes,
+    action: plan.op === 'insert' || (!plan.op && !plan.before) ? 'add' : 'edit',
+  }
+  if (plan.op || plan.before) out.changes = Object.keys(clean).map(k => ({ field: k, before: before ? before[k] : undefined, after: clean[k] }))
+  if (plan.preview) out.preview = plan.preview
+  return {
+    ...out,
     link: plan.link,
     next: 'Show the person this change in plain words (before and after). Only call apply_change with this change code once they have said yes to it. Nothing is saved yet.',
   }
@@ -354,15 +388,17 @@ export async function proposeChange({ action, target, fields }, ctx) {
 
 export async function applyChange({ change }, ctx) {
   const p = readChange(change, { userId: ctx.user.id })
-  const plan = await ACTIONS[p.a].load(p.t, p.f, ctx)
-  if (fingerprint(touched(plan.before, p.f)) !== p.b) throw new Error('Someone has changed this since it was proposed. Read it again, propose the change again and check it with the person.')
+  const fields = await heldFields(p, ctx)
+  const plan = await ACTIONS[p.a].load(p.t, fields, ctx)
+  if (fingerprint(stateOf(plan, fields)) !== p.b) throw new Error('Someone has changed this since it was proposed. Read it again, propose the change again and check it with the person.')
 
   let saved
-  if (plan.op === 'insert') saved = (await db.insert(plan.table, plan.row, ctx.token))[0]
+  if (plan.run) saved = await plan.run()
+  else if (plan.op === 'insert') saved = (await db.insert(plan.table, plan.row, ctx.token))[0]
   else if (plan.op === 'upsert') saved = (await db.upsert(plan.table, plan.row, ctx.token))[0]
   else {
-    const fields = plan.table === 'blueprint_elements' && 'service' in p.f && !('kind' in p.f) ? { ...p.f, kind: p.f.service ? 'retainer' : 'project' } : p.f
-    saved = (await db.update(plan.table, plan.id, { ...fields, ...(['blueprints', 'blueprint_elements', 'service_plans', 'okr_periods', 'okr_future_objectives'].includes(plan.table) ? { updated_at: new Date().toISOString() } : {}) }, ctx.token))[0]
+    const f = plan.table === 'blueprint_elements' && 'service' in fields && !('kind' in fields) ? { ...fields, kind: fields.service ? 'retainer' : 'project' } : fields
+    saved = (await db.update(plan.table, plan.id, { ...f, ...(plan.stamp || ['blueprints', 'blueprint_elements', 'service_plans', 'okr_periods', 'okr_future_objectives'].includes(plan.table) ? { updated_at: new Date().toISOString() } : {}) }, ctx.token))[0]
   }
   if (!saved) throw new Error("The database didn't save it (this person may not be allowed to change it). Nothing changed.")
 
@@ -372,8 +408,10 @@ export async function applyChange({ change }, ctx) {
   }
   await db.insert('assistant_changes', {
     actor_email: ctx.user.email, actor_name: ctx.actorName, action: p.a, target_table: plan.table,
-    target_id: String(saved.id ?? saved.key ?? plan.id ?? ''), fields: p.f, before: touched(plan.before, p.f),
+    target_id: String(saved.id ?? saved.key ?? plan.id ?? p.t ?? ''), fields: loggable(fields), before: touched(plan.before, fields),
   }, ctx.token).catch(() => {})
+  if (p.p) await db.delete(`assistant_proposals?id=${eq(p.p)}`, ctx.token).catch(() => {})
 
-  return { saved: true, what: plan.where, link: plan.link, id: saved.id ?? saved.key }
+  const { id, ...result } = plan.run ? saved : {}
+  return { saved: true, what: plan.where, link: plan.link, id: saved.id ?? saved.key, ...result }
 }

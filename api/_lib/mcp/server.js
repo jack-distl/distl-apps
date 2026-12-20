@@ -18,6 +18,11 @@ How the app hangs together:
 - Results holds each period's numbers. The Sitemap is the SEO Foundations page tree, keyword clusters and Search Console reviews.
 - Retainers and processes: how each service is priced, run and reported, plus the standard client emails.
 
+Sitemap reviews:
+- A review is a version of the sitemap holding one period's Search Console and ranking numbers. Reviews run in whole quarters by default (the sitemap's review cadence): period_start and period_end are the first day of the first and last month, so Oct to Dec 2026 is 2026-10-01 to 2026-12-01, named like "Oct – Dec 2026" (an en dash, the months, the year).
+- To load a review: get_sitemap for the ids and domain; edit_sitemap to set the domain if it's missing (URLs match pages by path, so the domain has to come off); add_sitemap_review if the period has no review yet; then import_sitemap_review_data once per kind (gsc_pages, gsc_queries, rankings). Over 1,000 rows, send the first lot with mode replace and the rest with mode add.
+- You fetch the numbers (Ahrefs, Search Console) and pass the rows in. Show the person the preview (matched, unmatched, what replace clears) before applying. Nothing unmatched is created: new pages and keywords are added in the app, or keywords with add_sitemap_keywords.
+
 House rules:
 - Talk about retainers in dollars. Hours only come up when planning the SEO plan or a plan, and never as "$X means Y hours".
 - $180 an hour. On the SEO plan, ad hoc 10%, account management 5% and offsite 5% are baselines to push and pull per client. Specialist to AM splits: SEO 60/40, Google Ads, paid and organic social 70/30, Email all AM.
@@ -31,7 +36,7 @@ Work with the person, workshop first:
 4. Only call apply_change after the person has clearly said yes to that change. Never apply on your own initiative, never bundle in changes they didn't see, and propose again if they change their mind on any detail.
 5. After saving, give them the link so they can see it in the app.
 
-What you can't do here: delete anything, change retainers, dates or media budgets, add clients, or push to Monday. Send the person to the link for those, and for anything visual (drag and drop, Client view, imports and exports).`
+What you can't do here: delete anything (reviews, pages and keywords included; an import's replace only clears that review's rows of the same kind), change retainers, dates or media budgets, add clients, or push to Monday. Send the person to the link for those, and for anything visual (drag and drop, Client view, imports and exports).`
 
 const ok = data => ({ content: [{ type: 'text', text: JSON.stringify(data, null, 1).slice(0, 60000) }] })
 const fail = err => ({ isError: true, content: [{ type: 'text', text: err?.message || String(err) }] })
@@ -98,8 +103,12 @@ export function buildServer(ctx) {
   if (access.can('sitemap')) {
     add('get_sitemap', {
       title: 'Sitemap',
-      description: "A client's SEO Foundations sitemap: pages, status, primary keyword and the review versions.",
-      inputSchema: { client: clientArg },
+      description: "A client's sitemap with ids for changes: sitemap_id, domain and review cadence, every page (id, url, status, primary keyword) and the versions (id, type, period). include keywords adds each page's keywords with ids; include versions adds row counts per review (page numbers, queries, keyword positions). url_prefix keeps the answer small on a big sitemap.",
+      inputSchema: {
+        client: clientArg,
+        include: z.array(z.enum(['keywords', 'versions'])).optional().describe('Extra detail: keywords, versions'),
+        url_prefix: z.string().optional().describe('Only pages whose url starts with this, like /services/'),
+      },
       annotations: READ,
     }, reads.getSitemap)
   }

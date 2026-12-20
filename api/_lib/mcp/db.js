@@ -21,7 +21,11 @@ export const db = {
   get: (path, token) => call('GET', path, token),
   insert: (table, row, token) => call('POST', table, token, row, 'return=representation'),
   update: (table, id, fields, token, key = 'id') => call('PATCH', `${table}?${key}=eq.${encodeURIComponent(id)}`, token, fields, 'return=representation'),
-  upsert: (table, row, token) => call('POST', table, token, row, 'resolution=merge-duplicates,return=representation'),
+  upsert: (table, row, token, onConflict) => call('POST', onConflict ? `${table}?on_conflict=${onConflict}` : table, token, row, 'resolution=merge-duplicates,return=representation'),
+  /** Delete by a filter path, e.g. `table?id=in.(…)`. Only the sitemap imports' replace uses it. */
+  delete: (path, token) => call('DELETE', path, token, undefined, 'return=minimal'),
 }
+
+export const inList = ids => `in.(${ids.map(id => encodeURIComponent(id)).join(',')})`
 
 export const eq = v => `eq.${encodeURIComponent(v)}`

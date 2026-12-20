@@ -171,19 +171,41 @@ export async function getPlan({ client, service, plan_id }, ctx) {
   }
 }
 
-export async function getSitemap({ client }, ctx) {
+export async function getSitemap({ client, include = [], url_prefix }, ctx) {
   const c = await resolveClient(client, ctx)
-  const map = (await db.get(`sitemaps?select=id,domain,review_cadence,sitemap_versions(id,name,type,period_start,period_end)&client_id=${eq(c.id)}`, ctx.token))[0]
+  const want = new Set(include)
+  const counts = want.has('versions') ? ',sitemap_version_page_metrics(count),sitemap_version_queries(count),sitemap_version_keyword_positions(count)' : ''
+  const map = (await db.get(`sitemaps?select=id,domain,review_cadence,is_foundations,sitemap_versions(id,name,type,sort_order,period_start,period_end${counts})&client_id=${eq(c.id)}`, ctx.token))[0]
   const link = `${ctx.base}/sitemap/${clientSlug(c)}`
-  if (!map) return { client: c.name, sitemap: null, link }
-  const pages = await db.get(`sitemap_pages?select=id,name,url,status,is_priority,sitemap_keywords(keyword,volume,is_primary)&sitemap_id=${eq(map.id)}&order=url.asc&limit=400`, ctx.token)
+  if (!map) return { client: c.name, sitemap: null, note: 'No sitemap yet. It starts in the app.', link }
+  const pages = []
+  const prefix = url_prefix ? `&url=like.${encodeURIComponent(String(url_prefix).replace(/[%*]/g, '') + '*')}` : ''
+  for (let from = 0; ; from += 1000) {
+    const rows = await db.get(`sitemap_pages?select=id,name,url,status,is_priority,sitemap_keywords(id,keyword,volume,is_primary,sort_order)&sitemap_id=${eq(map.id)}${prefix}&order=url.asc&offset=${from}&limit=1000`, ctx.token)
+    pages.push(...rows)
+    if (rows.length < 1000) break
+  }
+  const n = v => v?.[0]?.count ?? 0
+  const versions = [...map.sitemap_versions].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)).map(v => ({
+    id: v.id, name: v.name, type: v.type, period_start: v.period_start, period_end: v.period_end,
+    ...(want.has('versions') ? { rows: { page_metrics: n(v.sitemap_version_page_metrics), queries: n(v.sitemap_version_queries), keyword_positions: n(v.sitemap_version_keyword_positions) } } : {}),
+  }))
   return {
     client: c.name,
     sitemap: {
-      domain: map.domain, review_cadence: map.review_cadence, versions: map.sitemap_versions,
-      pages: pages.map(p => ({ name: p.name, url: p.url, status: p.status, priority: p.is_priority || undefined, primary_keyword: p.sitemap_keywords.find(k => k.is_primary)?.keyword, keywords: p.sitemap_keywords.length })),
+      sitemap_id: map.id, domain: map.domain, review_cadence: map.review_cadence, seo_foundations: map.is_foundations,
+      versions,
+      page_count: pages.length,
+      pages: pages.map(p => {
+        const kws = [...p.sitemap_keywords].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+        return {
+          id: p.id, name: p.name, url: p.url, status: p.status, priority: p.is_priority || undefined,
+          primary_keyword: kws.find(k => k.is_primary)?.keyword,
+          ...(want.has('keywords') ? { keywords: kws.map(k => ({ id: k.id, keyword: k.keyword, volume: k.volume, is_primary: k.is_primary })) } : { keyword_count: kws.length }),
+        }
+      }),
     },
-    note: 'For Search Console numbers per page or query, use query on sitemap_version_page_metrics or sitemap_version_queries with a version id.',
+    note: 'For Search Console numbers per page or query, use query on sitemap_version_page_metrics or sitemap_version_queries with a version id. Pass include ["keywords"] for keyword ids, ["versions"] for row counts per review, and url_prefix to look at one section of a big sitemap.',
     link,
   }
 }
