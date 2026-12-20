@@ -346,7 +346,8 @@ export function plannerHref(serviceId, client) {
 // ─── Helpers ─────────────────────────────────────────────────
 
 export function optionLabel(options, id) {
-  return (options || []).find(o => o.id === id)?.label || ''
+  // A value that isn't on the list is one the team typed (Custom): show it as is.
+  return (options || []).find(o => o.id === id)?.label || (id == null ? '' : String(id))
 }
 
 export function planPeriodLabel(plan) {
@@ -420,7 +421,11 @@ export function groupItems(items, kindConfig) {
   const field = kindConfig.fields.find(f => f.key === kindConfig.groupBy)
   const groups = (field?.options || []).map(o => ({ id: o.id, label: o.label, hint: o.hint, items: list.filter(i => i.detail?.[kindConfig.groupBy] === o.id) }))
   const rest = list.filter(i => !field?.options.some(o => o.id === i.detail?.[kindConfig.groupBy]))
-  if (rest.length) groups.push({ id: 'other', label: 'Other', items: rest })
+  // A stage the team typed themselves gets a group of its own, in the order first used.
+  const own = [...new Set(rest.map(i => i.detail?.[kindConfig.groupBy]).filter(v => typeof v === 'string' && v.trim()))]
+  own.forEach(v => groups.push({ id: `own-${v}`, label: v, items: rest.filter(i => i.detail?.[kindConfig.groupBy] === v) }))
+  const unset = rest.filter(i => !own.includes(i.detail?.[kindConfig.groupBy]))
+  if (unset.length) groups.push({ id: 'other', label: 'Other', items: unset })
   return groups.filter(g => g.items.length)
 }
 

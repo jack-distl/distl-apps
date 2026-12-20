@@ -77,10 +77,13 @@ const camp = m.SERVICES.google_ads.itemKinds[0]
 const groups = m.groupItems([
   { id: '1', kind: 'campaign', detail: { stage: 'conversion' } },
   { id: '2', kind: 'campaign', detail: { stage: 'awareness' } },
-  { id: '3', kind: 'campaign', detail: { stage: 'nope' } },
+  { id: '3', kind: 'campaign', detail: { stage: 'Launch week' } },
   { id: '4', kind: 'pillar', detail: {} },
+  { id: '5', kind: 'campaign', detail: {} },
 ], camp)
-check(groups.map(g => g.id).join(',') === 'awareness,conversion,other', 'campaigns grouped by funnel stage in funnel order, unknown stages last')
+check(groups.map(g => g.id).join(',') === 'awareness,conversion,own-Launch week,other', 'campaigns grouped by funnel stage in funnel order, then stages typed as Custom, then unset ones')
+check(groups.find(g => g.id === 'own-Launch week').label === 'Launch week', 'a custom stage is headed by what was typed')
+check(m.optionLabel(m.FUNNEL_STAGES, 'awareness') === 'Awareness' && m.optionLabel(m.FUNNEL_STAGES, 'Launch week') === 'Launch week' && m.optionLabel(m.FUNNEL_STAGES, null) === '', 'a custom value reads as itself')
 check(groups.every(g => g.items.every(i => i.kind === 'campaign')), 'other kinds are left out of the group')
 const item = m.createItem(camp)
 check(item.kind === 'campaign' && item.detail.stage === 'awareness' && item.status === 'planned', 'new campaign defaults to the first funnel stage')
