@@ -434,7 +434,7 @@ export function NotesPanel({ service, log, onChange, onRemove }) {
             return (
               <div key={kind.id} className="rounded-[1.75rem] bg-sage px-6 py-5">
                 <p className="text-2xl font-extralight tabular-nums text-pink">{String(k + 1).padStart(2, '0')}</p>
-                <p className="mt-1 text-sm font-medium text-ink">{kind.label} <span className="font-normal text-ink-faint">{entries.length || ''}</span></p>
+                <p className="mt-1 text-sm font-medium text-ink">{kind.label}</p>
                 <p className="mt-1 line-clamp-2 text-sm text-ink-soft">{entries[entries.length - 1]?.body || <span className="text-ink-faint">{kind.prompt}</span>}</p>
               </div>
             )
