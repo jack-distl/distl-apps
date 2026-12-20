@@ -59,6 +59,7 @@ function MovableCard({ page, moves, grouped, ...cardProps }) {
 export function passesFilters(page, filters) {
   if (isHome(page)) return true
   if (filters.hideNoKeyword && !primaryKeyword(page)) return false
+  if (filters.looseIds && !filters.looseIds.has(page.id)) return false
   return true
 }
 
@@ -92,8 +93,10 @@ export function TreeView({ sitemap, version, selectedPageId, onSelectPage, onAdd
   const hasPriorityIn = (root, children) => root.is_priority || children.some(c => c.is_priority)
 
   // Priority-only filter keeps columns that contain a priority page
-  const visibleSilos = silos.filter(({ root, children }) => !filters.priorityOnly || hasPriorityIn(root, children))
-  const visibleFunctional = filters.priorityOnly ? functional.filter(p => p.is_priority) : functional
+  const visibleSilos = silos.filter(({ root, children }) => (!filters.priorityOnly || hasPriorityIn(root, children))
+    && (!filters.looseIds || filters.looseIds.has(root.id) || children.some(c => filters.looseIds.has(c.id))))
+  const visibleFunctional = (filters.priorityOnly ? functional.filter(p => p.is_priority) : functional)
+    .filter(p => !filters.looseIds || filters.looseIds.has(p.id))
   const siloRoots = silos.map(s => s.root)
 
   // ─── Site level: everything rolled into Home ────────────
@@ -222,7 +225,7 @@ export function TreeView({ sitemap, version, selectedPageId, onSelectPage, onAdd
             </motion.div>
 
             {/* Functional column (hidden entirely when filtering to keyword focus) */}
-            {!filters.hideNoKeyword && (visibleFunctional.length > 0 || (!filters.priorityOnly && !readOnly)) && (
+            {!filters.hideNoKeyword && (visibleFunctional.length > 0 || (!filters.priorityOnly && !filters.looseIds && !readOnly)) && (
               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="w-72 shrink-0 relative ml-4 pl-4 border-l border-dashed border-gray-300">
                 <div className="text-[10px] font-semibold text-gray-400 mb-2">Functional</div>
                 <div className="space-y-2">

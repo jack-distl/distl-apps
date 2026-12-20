@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:sitemap": "node scripts/sitemap-export-parity.mjs && node scripts/sitemap-import-smoke.mjs",
+    "test:sitemap": "node scripts/sitemap-export-parity.mjs && node scripts/sitemap-import-smoke.mjs && node scripts/sitemap-fetch-tidy.test.mjs",
     "test:planner": "node scripts/service-planner.test.mjs",
     "test:blueprint": "node scripts/blueprint.test.mjs",
     "test:routes": "node scripts/client-routes.test.mjs",

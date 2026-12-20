@@ -10,6 +10,7 @@ import { hasPerf, pagePerfSummary, averagePosition, previousReview, pageClickBre
 import { cn } from '@/lib/utils'
 import { Hint } from '@/components'
 import { TemplateBuilder } from './TemplateBuilder'
+import { showUnderTargets } from '@/lib/sitemap/tidy'
 import { normaliseBlocks, parseDetails, dynamicValues, resolveDynamic, parseWords, formatWords } from '@/lib/sitemap/templateBlocks'
 
 const TOP_QUERIES = 3
@@ -86,14 +87,15 @@ export function DetailPanel({ sitemap, version, page, onClose, onJumpTemplate, o
   const { updatePage, updatePageUrl, addKeyword, updateKeyword, setPrimaryKeyword, deleteKeyword, addTemplate } = actions
   const isReview = version?.type === 'review'
   const showPerf = isReview && hasPerf(version, page)
+  const foundations = sitemap.is_foundations !== false
   const template = sitemap.templates.find(t => t.id === page.template_id) || null
   const [showAllQueries, setShowAllQueries] = useState(false)
   const period = versionPeriodLabel(version)
 
-  // "Show under": any top-level page (or home) other than this one
+  // "Show under": any page but home, this one and what sits beneath it
   const h = buildHierarchy(sitemap.pages)
   const naturalParent = h.parentOf(page)
-  const groupTargets = h.pages.filter(p => p.id !== page.id && !isHome(p) && (h.parentOf(p) === h.home || !h.parentOf(p)) && !p.group_parent_id)
+  const groupTargets = showUnderTargets(sitemap.pages, [page.id])
 
   function commitUrl(raw) {
     const next = normaliseUrl(raw)
@@ -279,7 +281,7 @@ export function DetailPanel({ sitemap, version, page, onClose, onJumpTemplate, o
         <EditableText value={page.url} onChange={commitUrl} title="Click to edit URL. Children can follow." disabled={readOnly} />
       </div>
 
-      {readOnly ? (template && (
+      {!foundations ? null : readOnly ? (template && (
         <div className="flex items-center gap-2 mt-3 text-xs">
           <span className="text-gray-400 w-20 shrink-0">Template</span>
           <span className="text-charcoal">{templateLabel(template)}</span>
@@ -306,12 +308,12 @@ export function DetailPanel({ sitemap, version, page, onClose, onJumpTemplate, o
 
       {!isHome(page) && !readOnly && (
         <div className="flex items-center gap-2 mt-2 text-xs">
-          <span className="text-gray-400 w-20 shrink-0 whitespace-nowrap inline-flex items-center gap-1">Show under <Hint>Puts this page in another hub's column on the board so related pages sit together. Visual only: the URL, hierarchy and WordPress export do not change.</Hint></span>
+          <span className="text-gray-400 w-20 shrink-0 whitespace-nowrap inline-flex items-center gap-1">Show under <Hint>Shows this page under another page on the board so related pages sit together, like team profiles under the Team page. Visual only: the URL, hierarchy and WordPress export do not change.</Hint></span>
           <Select value={page.group_parent_id || '__auto__'} onValueChange={v => updatePage(page.id, { group_parent_id: v === '__auto__' ? null : v }, { immediate: true })}>
             <SelectTrigger className="h-7 w-auto min-w-[10rem] text-xs">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="max-h-80">
               <SelectItem value="__auto__">
                 <span className="text-gray-500">{naturalParent && !isHome(naturalParent) ? `Its URL parent (${naturalParent.name})` : 'Its own column'}</span>
               </SelectItem>
@@ -365,6 +367,7 @@ export function DetailPanel({ sitemap, version, page, onClose, onJumpTemplate, o
         />
       </Section>
 
+      {foundations && (
       <Section label={template ? `Page template · ${templateLabel(template)}` : 'Page template'}>
         {!template && !readOnly && addTemplate ? (
           <TemplateBuilder
@@ -380,6 +383,7 @@ export function DetailPanel({ sitemap, version, page, onClose, onJumpTemplate, o
           <TemplateOutline template={template} values={dynamicValues(page, h, sitemap.dynamic_fields)} onOpen={template && !readOnly ? () => onJumpTemplate(template.id) : null} />
         )}
       </Section>
+      )}
 
       {!readOnly && (
       <div className="pt-4 mt-4 border-t border-gray-100 flex justify-end">

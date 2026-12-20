@@ -38,7 +38,7 @@ export default function SitemapHome() {
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-8">
         <div>
           <h1 className="text-2xl font-semibold text-charcoal">Sitemap Tool</h1>
-          <p className="text-gray-500 mt-1">SEO Foundations sitemaps, keyword clusters and performance reviews per client.</p>
+          <p className="text-gray-500 mt-1">Each client's sitemap, keywords and Search Console reviews, plus SEO Foundations for web builds.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-56">
@@ -76,10 +76,10 @@ export default function SitemapHome() {
                   ) : summaries ? (
                     <button
                       type="button"
-                      onClick={e => { e.stopPropagation(); navigate(`${clientPath('sitemap', client)}?start=foundations`) }}
+                      onClick={e => { e.stopPropagation(); navigate(clientPath('sitemap', client)) }}
                       className="text-sm text-coral hover:text-coral-dark inline-flex items-center gap-1"
                     >
-                      Start SEO Foundations <ArrowRight size={12} />
+                      Add a sitemap <ArrowRight size={12} />
                     </button>
                   ) : (
                     <p className="text-sm text-gray-400">Open</p>
