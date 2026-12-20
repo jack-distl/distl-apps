@@ -195,7 +195,7 @@ function StatusPill({ value, onChange }) {
 /** A campaign's own targets: small rows of name, actual and target. */
 function ItemTargets({ item, noun, presets, onChange }) {
   const targets = itemTargets(item)
-  const listId = `targets-${item.id}`
+  const names = [...new Set(presets.map(p => p.label))].map(label => ({ id: label, label }))
   const set = list => onChange(list)
   const update = (id, patch) => set(targets.map(t => {
     if (t.id !== id) return t
@@ -209,14 +209,13 @@ function ItemTargets({ item, noun, presets, onChange }) {
   }))
   return (
     <div className="space-y-2">
-      <datalist id={listId}>{presets.map(p => <option key={p.label} value={p.label} />)}</datalist>
       {targets.map(t => {
         const affix = UNIT_AFFIX[t.unit] || {}
         const tone = TONE[metricStatus(t)]
         return (
           <div key={t.id} className="group/t">
             <div className="flex items-baseline gap-2 text-sm">
-              <InlineText value={t.label} onChange={label => update(t.id, { label })} placeholder="Target" list={listId} className="min-w-0 flex-1 text-ink-soft" />
+              <InlineSelect value={t.label || null} options={names} onChange={label => update(t.id, { label: label || '' })} custom customPlaceholder="Name your own target" placeholder="Pick a target" ariaLabel="Target" className="min-w-0 flex-1 text-ink-soft" />
               <span className="shrink-0 font-medium text-ink"><InlineNumber value={t.actual} onChange={actual => update(t.id, { actual })} {...affix} ariaLabel="Actual" /></span>
               <span className="shrink-0 text-xs text-ink-faint">of <InlineNumber value={t.target} onChange={target => update(t.id, { target })} {...affix} ariaLabel="Target" /></span>
               <button type="button" onClick={() => set(targets.filter(x => x.id !== t.id))} className="shrink-0 text-sage-deep opacity-0 hover:text-red-700 group-hover/t:opacity-100 focus:opacity-100" aria-label="Remove target"><X size={12} /></button>

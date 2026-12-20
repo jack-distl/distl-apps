@@ -93,26 +93,64 @@ export function InlineNumber({ value, onChange, placeholder = '—', prefix, suf
   )
 }
 
-/** A pick from a list that looks like its label. `options` are { id, label }. */
-export function InlineSelect({ value, options, onChange, placeholder = 'Not set', className, ariaLabel }) {
+const CUSTOM = '__custom__'
+
+/**
+ * A pick from a list that looks like its label. `options` are { id, label }.
+ * With `custom`, the list ends in Custom, which turns the pick into a box to
+ * type your own; a value that isn't on the list is kept and shown as itself.
+ */
+export function InlineSelect({ value, options, onChange, placeholder = 'Not set', className, ariaLabel, custom, customPlaceholder = 'Type your own' }) {
+  const [typing, setTyping] = useState(false)
+  const [draft, setDraft] = useState('')
+  const own = custom && value != null && value !== '' && !options.some(o => o.id === value)
+  if (typing) {
+    const done = () => {
+      setTyping(false)
+      const text = draft.trim()
+      if (text) onChange(options.find(o => o.label.toLowerCase() === text.toLowerCase())?.id ?? text)
+    }
+    return (
+      <input
+        type="text"
+        autoFocus
+        value={draft}
+        placeholder={customPlaceholder}
+        aria-label={ariaLabel ? `${ariaLabel}, your own` : customPlaceholder}
+        onChange={e => setDraft(e.target.value)}
+        onBlur={done}
+        onKeyDown={e => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Escape') { setDraft(''); setTyping(false) }
+        }}
+        className={cn(INLINE, '-mx-1.5 w-[calc(100%+0.75rem)] min-w-0 border-ink bg-white px-1.5 py-0.5', className)}
+      />
+    )
+  }
   return (
     <select
       value={value ?? ''}
       aria-label={ariaLabel}
-      onChange={e => onChange(e.target.value === '' ? null : e.target.value)}
+      onChange={e => {
+        const v = e.target.value
+        if (v === CUSTOM) { setDraft(own ? value : ''); setTyping(true); return }
+        onChange(v === '' ? null : v)
+      }}
       className={cn(INLINE, '-mx-1.5 cursor-pointer appearance-none px-1.5 py-0.5', !value && 'text-ink-faint', className)}
     >
       <option value="">{placeholder}</option>
       {options.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+      {own && <option value={value}>{value}</option>}
+      {custom && <option value={CUSTOM}>{own ? 'Change your own…' : 'Custom…'}</option>}
     </select>
   )
 }
 
-/** One config-driven field (text, number, percent, currency, select, toggle), inline. */
+/** One config-driven field (text, number, percent, currency, select, toggle), inline. A select takes your own value too unless the field says `custom: false`. */
 export function InlineField({ field, value, onChange, className }) {
   switch (field.type) {
     case 'select':
-      return <InlineSelect value={value} options={field.options || []} onChange={onChange} ariaLabel={field.label} className={className} />
+      return <InlineSelect value={value} options={field.options || []} onChange={onChange} custom={field.custom !== false} ariaLabel={field.label} className={className} />
     case 'toggle':
       return (
         <label className={cn('inline-flex cursor-pointer items-center gap-1.5', className)}>
