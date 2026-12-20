@@ -8,6 +8,7 @@ import { DOMAINS, STATUSES, STATUS_META, statusLabel, STRAPLINE, GLUE_LINE, grou
 import { INTERNAL_TABS } from '@/lib/clientTools'
 import { resultsForElement } from '@/lib/results'
 import { StatusDot, StatusChip, Linkified } from './components/Bits'
+import { ClientOnboardingLines } from '../hub/ClientChecklists'
 import { ServiceResultsSummary } from '../hub/ServiceResultsSummary'
 
 /** The detail a client reads on an item: what, why, what it includes. */
@@ -151,7 +152,7 @@ export function ClientElementSheet({ element: el, attachments = [], log = [], re
  * props-driven, so a snapshot renders through exactly the same component
  * as the live board.
  */
-export default function BlueprintClientView({ client, clientName, goal, summary, elements = [], attachments = [], log = [], results = null, snapshotLabel = null, prospect = false }) {
+export default function BlueprintClientView({ client, clientName, goal, summary, elements = [], attachments = [], log = [], results = null, snapshotLabel = null, prospect = false, onboarding = [] }) {
   const groups = groupByDomain(elements)
   const next = nextMoves(elements)
   const journey = buildJourney(log, { clientOnly: true })
@@ -186,6 +187,12 @@ export default function BlueprintClientView({ client, clientName, goal, summary,
       >
         {goal && <p className="text-lg font-light leading-snug text-sage-deep md:text-xl">“{goal}”</p>}
       </ReportCover>
+
+      {onboarding.length > 0 && (
+        <ReportPage title="Getting you started" intro="Where we’re up to setting you up, and anything we need from you.">
+          <ClientOnboardingLines rows={onboarding} />
+        </ReportPage>
+      )}
 
       {summary && (
         <ReportPage kicker="Where you sit" title="The state of play" aside={<Legend className="lg:justify-end" />}>

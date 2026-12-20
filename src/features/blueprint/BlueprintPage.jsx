@@ -18,6 +18,9 @@ import { AddElementDialog } from './components/AddElementDialog'
 import { SnapshotPicker } from './components/SnapshotPicker'
 import { JourneyLog } from './components/JourneyLog'
 import BlueprintClientView from './BlueprintClientView'
+import { useClientChecklists } from '../../hooks/useClientChecklists'
+import { useAccess } from '../../hooks/useAccess'
+import { checklistProgress } from '../../lib/checklists'
 import BlueprintPrint from './BlueprintPrint'
 
 /**
@@ -38,6 +41,10 @@ export default function BlueprintPage({ backTo = '/' }) {
   // The high-level results behind each item (its sheet shows them and
   // links on to Results); the client's version keeps to what was shared.
   const { results } = useClientResults(clientId, { clientView: isClientView })
+  // Onboarding still under way shows on the client's Blueprint in Client view
+  const { checklists } = useClientChecklists(clientId)
+  const { can } = useAccess()
+  const onboarding = can('onboarding') ? checklists.filter(c => !checklistProgress(c).complete) : []
 
   const [snapshotId, setSnapshotId] = useState('live')
   const [snapshot, setSnapshot] = useState(null)
@@ -208,6 +215,7 @@ export default function BlueprintPage({ backTo = '/' }) {
               results={results}
               snapshotLabel={snapshotLabel}
               prospect={stage === 'prospect'}
+              onboarding={readOnly ? [] : onboarding}
             />
           )}
         </div>
