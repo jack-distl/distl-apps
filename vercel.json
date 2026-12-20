@@ -47,10 +47,14 @@
   ],
   "functions": {
     "api/assistant/chat.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "docs/pip/**"
     },
     "api/mcp.js": {
       "maxDuration": 60
+    },
+    "api/assistant/docs.js": {
+      "includeFiles": "docs/pip/**"
     }
   }
 }

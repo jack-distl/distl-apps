@@ -17,6 +17,7 @@ import { HOURLY_RATE, DEFAULT_ADHOC_PERCENT, DEFAULT_ACCOUNT_MANAGEMENT_PERCENT,
 import { clientSlug, slugify } from '../clientRoutes.js'
 import { plannerHref } from '../servicePlanner.js'
 import { PROCESS_PAGES, mergeProcessPage } from '../processLibrary.js'
+import { parseHelpDoc, searchHelp, helpPage, helpText } from './helpDocs.js'
 
 // ─── Words ───────────────────────────────────────────────────
 
@@ -174,7 +175,7 @@ export function seoPeriodHours(period, clientSeoRetainer = 0) {
  * session, so row rules apply). Cached for a minute so a conversation
  * doesn't keep fetching the same lists.
  */
-export function makeData(db, { can = () => true } = {}) {
+export function makeData(db, { can = () => true, loadDocs = null } = {}) {
   const cache = new Map()
   const once = (key, fn) => {
     const hit = cache.get(key)
@@ -199,6 +200,11 @@ export function makeData(db, { can = () => true } = {}) {
     reviews: clientId => once(`rv:${clientId}`, async () => {
       const maps = await rows(db.from('sitemaps').select('id,sitemap_versions(id,name,type,period_start,period_end,sitemap_version_page_metrics(clicks,impressions,position))').eq('client_id', clientId))
       return maps[0] || null
+    }),
+    // The help docs (docs/pip), through the signed-in API; none offline
+    helpDocs: () => once('help', async () => {
+      if (!loadDocs) return []
+      try { return (await loadDocs()).map(d => parseHelpDoc(d.key, d.text)) } catch { return [] }
     }),
     processPages: () => once('process', async () => {
       let saved = []
@@ -425,10 +431,11 @@ async function answerProcess({ question, service, data }) {
   const target = best?.page || page || pages.find(p => p.key === 'general')
   const link = `/processes/${target.key}`
   if (!best || best.score < 3) {
-    return { text: `That'll be on the [${target.title}](${link}) process page. It covers: ${(target.sections || []).map(s => s.title).slice(0, 10).join(', ')}.`, link }
+    return { score: best?.score || 0, text: `That'll be on the [${target.title}](${link}) process page. It covers: ${(target.sections || []).map(s => s.title).slice(0, 10).join(', ')}.`, link }
   }
   const body = stripMd(best.section.body)
   return {
+    score: best.score,
     text: `From [${best.page.title}](${link}), **${best.section.title}**${best.section.email ? ' (a client email you can copy from the page)' : ''}:\n${cutAt(body, 600)}\n\n[${body.length > 600 ? 'Read the rest on the process page' : 'Take me to the process'}](${link})`,
     link,
   }
@@ -441,10 +448,10 @@ async function answerClientCounts({ data }) {
   return { text: `${plural(by.active.length, 'active client')}, ${plural(by.prospect.length, 'prospect')} and ${plural(by.past.length, 'past client')}. They're all on the [Clients](/clients) page.${by.prospect.length ? `\nProspects: ${by.prospect.map(c => clientLink(c)).join(', ')}` : ''}`, link: '/clients' }
 }
 
-/** Last resort: the closest clients, pages and process sections to the words asked. */
-async function search({ question, data, can, isAdmin }) {
+/** The clients, pages and process sections closest to the words asked, as Markdown links, best first. */
+async function nearby({ question, data, can, isAdmin }) {
   const asked = words(question)
-  if (!asked.length) return null
+  if (!asked.length) return []
   const hits = []
   const score = text => {
     const hay = norm(text)
@@ -467,9 +474,41 @@ async function search({ question, data, can, isAdmin }) {
       }
     }
   }
-  hits.sort((a, b) => b.s - a.s)
-  if (!hits.length) return null
-  return { text: `Not sure I got that, but these look close:\n${hits.slice(0, 6).map(h => `- ${h.md}`).join('\n')}` }
+  return hits.sort((a, b) => b.s - a.s).map(h => h.md)
+}
+
+// ─── Help docs ───────────────────────────────────────────────
+
+// Questions about using the app rather than about a client's numbers
+const HOW_TO = /\b(can i|can we|can you|could i|how do|how can|how to|how does|how would|where do|where can|where is|wheres|is there|is it possible|what is|whats|what are|what does|why cant|why can i not|why is|do i|should i|claude|connector)\b/
+
+/** A section as a short answer, with its page when there is one. */
+function helpAnswer(hit, client) {
+  const page = helpPage(hit.section, client ? clientSlug(client) : null)
+  const body = cutAt(helpText(hit.section).replace(/\n{2,}/g, '\n'), 650)
+  const where = page ? `\n\n[${client && hit.section.page.includes(':client') ? `Open ${client.name}'s ${hit.doc.title}` : `Open ${hit.doc.title}`}](${page})` : ''
+  return { text: `**${hit.section.title}**\n${body}${where}`, link: page }
+}
+
+/** A section as a suggestion line: a link when it has a page, else its title to ask about. */
+function helpSuggestion(hit, client) {
+  const page = helpPage(hit.section, client ? clientSlug(client) : null)
+  return page ? `[${hit.section.title}](${page})` : `${hit.section.title} (ask me that)`
+}
+
+/**
+ * Not sure: say so, don't guess, and offer what looks close (help docs
+ * first, then clients, pages and process sections).
+ */
+async function unsure({ question, data, can, isAdmin, client, helpHits }) {
+  const lines = [
+    ...helpHits.slice(0, 3).map(h => helpSuggestion(h, client)),
+    ...(await nearby({ question, data, can, isAdmin })),
+  ]
+  const seen = new Set()
+  const list = lines.filter(l => (seen.has(l) ? false : seen.add(l))).slice(0, 5)
+  if (list.length) return { text: `I'm not sure about that one, so I won't guess. These might be what you're after:\n${list.map(l => `- ${l}`).join('\n')}` }
+  return { text: `I'm not sure about that one, and I'd rather not guess. Try asking it another way, or ask Jack.\n\n${help(can).text}` }
 }
 
 export const SUGGESTIONS = [
@@ -497,6 +536,9 @@ function help(can) {
 /**
  * Answer one question. ctx: { data (makeData), can, isAdmin, path, now }.
  * Returns { text (Markdown with app links), navigate: { path, label } | null }.
+ *
+ * Pip answers only when he's sure what's being asked. Anything else gets
+ * "I'm not sure" and a few links that look close, never a best guess.
  */
 export async function answer(question, ctx) {
   const { data, can = () => true, isAdmin = false, path = '', now = new Date() } = ctx
@@ -506,44 +548,65 @@ export async function answer(question, ctx) {
   if (!q.trim() || has(q, /^\s*(hi|hey|hello|gday|g day|yo|help|what can you do|what do you do)\b/) && q.trim().split(' ').length <= 4) return out(help(can))
 
   const clients = await data.clients()
-  const client = findClient(question, clients, path)
+  // A client the question names, else the one on screen ("this client")
+  const named = findClient(question, clients)
+  const client = named || clientFromPath(path, clients)
   const service = findService(question)
   const wantsNav = has(q, NAV)
+  const howTo = has(q, HOW_TO)
+
+  const docs = data.helpDocs ? await data.helpDocs() : []
+  const helpHits = searchHelp(question, docs)
+  const helpSure = helpHits[0]?.confident ? helpHits[0] : null
+  const fromHelp = () => {
+    const r = helpAnswer(helpSure, client)
+    return out(r, wantsNav && r.link ? { path: r.link, label: helpSure.doc.title } : null)
+  }
 
   // Pages that aren't a client's
   const appPage = APP_PAGES.find(p => p.re.test(q) && (!p.feature || can(p.feature)) && (!p.admin || isAdmin))
   if (appPage && (wantsNav || q.trim().split(' ').length <= 3)) return out({ text: `Taking you to [${appPage.label}](${appPage.path}).` }, { path: appPage.path, label: appPage.label })
 
   // Hours over / left (SEO plan)
-  if (can('seo_plan') && has(q, /\b(over hours|over (their|the|our)? ?hours|over ?servic|over budget|overs|hours left|left to plan|under ?planned|hours planned|how many hours|hours available|over allocated|overallocated)\b/)) {
+  if (can('seo_plan') && !howTo && has(q, /\b(over hours|over (their|the|our)? ?hours|over ?servic|over budget|overs|hours left|left to plan|under ?planned|hours planned|how many hours|hours available|over allocated|overallocated)\b/)) {
     const r = await answerHours({ client: has(q, /\b(who|which|anyone|everyone|all)\b/) ? null : client, data, now, wantsOver: has(q, /\bover/) })
     return out(r, wantsNav && r.link ? { path: r.link, label: 'SEO plan' } : null)
   }
 
   // Who's on a service
-  if (service && has(q, /\b(who|which|list|how many|anyone|everyone|running|doing)\b/) && !(client && !has(q, /\b(who|which|list|how many)\b/))) {
+  if (service && has(q, /\b(who|which|list|how many|anyone|everyone|running|doing)\b/) && !(client && !has(q, /\b(who|which|list|how many)\b/)) && !(howTo && helpSure)) {
     return out(await answerWhoIsOn({ service, data, can }))
   }
 
+  const processWords = can('processes') && has(q, /\b(process|processes|how do (we|i|you)|how to|onboard|onboarding|offboard|offboarding|steps|checklist|template email|email template|reporting email|report email|check in|checkin|inception|tier|tiers|pricing|price|included|includes|inclusions|whats in|what goes in|worked out|split)\b/)
+
+  // How to do something in the app, when the help docs know for sure
+  if (helpSure && howTo && !processWords) return fromHelp()
+
   // Retainers and money (unless it's about how a retainer works: that's the process pages)
   const aboutProcess = can('processes') && has(q, /\b(tier|tiers|included|inclusions|includes|whats in|what is in|what goes in|process|how do|how does|how are|worked out|split)\b/)
-  if (!aboutProcess && has(q, /\b(retainer|retainers|how much|worth|per month|a month|monthly|fee|fees|billing|revenue|budget|spend|paying|pay)\b/)) {
+  if (!aboutProcess && !(howTo && helpSure) && has(q, /\b(retainer|retainers|how much|worth|per month|a month|monthly|fee|fees|billing|revenue|budget|spend|paying|pay)\b/)) {
     if (client || service || has(q, /\b(total|all|everyone|overall|altogether)\b/) || !wantsNav) return out(await answerRetainer({ client, service, data }))
   }
 
-  // Processes
-  if (can('processes') && has(q, /\b(process|processes|how do (we|i|you)|how to|onboard|onboarding|offboard|offboarding|steps|checklist|template email|email template|reporting email|report email|check in|checkin|inception|tier|tiers|pricing|price|included|includes|inclusions|whats in|what goes in|worked out|split)\b/) && !(client && has(q, /\b(checklist|onboarding)\b/) && wantsNav)) {
+  // Processes, unless the help docs answer it better
+  if (processWords && !(client && has(q, /\b(checklist|onboarding)\b/) && wantsNav)) {
     const r = await answerProcess({ question, service, data })
-    return out(r, wantsNav ? { path: r.link, label: 'the process page' } : null)
+    if (helpSure && helpSure.score > (r.score || 0)) return fromHelp()
+    if ((r.score || 0) >= 3 || !helpHits.length) return out(r, wantsNav ? { path: r.link, label: 'the process page' } : null)
+    return out(await unsure({ question, data, can, isAdmin, client, helpHits }))
   }
 
   // Client counts and lists
-  if (!client && has(q, /\b(how many clients|list (of )?clients|all (the )?clients|prospects|past clients|our clients)\b/)) return out(await answerClientCounts({ data }))
+  if (!named && has(q, /\b(how many clients|list (of )?clients|all (the )?clients|prospects|past clients|our clients)\b/)) return out(await answerClientCounts({ data }))
+
+  // Anything else the help docs are sure about, unless it's about a named client's numbers
+  if (helpSure && (!named || howTo)) return fromHelp()
 
   if (client) {
     const page = clientPage(question, client, can, service)
     // Straight there
-    if (wantsNav) {
+    if (wantsNav && (named || page)) {
       const target = page || { label: 'Overview', path: `/clients/${clientSlug(client)}` }
       return out({ text: `Taking you to ${clientLink(client, target.path)} ${target.label}.` }, { path: target.path, label: `${client.name} ${target.label}` })
     }
@@ -559,20 +622,20 @@ export async function answer(question, ctx) {
       const r = await answerNow({ client, service, data, can, now })
       if (r) return out(r)
     }
-    if (page) return out({ text: `Here's ${clientLink(client, page.path)} ${page.label}. Taking you there.` }, { path: page.path, label: `${client.name} ${page.label}` })
-    // Just a client name: the big picture
-    const r = await answerRetainer({ client, service: null, data })
-    return out({ text: `${r.text}\n\nTheir [Overview](/clients/${clientSlug(client)}) has the big picture.` })
+    if (page && (named || wantsNav)) return out({ text: `Here's ${clientLink(client, page.path)} ${page.label}. Taking you there.` }, { path: page.path, label: `${client.name} ${page.label}` })
+    // Only a client's name, and nothing else asked: the big picture
+    if (named && words(question).every(w => norm(named.name).includes(` ${w}`) || w === String(named.abbreviation || '').toLowerCase())) {
+      const r = await answerRetainer({ client: named, service: null, data })
+      return out({ text: `${r.text}\n\nTheir [Overview](/clients/${clientSlug(named)}) has the big picture.` })
+    }
   }
 
   if (service && can('processes') && service.process && has(q, /\b(work|works|run|how)\b/)) {
     const r = await answerProcess({ question, service, data })
-    return out(r)
+    if ((r.score || 0) >= 3) return out(r)
   }
 
-  const found = await search({ question, data, can, isAdmin })
-  if (found) return out(found)
-  return out({ text: `I didn't quite catch that. ${help(can).text}` })
+  return out(await unsure({ question, data, can, isAdmin, client, helpHits }))
 }
 
 export { slugify }
