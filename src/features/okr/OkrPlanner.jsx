@@ -20,7 +20,7 @@ import ClientView from './ClientView'
 import FutureTasks, { FutureTaskPicker, UNCATEGORISED } from './FutureTasks'
 import { PageLinkPicker } from './components/PageLinkPicker'
 import { fetchClientSitemapPages } from '../../hooks/useSitemapData'
-import { Hint, Stat, StatRow, AddTile, SortableList, SortableItem, DragHandle, DragPreview, PeriodPills, periodOrder, ClientToolbar } from '../../components'
+import { Hint, Stat, StatRow, AddTile, SortableList, SortableItem, DragHandle, DragPreview, PeriodPills, periodOrder, ClientToolbar, ExpectationField } from '../../components'
 import { useClientRoute } from '../../hooks'
 import { useClientView } from '../../hooks/useClientView'
 import { useAccess } from '../../hooks/useAccess'
@@ -995,6 +995,13 @@ export default function OkrPlanner() {
                 className="w-full h-9 px-3.5 rounded-xl border border-sage-line bg-white text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:border-ink focus:ring-2 focus:ring-pink/30"
               />
             </div>
+            <ExpectationField
+              className="mt-4"
+              aim={currentPeriod.aim}
+              expectation={currentPeriod.expectation}
+              onChange={fields => updatePeriod(currentPeriod.id, fields)}
+              placeholder="e.g. More people finding them on Google as the new pages settle in, and the first mentions in AI answers."
+            />
           </div>
 
           {/* Hours: one line, with the workings on demand */}

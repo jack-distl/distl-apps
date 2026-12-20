@@ -19,6 +19,8 @@ function planFromDb(row) {
     goal: row.goal || '',
     strategy: row.strategy || '',
     summary: row.summary || '',
+    aim: row.aim || null,
+    expectation: row.expectation || '',
     result: row.result || 'pending',
     retainer: row.retainer ?? null,
     mediaSpend: row.media_spend ?? null,
@@ -44,6 +46,8 @@ function planToDb(plan, clientId) {
     goal: plan.goal || '',
     strategy: plan.strategy || '',
     summary: plan.summary || '',
+    // Only sent once set, so saves keep working on a database without migration 031.
+    ...(plan.aim || plan.expectation ? { aim: plan.aim || null, expectation: plan.expectation || '' } : {}),
     result: plan.result || 'pending',
     retainer: plan.retainer ?? null,
     media_spend: plan.mediaSpend ?? null,

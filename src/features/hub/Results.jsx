@@ -1,35 +1,23 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Flag } from 'lucide-react'
-import { LoadingSpinner, Stat, Tag } from '../../components'
-import { Report, ReportCover, ReportPage, ReportStats, ReportList, ReportNote, ReportEnd } from '../../components/report'
+import { ArrowRight } from 'lucide-react'
+import { LoadingSpinner } from '../../components'
+import { Fold } from '../../components/Fold'
+import { Report, ReportEnd } from '../../components/report'
 import { useClientRoute } from '../../hooks'
 import { useClientResults } from '../../hooks/useClientResults'
-import { periodsLine } from '../../lib/results'
-import { plannerHref } from '../../lib/servicePlanner'
+import { plannerHref, formatMetric } from '../../lib/servicePlanner'
 import { clientPath } from '../../lib/clientRoutes'
-import { formatCurrency } from '../../lib/constants'
+import { AIMS, LANDED, aimLabel } from '../../lib/expectations'
+import { formatNumber } from '../../lib/sitemap/tree'
 import { cn } from '../../lib/utils'
-import { ChangeIndicator, PositionChip } from '../sitemap/components/Chips'
-import { ResultBadge } from './ServiceResultsSummary'
-
-const changeTone = change => (!change || change.kind === 'none' || change.kind === 'flat' ? 'neutral' : change.kind === 'down' ? 'bad' : 'good')
-
-/** A stat's sub line: the change marker, then any note. */
-function StatSub({ stat }) {
-  if (!stat.change && !stat.sub) return null
-  return (
-    <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
-      {stat.change && <ChangeIndicator change={stat.change} className="whitespace-nowrap" />}
-      {stat.sub && <span>{stat.sub}</span>}
-    </span>
-  )
-}
 
 /**
- * Results: what we have done for the client and what it moved, every
- * service, in order. The high-level page behind the Blueprint, nothing to
- * do with planning. One layout for the team and the client: the client
- * version keeps to shared periods and client notes.
+ * Results: for each service, what we expected this period and what
+ * happened, then a chart of the periods so far and the work itself. Leads
+ * with the expectation, never with "is it better than last quarter?":
+ * plenty of retainers are about holding ground or doing the work well
+ * (lib/expectations.js). The team's view adds what's behind each result
+ * and what's next; Client view hides those.
  */
 export default function Results({ clientView = false }) {
   const { client, clientId, clientsLoading } = useClientRoute()
@@ -42,46 +30,83 @@ export default function Results({ clientView = false }) {
     return <div className="flex items-center justify-center py-20"><LoadingSpinner /></div>
   }
 
-  const { services, since, hasAny } = results
-  const glance = services
-    .filter(s => s.latest?.stats?.length)
-    .map(s => {
-      const stat = s.latest.stats[0]
-      return { key: s.id, label: `${s.label} · ${stat.label}`, value: stat.value, sub: <StatSub stat={{ ...stat, sub: s.latest.label }} />, tone: changeTone(stat.change) }
-    })
-  const line = since
-    ? `What the ongoing work has done and the difference it made, period by period, since ${since}.`
-    : 'What the ongoing work has done and the difference it made, period by period, from the first period.'
+  const { services, hasAny, headline } = results
+  const latestLabels = [...new Set(services.map(s => s.latest?.label).filter(Boolean))]
 
   return (
     <Report>
-      {clientView ? (
-        <ReportCover kicker="Prepared by Distl · Results" title={client.name} period={since ? `Since ${since}` : 'Results'} description={line} />
-      ) : (
-        <div className="mb-2">
-          <Tag tone="soft" size="xs">Results</Tag>
-          <h1 className="mt-2 text-3xl font-light tracking-tight text-ink">{client.name}</h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-ink-soft">{line} Every period shows here, shared with the client or not; the client's Results keeps to what they have been shown.</p>
-        </div>
+      <header className="pt-2">
+        <span className="inline-block rounded-full border border-ink px-3.5 py-0.5 text-sm text-ink">{client.name}</span>
+        <h1 className="mt-4 max-w-4xl text-3xl font-medium leading-tight tracking-tight text-ink md:text-[2.6rem]">
+          {headline || 'What we expected, and what happened'}
+        </h1>
+        <p className="mt-3 max-w-2xl text-base text-ink-soft">
+          {latestLabels.length ? `${latestLabels.join(', ')}. ` : ''}Each service says what we expected, then what happened. Not everything is meant to climb: some work is about holding ground, or simply doing the work well.
+        </p>
+      </header>
+
+      {services.length > 0 && (
+        <nav aria-label="At a glance" className="grid grid-cols-2 gap-3 rounded-[2rem] bg-ink p-3 sm:p-4 md:grid-cols-3 xl:grid-cols-5">
+          {services.map(s => <GlanceTile key={s.id} service={s} />)}
+        </nav>
       )}
 
-      {glance.length > 0 && <ReportStats items={glance} columns={Math.min(5, Math.max(2, glance.length))} />}
-
-      {services.map(svc => <ServiceSection key={svc.id} service={svc} client={client} clientView={clientView} />)}
+      {services.map(svc => <ServicePanel key={svc.id} service={svc} client={client} clientView={clientView} />)}
 
       {!hasAny && (
-        <ReportPage kicker="Results" title="Nothing to show yet" intro={clientView ? 'Results appear here once the first period has been shared.' : 'Plan a period in the SEO plan or a plan, add a Sitemap review, and the story starts here.'}>
+        <section className="rounded-3xl bg-sage p-6 md:p-8">
+          <h2 className="text-xl font-medium text-ink">Nothing to show yet</h2>
+          <p className="mt-1 text-sm text-ink-soft">{clientView ? 'Results appear here once the first period is planned.' : 'Plan a period in the SEO plan or a plan, add a Sitemap review, and results start here.'}</p>
           {!clientView && (
-            <div className="flex flex-wrap gap-2">
-              <Link to={clientPath('okr', client)} className="inline-flex h-9 items-center rounded-full border border-sage-line bg-white px-4 text-sm font-medium text-ink transition-colors hover:border-ink">Open the SEO plan</Link>
-              <Link to={clientPath('sitemap', client)} className="inline-flex h-9 items-center rounded-full border border-sage-line bg-white px-4 text-sm font-medium text-ink transition-colors hover:border-ink">Open the Sitemap</Link>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link to={clientPath('okr', client)} className="inline-flex h-9 items-center rounded-full border border-sage-line bg-white px-4 text-sm font-medium text-ink hover:border-ink">Open the SEO plan</Link>
+              <Link to={clientPath('sitemap', client)} className="inline-flex h-9 items-center rounded-full border border-sage-line bg-white px-4 text-sm font-medium text-ink hover:border-ink">Open the Sitemap</Link>
             </div>
           )}
-        </ReportPage>
+        </section>
+      )}
+
+      {hasAny && (
+        <footer className="grid grid-cols-1 gap-4 border-t border-sage-line pt-5 md:grid-cols-3">
+          {AIMS.map(a => (
+            <div key={a.id} className="space-y-1.5">
+              <AimPill aim={a.id} />
+              <p className="text-sm text-ink-soft">{a.hint}</p>
+            </div>
+          ))}
+        </footer>
       )}
 
       {clientView && hasAny && <ReportEnd />}
     </Report>
+  )
+}
+
+const pillBase = 'inline-flex items-center whitespace-nowrap rounded-full px-3 py-0.5 text-xs font-medium'
+
+function AimPill({ aim, className }) {
+  return <span className={cn(pillBase, 'bg-pink-100 text-ink', className)}>{aimLabel(aim)}</span>
+}
+
+function LandedPill({ landed, onInk = false }) {
+  const l = LANDED[landed]
+  if (!l) return null
+  const tone = l.tone === 'ink'
+    ? (onInk ? 'bg-pink text-ink' : 'bg-ink text-white')
+    : l.tone === 'pink' ? 'bg-pink-100 text-ink' : (onInk ? 'border border-white text-white' : 'border border-ink text-ink')
+  return <span className={cn(pillBase, tone)}>{l.label}</span>
+}
+
+function GlanceTile({ service: s }) {
+  const p = s.latest
+  return (
+    <a href={`#results-${s.id}`} className="flex min-w-0 flex-col gap-1 rounded-2xl bg-white/[0.07] p-4 text-white transition-colors hover:bg-white/[0.12]">
+      <span className="text-sm font-medium">{s.label}</span>
+      {p && <span className="text-xs text-white/70">{aimLabel(p.aim)}</span>}
+      <span className="mt-1 text-3xl font-extralight tracking-tight text-pink tabular-nums">{p?.headline?.value ?? '—'}</span>
+      <span className="text-xs text-white/70">{p?.headline?.label || p?.label || ''}</span>
+      {p?.landed && <span className="mt-1"><LandedPill landed={p.landed} onInk /></span>}
+    </a>
   )
 }
 
@@ -94,109 +119,147 @@ function planLink(service, client, periodId = null) {
   }
 }
 
-/** One service: the latest numbers, then every period oldest first. */
-function ServiceSection({ service, client, clientView }) {
-  const latest = service.latest
-  const link = planLink(service, client)
+function ServicePanel({ service, client, clientView }) {
+  const p = service.latest
+  if (!p) return null
+  const noun = service.noun || 'quarter'
+  const link = planLink(service, client, p.planPeriodId)
+  const expectation = p.expectation || p.goal
+  const behind = !clientView && p.summary
+  const next = !clientView ? (p.next || []).map(n => n.text).join(' ') : ''
+  const earlier = service.periods.filter(x => x.id !== p.id).reverse()
   return (
-    <ReportPage
-      kicker={latest ? `Latest · ${latest.label}` : service.label}
-      title={service.label}
-      intro={periodsLine(service)}
-      aside={latest && (latest.goal || latest.result) ? (
-        <div className="lg:text-right">
-          {latest.result && <div className="mb-2 lg:flex lg:justify-end"><ResultBadge result={latest.result} /></div>}
-          {latest.goal && <p className="text-sm text-ink-soft">{latest.goal}</p>}
+    <section id={`results-${service.id}`} className="scroll-mt-28 space-y-4">
+      <div className="grid grid-cols-1 gap-6 rounded-[1.75rem] bg-sage p-5 sm:p-6 md:p-8 lg:grid-cols-12">
+        <div className="flex flex-col gap-3 lg:col-span-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-xl font-medium text-ink">{service.label}</h2>
+            <span className="text-sm text-ink-faint">{p.label}</span>
+          </div>
+          <div className="space-y-2 rounded-2xl bg-white p-4">
+            <AimPill aim={p.aim} />
+            <p className="text-[15px] text-ink"><span className="text-ink-soft">What we expected: </span>{expectation || <span className="text-ink-faint">Not written yet.</span>}</p>
+          </div>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-[15px] font-medium text-ink">What happened <LandedPill landed={p.landed} /></p>
+          {p.headline && p.headline.raw != null ? (
+            <div>
+              <p className="text-6xl font-extralight leading-none tracking-tight text-ink tabular-nums">{p.headline.value}</p>
+              <p className="mt-1 text-[15px] text-ink-soft">{p.headline.label}</p>
+              {p.headline.expected && <p className="mt-2 text-[15px] text-ink-soft">We expected about <b className="font-medium text-ink">{p.headline.expected}</b></p>}
+            </div>
+          ) : (
+            <p className="text-sm text-ink-faint">{service.kind === 'seo' ? 'Numbers follow once these months are reviewed in the Sitemap.' : 'Numbers follow as the period runs.'}</p>
+          )}
+          {p.second && (
+            <p className="flex flex-wrap items-baseline gap-2 text-[15px] text-ink">
+              <span className="text-2xl font-extralight tabular-nums">{p.second.value}</span>
+              <span>{p.second.label}</span>
+            </p>
+          )}
+          {(behind || next) && (
+            <div className="space-y-1.5 rounded-2xl bg-white p-4 text-sm leading-relaxed text-ink">
+              {behind && <p><b className="font-medium">Behind it: </b>{p.summary}</p>}
+              {next && <p><b className="font-medium">Next: </b>{next}</p>}
+            </div>
+          )}
+          {!clientView && (
+            <Link to={link.href} className="mt-auto inline-flex items-center gap-1 self-start pt-1 text-sm font-medium text-pink hover:text-pink-dark">{link.label} <ArrowRight size={14} /></Link>
+          )}
         </div>
-      ) : null}
-    >
-      {latest?.stats?.length > 0 && (
-        <ReportStats
-          className="mb-6"
-          columns={Math.min(4, latest.stats.length)}
-          items={latest.stats.map(s => ({ key: s.key, label: s.label, value: s.value, accent: !!s.accent, sub: <StatSub stat={s} />, tone: changeTone(s.change) }))}
-        />
-      )}
-      <ol className="divide-y divide-sage-line border-t border-sage-line">
-        {service.periods.map(p => <PeriodRow key={p.id} period={p} service={service} client={client} clientView={clientView} />)}
-      </ol>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
-        <Link to={link.href} className="inline-flex items-center gap-1 font-medium text-pink transition-colors hover:text-pink-dark">{link.label} <ArrowRight size={14} /></Link>
-        {!clientView && service.kind === 'seo' && !service.hasSitemap && (
-          <Link to={clientPath('sitemap', client)} className="text-ink-soft transition-colors hover:text-ink">Start the Sitemap to add reviews</Link>
-        )}
+
+        <div className="flex flex-col justify-center gap-5 lg:col-span-7">
+          <Chart service={service} />
+          {p.doing.length > 0 && (
+            <div className="space-y-2">
+              <p className="flex justify-between gap-2 text-sm text-ink-soft">
+                <span>The work this {noun}</span>
+                {service.kind === 'plan' && <span>{p.doing.filter(d => d.on).length} of {p.doing.length} running</span>}
+              </p>
+              <ul className="space-y-1.5">
+                {p.doing.slice(0, 6).map(d => (
+                  <li key={d.id} className="flex items-center gap-3 rounded-xl bg-white px-3 py-2 text-sm text-ink">
+                    <span className={cn('h-3.5 w-3.5 shrink-0 rounded-full border-2 border-ink', d.on && 'bg-ink')} />
+                    <span className="min-w-0 flex-1">{d.text}</span>
+                    {service.kind === 'plan' && <span className="shrink-0 text-xs text-ink-faint">{d.on ? 'Running' : 'Planned'}</span>}
+                  </li>
+                ))}
+                {p.doing.length > 6 && <li className="px-3 text-xs text-ink-faint">and {p.doing.length - 6} more</li>}
+              </ul>
+            </div>
+          )}
+        </div>
       </div>
-    </ReportPage>
+
+      {earlier.length > 0 && (
+        <Fold
+          title={`Earlier ${service.noun === 'half year' ? 'periods' : `${noun}s`}`}
+          summary={`${earlier.length} before ${p.label}`}
+          className="p-4 sm:p-5 md:p-6"
+          openLabel="Show"
+          closeLabel="Hide"
+        >
+          <ol className="divide-y divide-sage-line">
+            {earlier.map(e => (
+              <li key={e.id} className="grid grid-cols-1 gap-2 py-3 text-sm md:grid-cols-12 md:gap-4">
+                <span className="font-medium text-ink md:col-span-2">{e.label}</span>
+                <span className="text-ink-soft md:col-span-6"><AimPill aim={e.aim} className="mr-2" />{e.expectation || e.goal}</span>
+                <span className="text-ink md:col-span-2">{e.headline?.raw != null ? <><b className="font-medium">{e.headline.value}</b>{e.headline.expected ? <span className="text-ink-faint"> of {e.headline.expected}</span> : null}</> : <span className="text-ink-faint">To come</span>}</span>
+                <span className="md:col-span-2 md:text-right"><LandedPill landed={e.landed} /></span>
+              </li>
+            ))}
+          </ol>
+        </Fold>
+      )}
+    </section>
   )
 }
 
-/** One period: when, what we did, what happened. The label opens the plan at that period. */
-function PeriodRow({ period: p, service, client, clientView }) {
-  const seo = service.kind === 'seo'
-  const waiting = !p.reviewed
-  const link = p.planPeriodId ? planLink(service, client, p.planPeriodId) : null
+const fmt = (v, unit) => (unit ? formatMetric(v, unit) : formatNumber(v))
+
+/** Bars with a mark for what we expected, or plain columns where nothing was set (SEO's clicks). */
+function Chart({ service }) {
+  const data = (service.series || []).slice(-6)
+  if (!data.length) return null
+  const withExpected = data.some(d => d.expected != null)
+  const max = Math.max(...data.flatMap(d => [d.actual || 0, d.expected || 0])) * 1.12 || 1
+  const last = data.length - 1
   return (
-    <li className="grid grid-cols-1 gap-4 py-5 lg:grid-cols-12 lg:gap-6">
-      <div className="lg:col-span-3">
-        {link ? (
-          <Link to={link.href} className="group inline-flex items-center gap-1 font-medium text-ink transition-colors hover:text-pink" title={`Open the plan for ${p.label}`}>
-            {p.label} <ArrowRight size={13} className="text-sage-deep transition-colors group-hover:text-pink" />
-          </Link>
-        ) : (
-          <p className="font-medium text-ink">{p.label}</p>
-        )}
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          {p.result ? <ResultBadge result={p.result} /> : <Tag tone="soft" size="xs">{waiting ? (seo ? 'Results to come' : 'In progress') : 'Results in'}</Tag>}
+    <div className="space-y-3">
+      <p className="flex flex-wrap justify-between gap-2 text-sm text-ink-soft">
+        <span>{service.seriesLabel}{withExpected ? ' against what we expected' : ''}{service.lowerIsBetter ? ', lower is better' : ''}</span>
+        {withExpected && <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3.5 w-[3px] rounded bg-ink" />What we expected</span>}
+      </p>
+      {withExpected ? (
+        <div className="space-y-2.5">
+          {data.map((d, i) => (
+            <div key={d.id} className="grid grid-cols-[6.5rem_minmax(0,1fr)_4.5rem] items-center gap-3 text-sm">
+              <span className="whitespace-nowrap text-ink-soft">{d.label}</span>
+              <div className="relative h-5 rounded-full bg-white">
+                <div className={cn('absolute inset-y-0 left-0 rounded-full', i === last ? 'bg-pink' : 'bg-ink')} style={{ width: `${(d.actual / max) * 100}%` }} />
+                {d.expected != null && <div className="absolute -inset-y-1 w-[3px] -translate-x-1/2 rounded bg-ink" style={{ left: `${(d.expected / max) * 100}%` }} title={`Expected ${fmt(d.expected, d.unit)}`} />}
+              </div>
+              <span className="text-right leading-tight">
+                <b className="font-medium tabular-nums text-ink">{fmt(d.actual, d.unit)}</b>
+                {d.expected != null && <span className="block text-xs text-ink-faint">expected {fmt(d.expected, d.unit)}</span>}
+              </span>
+            </div>
+          ))}
         </div>
-        {p.goal && <p className="mt-2 text-sm text-ink-soft">{p.goal}</p>}
-        {p.summary && <p className="mt-2 text-sm text-ink">{p.summary}</p>}
-        <p className="mt-2 text-xs text-ink-faint">
-          {[
-            p.mediaSpend ? `${formatCurrency(p.mediaSpend)}/mo media` : null,
-          ].filter(Boolean).join(' · ')}
-        </p>
-      </div>
-      <div className="lg:col-span-4">
-        <ReportList
-          kicker="What we did"
-          items={p.work}
-          empty={seo ? (clientView ? 'No shared SEO plan period covers these months.' : 'No SEO plan period covers these months.') : 'Nothing recorded for this period yet.'}
-          renderItem={w => (
-            <>
-              <span className="text-ink">{w.text}</span>
-              {w.sub && <span className="block text-xs text-ink-faint">{w.sub}</span>}
-            </>
-          )}
-        />
-      </div>
-      <div className="lg:col-span-5">
-        <p className="mb-1 text-sm font-medium text-ink">What happened</p>
-        {p.stats.length > 0 ? (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-3 py-2">
-            {p.stats.map(s => <Stat key={s.key} size="sm" label={s.label} value={s.value} accent={!!s.accent} sub={<StatSub stat={s} />} />)}
-          </div>
-        ) : (
-          <p className="py-2 text-sm text-ink-faint">{seo ? 'Numbers follow once these months are reviewed in the Sitemap.' : 'Numbers follow as the period runs.'}</p>
-        )}
-        {p.pages.length > 0 && (
-          <ul className="mt-1 divide-y divide-sage-line border-t border-sage-line">
-            {p.pages.slice(0, 4).map(m => (
-              <li key={m.id} className="flex items-center gap-2 py-1.5 text-sm">
-                {m.isPriority && <Flag size={10} className="shrink-0 text-pink" fill="currentColor" />}
-                <span className="min-w-0 truncate text-ink">{m.name}</span>
-                <span className="ml-auto flex shrink-0 items-center gap-2"><PositionChip position={m.position} /><ChangeIndicator change={m.change} /></span>
-              </li>
+      ) : (
+        <div>
+          <div className="grid h-48 auto-cols-fr grid-flow-col items-end gap-2 pt-6">
+            {data.map((d, i) => (
+              <div key={d.id} className="relative flex h-full flex-col justify-end">
+                <span className="absolute inset-x-0 text-center text-xs font-medium tabular-nums text-ink" style={{ bottom: `calc(${(d.actual / max) * 100}% + 4px)` }}>{fmt(d.actual, d.unit)}</span>
+                <div className={cn('rounded-t-xl rounded-b-md', i === last ? 'bg-pink' : 'bg-sage-deep')} style={{ height: `${(d.actual / max) * 100}%` }} />
+              </div>
             ))}
-            {p.pages.length > 4 && <li className="py-1.5 text-xs text-ink-faint">and {p.pages.length - 4} more</li>}
-          </ul>
-        )}
-        {p.outcomes.length > 0 && (
-          <ReportList className={cn(p.stats.length && 'mt-1')} items={p.outcomes} renderItem={o => <>{o.text}{o.sub && <span className="block text-xs text-ink-faint">{o.sub}</span>}</>} />
-        )}
-        {p.next.length > 0 && (
-          <ReportNote className="mt-3" lead="Next:">{p.next.map(n => n.text).join(' ')}</ReportNote>
-        )}
-      </div>
-    </li>
+          </div>
+          <div className="mt-2 grid auto-cols-fr grid-flow-col gap-2 text-center text-[11px] leading-tight text-ink-soft">
+            {data.map(d => <span key={d.id}>{d.label}</span>)}
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
