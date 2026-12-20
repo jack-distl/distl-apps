@@ -19,7 +19,7 @@
     "test:processes": "node scripts/processes.test.mjs",
     "test": "pnpm test:sitemap && pnpm test:planner && pnpm test:blueprint && pnpm test:routes && pnpm test:results && pnpm test:example && pnpm test:monday && pnpm test:overview && pnpm test:processes && pnpm test:assistant && pnpm test:mcp && pnpm test:snapshot",
     "test:assistant": "node scripts/assistant.test.mjs",
-    "test:mcp": "node scripts/mcp.test.mjs",
+    "test:mcp": "node scripts/mcp.test.mjs && node scripts/mcp-sitemap.test.mjs",
     "test:snapshot": "node scripts/client-snapshot.test.mjs"
   },
   "dependencies": {
