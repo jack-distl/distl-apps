@@ -22,6 +22,8 @@
 //   headline: { value, label, expected } the one number, and what we expected of it
 //   second:   { value, label } one more number, or null (SEO: the average
 //             ranking of that period's priority keywords, never the site's)
+//   priorityPages: SEO only, priorityPagesView(): clicks, times seen and
+//             average ranking for the priority pages, with a row per page
 //   priority: SEO only, priorityView(): the period's priority keywords, how
 //             many improved, held and dropped since the last review, the
 //             average change, and those new to the list, new to ranking or not ranking
@@ -38,6 +40,7 @@ import { buildClientOverview, summariseOkrPeriods } from './clientOverview.js'
 import { SERVICES as PLAN_SERVICES, SERVICE_IDS as PLAN_SERVICE_IDS, planPeriodLabel, formatMetric, metricStatus, primaryMetric, logEntries, PLAN_RESULTS } from './servicePlanner.js'
 import { SERVICES, SEO_SERVICES, elementServices } from './blueprint.js'
 import { formatNumber } from './sitemap/tree.js'
+import { priorityPageScope, aggregatePages, previousReview } from './sitemap/perf.js'
 import { aimFor, landedFor, landedHeadline } from './expectations.js'
 
 const SEO_ID = 'seo'
@@ -65,9 +68,11 @@ export function priorityView(m) {
     if (m.held) extra.push(`${m.held} held`)
     if (m.dropped) extra.push(`${m.dropped} dropped`)
   }
+  const avgChange = m.hasPrevious && m.compared ? { kind: m.avgChange > 0 ? 'up' : m.avgChange < 0 ? 'down' : 'flat', delta: Math.abs(m.avgChange) } : { kind: 'none', delta: 0 }
   return {
     count: n,
     empty: false,
+    figures: figuresFor({ clicks: m.clicks, clicksChange: m.clicksChange, impressions: m.impressions, impressionsChange: m.impressionsChange, avgPosition: m.avgPosition, avgPositionChange: avgChange }),
     value: m.avgPosition != null ? String(m.avgPosition) : null,
     label: `average ranking for ${listWords}`,
     movement,
@@ -76,9 +81,43 @@ export function priorityView(m) {
     newToList: m.newToList.map(k => ({ id: k.id, keyword: k.keyword, position: k.position })),
     newRanking: m.newRanking.map(k => ({ id: k.id, keyword: k.keyword, position: k.position })),
     notRanking: m.notRanking.map(k => ({ id: k.id, keyword: k.keyword })),
-    keywords: m.keywords.map(k => ({ id: k.id, keyword: k.keyword, page: k.pageName, before: k.before, position: k.position, delta: k.delta, status: k.status })),
+    keywords: m.keywords.map(k => ({ id: k.id, keyword: k.keyword, page: k.pageName, before: k.before, position: k.position, delta: k.delta, status: k.status, clicks: m.hasSearches ? k.clicks : null, impressions: m.hasSearches ? k.impressions : null })),
   }
 }
+
+/** Clicks, times seen and average ranking, each with its change since the last review. */
+function figuresFor(a) {
+  return [
+    { key: 'clicks', label: 'Clicks', value: a.clicks != null ? formatNumber(a.clicks) : null, change: a.clicksChange },
+    { key: 'impressions', label: 'Times seen on Google', value: a.impressions != null ? formatNumber(a.impressions) : null, change: a.impressionsChange },
+    { key: 'position', label: 'Average ranking', value: a.avgPosition != null ? String(a.avgPosition) : null, change: a.avgPositionChange, lowerIsBetter: true },
+  ]
+}
+
+/**
+ * The same three numbers for the priority pages (every page flagged
+ * Priority and every page under a priority hub): their clicks and times
+ * seen from Search Console, and the average ranking of their tracked
+ * keywords, each against the review before. One row per page.
+ */
+export function priorityPagesView(sitemap, version) {
+  const scope = sitemap ? priorityPageScope(sitemap) : []
+  if (!scope.length) return { count: 0, empty: true }
+  const all = aggregatePages(sitemap, version, scope)
+  const prev = previousReview(sitemap, version)
+  const n = scope.length
+  return {
+    count: n,
+    empty: false,
+    label: `the ${n === 1 ? 'priority page' : `${n} priority pages`} we're working on`,
+    figures: figuresFor(all),
+    pages: scope.map(p => {
+      const a = aggregatePages(sitemap, version, [p])
+      return { id: p.id, name: p.name, url: p.url, hasPrevious: !!prev, clicks: a.clicks, clicksChange: a.clicksChange, impressions: a.impressions, avgPosition: a.avgPosition, avgPositionChange: a.avgPositionChange, hasPerf: a.hasPerf }
+    }).filter(p => p.hasPerf).sort((a, b) => b.clicks - a.clicks),
+  }
+}
+
 
 /** The word a plan's result shows the client. */
 export function resultLabel(result) {
@@ -124,6 +163,7 @@ export function buildSeoResults(sitemap, okrPeriods = []) {
       // Ranking is reported on this period's priority keywords only
       second: priority.value != null ? { value: priority.value, label: priority.label } : null,
       priority,
+      priorityPages: priorityPagesView(sitemap, r.version),
       doing: r.okrPeriods.flatMap(p => (p.objectives || []).filter(o => o.isActioned !== false).map(o => ({ id: o.id, text: o.title, on: true }))),
       result: null,
       planPeriodId: r.okrPeriods[0]?.id || null,
@@ -160,6 +200,7 @@ export function buildSeoResults(sitemap, okrPeriods = []) {
       headline: null,
       second: null,
       priority: null,
+      priorityPages: null,
       doing: (p.objectives || []).filter(o => o.isActioned !== false).map(o => ({ id: o.id, text: o.title, on: true })),
       result: null,
       planPeriodId: p.id,

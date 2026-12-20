@@ -114,6 +114,17 @@ console.log('Priority keywords')
   const m = perf.priorityKeywordMovements(sm, sm.versions[2])
   check(m.notRanking.map(k => k.keyword).join() === 'keyword 0' && m.compared === 10 && m.keywords.find(k => k.id === 'pk0').status === 'not_ranking' && m.avgPosition === Math.round(m.keywords.filter(k => k.position != null).reduce((a, k) => a + k.position, 0) / 11 * 10) / 10, 'not ranking is listed and stays out of the averages')
   check(res.periods[1].stats[2].label === 'Priority keyword ranking' && res.periods[1].stats[2].change.kind === 'up', 'the ranking stat follows the priority list')
+
+  // Clicks and times seen: the Search Console queries with the keyword's words; pages: their own numbers
+  sm.versions[1].queries = [{ page_id: 'pp1', query: 'Keyword 1', clicks: 10, impressions: 100 }, { page_id: 'pp2', query: 'keyword 2', clicks: 5, impressions: 50 }]
+  sm.versions[2].queries = [{ page_id: 'pp1', query: 'keyword 1', clicks: 30, impressions: 300 }]
+  sm.versions[1].pageMetrics = { pp1: { clicks: 40, impressions: 400 }, pp12: { clicks: 9, impressions: 90 } }
+  sm.versions[2].pageMetrics = { pp1: { clicks: 60, impressions: 500 } }
+  res = r.buildSeoResults(sm, [])
+  const f = Object.fromEntries(res.periods[2].priority.figures.map(x => [x.key, x]))
+  check(f.clicks.value === '30' && f.clicks.change.kind === 'up' && f.clicks.change.delta === 15 && f.impressions.value === '300', 'priority keywords: clicks and times seen from their searches, against the last review')
+  const pg = res.periods[2].priorityPages
+  check(pg.count === 12 && pg.label === "the 12 priority pages we're working on" && pg.figures[0].value === '60' && pg.figures[0].change.kind === 'up' && pg.pages[0].name === 'Page 1', 'priority pages: clicks, times seen and ranking, a row per page, the unflagged page left out')
 }
 
 console.log('Everything')

@@ -320,6 +320,20 @@ export function defaultPriorityKeywordIds(sitemap, version) {
 export function priorityKeywordMovements(sitemap, version, prev = previousReview(sitemap, version)) {
   const ids = priorityKeywordIds(version)
   const prevIds = priorityKeywordIds(prev)
+  // Clicks and times seen per keyword: the Search Console queries with the keyword's exact words
+  const searches = v => {
+    const m = new Map()
+    for (const q of v?.queries || []) {
+      const t = String(q.query || '').trim().toLowerCase()
+      const c = m.get(t) || { clicks: 0, impressions: 0 }
+      c.clicks += Number(q.clicks) || 0
+      c.impressions += Number(q.impressions) || 0
+      m.set(t, c)
+    }
+    return m
+  }
+  const nowSearches = searches(version)
+  const prevSearches = prev ? searches(prev) : null
   const keywords = []
   for (const page of sitemap?.pages || []) {
     for (const k of page.keywords || []) {
@@ -333,16 +347,27 @@ export function priorityKeywordMovements(sitemap, version, prev = previousReview
       else if (before == null) status = 'new_ranking'
       else status = 'moved'
       const delta = status === 'moved' ? Math.round((before - position) * 10) / 10 : null
-      keywords.push({ id: k.id, keyword: k.keyword, pageId: page.id, pageName: page.name, isPrimary: !!k.is_primary, position, before, delta, status })
+      const text = String(k.keyword || '').trim().toLowerCase()
+      const got = nowSearches.get(text) || { clicks: 0, impressions: 0 }
+      const had = prevSearches ? prevSearches.get(text) || { clicks: 0, impressions: 0 } : null
+      keywords.push({ id: k.id, keyword: k.keyword, pageId: page.id, pageName: page.name, isPrimary: !!k.is_primary, position, before, delta, status, clicks: got.clicks, impressions: got.impressions, clicksBefore: had?.clicks ?? null, impressionsBefore: had?.impressions ?? null })
     }
   }
   keywords.sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || String(a.keyword || '').localeCompare(String(b.keyword || '')))
   const moved = keywords.filter(k => k.status === 'moved')
   const ranked = keywords.filter(k => k.position != null)
   const mean = arr => (arr.length ? Math.round((arr.reduce((a, b) => a + b, 0) / arr.length) * 10) / 10 : null)
+  const sum = (key) => keywords.reduce((a, k) => a + (k[key] || 0), 0)
+  const hasSearches = (version?.queries || []).length > 0
+  const prevHasSearches = (prev?.queries || []).length > 0
   return {
     count: keywords.length,
     hasPrevious: !!prev,
+    hasSearches,
+    clicks: hasSearches ? sum('clicks') : null,
+    impressions: hasSearches ? sum('impressions') : null,
+    clicksChange: hasSearches ? change(sum('clicks'), prevHasSearches ? sum('clicksBefore') : null) : { kind: 'none', delta: 0 },
+    impressionsChange: hasSearches ? change(sum('impressions'), prevHasSearches ? sum('impressionsBefore') : null) : { kind: 'none', delta: 0 },
     keywords,
     avgPosition: mean(ranked.map(k => k.position)),
     rankedCount: ranked.length,
