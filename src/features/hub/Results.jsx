@@ -330,17 +330,45 @@ function PositionChart({ service, data, toggle }) {
 
 const keywordList = list => list.map(k => (k.position != null ? `${k.keyword} (${k.position})` : k.keyword)).join(', ')
 
+/** "Up 12" / "Down 3" / "Held" for a change; positions read up when they fall. */
+function ChangeText({ change, places = false }) {
+  if (!change || change.kind === 'none' || change.kind === 'new') return null
+  if (change.kind === 'flat') return <span className="text-ink-soft">Held</span>
+  const n = places ? `${change.delta} place${change.delta === 1 ? '' : 's'}` : formatNumber(change.delta)
+  return <span className={change.kind === 'up' ? 'font-medium text-ink' : 'text-ink-soft'}>{change.kind === 'up' ? 'Up' : 'Down'} {n}</span>
+}
+
+/** Clicks, times seen and average ranking for the set, each with its change since the last review. */
+function Figures({ figures }) {
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {figures.map(f => (
+        <div key={f.key} className="rounded-2xl bg-white p-3">
+          <p className="text-2xl font-extralight tabular-nums leading-tight text-ink">{f.value ?? '—'}</p>
+          <p className="text-xs text-ink-soft">{f.label}</p>
+          <p className="mt-0.5 text-xs"><ChangeText change={f.change} places={f.key === 'position'} /></p>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /**
- * SEO's ranking side: the average position of this period's priority
- * keywords, how they moved since the last review, and the keywords
- * themselves behind a click. Labelled as the priority list, never as the
- * site's average. In Client view, nothing shows when no list is set.
+ * SEO's priority work, as a toggle: Priority keywords (this period's own
+ * list) or Priority pages, each with clicks, times seen and the average
+ * ranking, then the detail behind a click. Labelled as the priority list,
+ * never as the site's average. In Client view, nothing shows when no list
+ * is set.
  */
 function PriorityRanking({ period: p, client, clientView }) {
+  const [view, setView] = useState('keywords')
   const [open, setOpen] = useState(false)
-  const pr = p.priority
-  if (!pr || !p.reviewed) return null
-  if (pr.empty) {
+  if (!p.reviewed) return null
+  const kw = p.priority
+  const pg = p.priorityPages
+  const hasKw = kw && !kw.empty
+  const hasPg = pg && !pg.empty
+  if (!hasKw && !hasPg) {
     if (clientView) return null
     return (
       <p className="rounded-2xl bg-white p-4 text-sm text-ink-soft">
@@ -348,40 +376,81 @@ function PriorityRanking({ period: p, client, clientView }) {
       </p>
     )
   }
+  const showing = view === 'pages' ? (hasPg ? 'pages' : 'keywords') : (hasKw ? 'keywords' : 'pages')
+  const toggle = (
+    <div className="inline-flex self-start rounded-full bg-white p-0.5 text-xs">
+      {[['keywords', 'Priority keywords', hasKw], ['pages', 'Priority pages', hasPg]].filter(([, , on]) => on || !clientView).map(([v, label, on]) => (
+        <button key={v} type="button" disabled={!on} onClick={() => { setView(v); setOpen(false) }} className={cn('rounded-full px-3 py-1 font-medium transition-colors disabled:opacity-40', showing === v ? 'bg-ink text-white' : 'text-ink-soft hover:text-ink')}>{label}</button>
+      ))}
+    </div>
+  )
+  const showButton = (
+    <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="inline-flex items-center gap-1 text-sm font-medium text-ink hover:text-ink-soft">
+      {open ? `Hide the ${showing}` : `Show the ${showing}`} <ChevronDown size={14} className={cn('transition-transform', open && 'rotate-180')} />
+    </button>
+  )
+  const th = 'py-1.5 pr-3 text-right font-normal'
+  const td = 'py-1.5 pr-3 text-right tabular-nums'
+
+  if (showing === 'pages') {
+    return (
+      <div className="flex flex-col gap-2">
+        {toggle}
+        <p className="text-[15px] text-ink">For {pg.label}</p>
+        <Figures figures={pg.figures} />
+        {pg.pages.length > 0 && showButton}
+        {open && (
+          <div className="overflow-x-auto rounded-2xl bg-white p-3">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left text-xs text-ink-soft"><th className="py-1.5 pr-3 font-normal">Page</th><th className={th}>Clicks</th><th className={th}>Times seen</th><th className="py-1.5 text-right font-normal">Average ranking</th></tr></thead>
+              <tbody className="divide-y divide-sage-line">
+                {pg.pages.map(r => (
+                  <tr key={r.id}>
+                    <td className="py-1.5 pr-3 text-ink">{r.name}</td>
+                    <td className={td}>{formatNumber(r.clicks)} <span className="block text-xs"><ChangeText change={r.clicksChange} /></span></td>
+                    <td className={cn(td, 'text-ink-soft')}>{formatNumber(r.impressions)}</td>
+                    <td className="py-1.5 text-right tabular-nums">{r.avgPosition ?? '—'} <span className="block text-xs"><ChangeText change={r.avgPositionChange} places /></span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-2">
-      {pr.value != null ? (
-        <p className="flex flex-wrap items-baseline gap-2 text-[15px] text-ink">
-          <span className="text-2xl font-extralight tabular-nums">{pr.value}</span>
-          <span>{pr.label}</span>
-        </p>
-      ) : (
-        <p className="text-[15px] text-ink">None of {pr.count === 1 ? 'the priority keyword' : `the ${pr.count} priority keywords`} we're working on rank yet.</p>
-      )}
-      {pr.movement && <p className="text-[15px] text-ink">{pr.movement}{pr.detail ? <span className="text-ink-soft">, {pr.detail}</span> : null}.</p>}
-      {pr.newToList.length > 0 && <p className="text-sm text-ink-soft">New to the list this period: {keywordList(pr.newToList)}</p>}
-      {pr.newRanking.length > 0 && <p className="text-sm text-ink-soft">Ranking for the first time: {keywordList(pr.newRanking)}</p>}
-      {pr.notRanking.length > 0 && <p className="text-sm text-ink-soft">Not ranking: {keywordList(pr.notRanking)}</p>}
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="inline-flex items-center gap-1 text-sm font-medium text-ink hover:text-ink-soft">
-        {open ? 'Hide the keywords' : 'Show the keywords'} <ChevronDown size={14} className={cn('transition-transform', open && 'rotate-180')} />
-      </button>
+    <div className="flex flex-col gap-2">
+      {toggle}
+      <p className="text-[15px] text-ink">For {kw.label.replace(/^average ranking for /, '')}</p>
+      <Figures figures={kw.figures} />
+      {kw.movement && <p className="text-[15px] text-ink">{kw.movement}{kw.detail ? <span className="text-ink-soft">, {kw.detail}</span> : null}.</p>}
+      {kw.newToList.length > 0 && <p className="text-sm text-ink-soft">New to the list this period: {keywordList(kw.newToList)}</p>}
+      {kw.newRanking.length > 0 && <p className="text-sm text-ink-soft">Ranking for the first time: {keywordList(kw.newRanking)}</p>}
+      {kw.notRanking.length > 0 && <p className="text-sm text-ink-soft">Not ranking: {keywordList(kw.notRanking)}</p>}
+      {showButton}
       {open && (
         <div className="overflow-x-auto rounded-2xl bg-white p-3">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-ink-soft">
                 <th className="py-1.5 pr-3 font-normal">Keyword</th>
-                <th className="py-1.5 pr-3 text-right font-normal">Last review</th>
-                <th className="py-1.5 pr-3 text-right font-normal">This review</th>
+                <th className={th}>Clicks</th>
+                <th className={th}>Times seen</th>
+                <th className={th}>Last review</th>
+                <th className={th}>This review</th>
                 <th className="py-1.5 text-right font-normal">Change</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-sage-line">
-              {pr.keywords.map(k => (
+              {kw.keywords.map(k => (
                 <tr key={k.id}>
                   <td className="py-1.5 pr-3 text-ink">{k.keyword}</td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums text-ink-soft">{k.before ?? '—'}</td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums text-ink">{k.position ?? 'Not ranking'}</td>
+                  <td className={td}>{k.clicks != null ? formatNumber(k.clicks) : '—'}</td>
+                  <td className={cn(td, 'text-ink-soft')}>{k.impressions != null ? formatNumber(k.impressions) : '—'}</td>
+                  <td className={cn(td, 'text-ink-soft')}>{k.before ?? '—'}</td>
+                  <td className={cn(td, 'text-ink')}>{k.position ?? 'Not ranking'}</td>
                   <td className="py-1.5 text-right tabular-nums">{changeCell(k)}</td>
                 </tr>
               ))}
