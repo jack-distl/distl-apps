@@ -19,6 +19,8 @@ import ServicePlanner from './features/planner/ServicePlanner'
 import LibraryManager from './features/blueprint/LibraryManager'
 import PlatformSettings from './features/settings/PlatformSettings'
 import ProcessesPage from './features/processes/ProcessesPage'
+import ClientSnapshot from './features/snapshot/ClientSnapshot'
+import PublicSnapshot from './features/snapshot/PublicSnapshot'
 import { PLANNER_ROUTE_APPS } from './lib/apps'
 import { TAB_FEATURES } from './lib/clientTools'
 import { AccessProvider, useAccess } from './hooks/useAccess'
@@ -41,6 +43,11 @@ export default function App() {
   const [devUser, setDevUser] = useState(null)
 
   const activeUser = user || devUser
+
+  // A client snapshot link: the client's own page, no login, no app around it
+  if (location.pathname.startsWith('/s/')) {
+    return <Routes location={location}><Route path="/s/:token" element={<PublicSnapshot />} /></Routes>
+  }
 
   // Auth callback route must be accessible before auth resolves
   if (location.pathname === '/auth/callback') {
@@ -109,6 +116,7 @@ export default function App() {
                   <Route path="/clients" element={<Clients />} />
                   <Route path="/clients/:clientRef" element={<ClientOverview />} />
                   <Route path="/clients/:clientRef/blueprint" element={<Gate feature="blueprint"><ClientPage /></Gate>} />
+                  <Route path="/clients/:clientRef/snapshot" element={<Gate feature="snapshot"><ClientSnapshot /></Gate>} />
                   <Route path="/clients/:clientRef/results" element={<Gate feature="results"><ClientPage results /></Gate>} />
                   {/* The SEO plan is reached from a client: the Clients list, then its tab */}
                   <Route path="/okr" element={<Navigate to="/clients" replace />} />

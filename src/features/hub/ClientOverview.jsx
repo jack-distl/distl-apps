@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Flag } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Flag, Link2 } from 'lucide-react'
 import { LoadingSpinner, Hint, Stat, Tag } from '../../components'
 import { useClientRoute, useClientRetainers } from '../../hooks'
 import { useClientResults } from '../../hooks/useClientResults'
@@ -105,6 +105,11 @@ export default function ClientOverview() {
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-3xl font-semibold text-ink">{client.name}</h1>
             <Tag tone={summary.stage === 'active' ? 'pink' : 'soft'} size="xs">{summary.stageLabel}</Tag>
+            {can('snapshot') && (
+              <Link to={clientPath('clients', client, 'snapshot')} className="inline-flex items-center gap-1.5 rounded-full border border-sage-line px-3 py-1 text-xs font-medium text-ink-soft hover:border-pink hover:text-pink">
+                <Link2 size={13} /> Client snapshot
+              </Link>
+            )}
           </div>
           {summary.goal ? (
             <div className="mt-5">

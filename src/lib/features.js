@@ -29,6 +29,7 @@ export const FEATURES = [
   { key: 'settings', group: 'apps', label: 'Settings', description: 'The lists and wording page (only admins can change it)', beta: true },
   { key: 'processes', group: 'apps', label: 'Retainers and processes', description: 'How each retainer works, the client emails and onboarding, plus Process on every plan (only admins edit)', beta: true },
   { key: 'onboarding', group: 'apps', label: 'Onboarding checklists', description: 'Tick-off checklists when a client starts or adds a service', beta: true },
+  { key: 'snapshot', group: 'apps', label: 'Client snapshot', description: 'A one-page link for a client, no login: their goal, retainer, each service’s plan and results, and what’s next', beta: true },
   { key: 'example_client', group: 'apps', label: 'Example client', description: 'The made-up Example above Clients, for demos', beta: true },
 
   { key: 'future_tasks', group: 'okr', label: 'Future tasks', description: 'The Future tasks tab in the SEO plan' },
