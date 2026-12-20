@@ -151,7 +151,7 @@ pnpm preview     # Preview the production build locally
 
 ## Clients (the home page)
 
-There is no Hub any more: `/` opens the Clients list (`features/hub/Clients.jsx`), clients first, then prospects and past clients. The sidebar lists every active client at the bottom: the client name opens their Overview, the chevron expands their tools. Under Clients, a small Add new client (a + on the rail) stays put while the list scrolls and opens the same `NewClientModal`. On desktop the sidebar collapses to an icon rail (Collapse at its foot, remembered per browser, `hooks/useSidebarCollapsed.js`). New clients are added from the Clients list or the Sitemap Tool home (shared `NewClientModal`). Every client screen has the same tab row (`components/ClientTabs.jsx`, `lib/clientTools.js`).
+There is no Hub any more: `/` opens the Clients list (`features/hub/Clients.jsx`), clients first, then prospects and past clients. A Cards / List switch top right shows them as cards or one line each (remembered per browser, `distl.clientsView`). The sidebar lists every active client at the bottom: the client name opens their Overview, the chevron expands their tools. Under Clients, a small Add new client (a + on the rail) stays put while the list scrolls and opens the same `NewClientModal`. On desktop the sidebar collapses to an icon rail (Collapse at its foot, remembered per browser, `hooks/useSidebarCollapsed.js`). New clients are added from the Clients list or the Sitemap Tool home (shared `NewClientModal`). Every client screen has the same tab row (`components/ClientTabs.jsx`, `lib/clientTools.js`).
 
 ### Client Overview (`/clients/:client`)
 

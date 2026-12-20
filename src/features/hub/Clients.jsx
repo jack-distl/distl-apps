@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { Plus, Search, X, ArrowRight } from 'lucide-react'
+import { Plus, Search, X, ArrowRight, Pencil, LayoutGrid, List } from 'lucide-react'
 import { ClientCard, ClientEditModal, LoadingSpinner, NewClientModal, Hint } from '../../components'
+import { Badge } from '../../components/Badge'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { useClients } from '../../hooks'
@@ -9,7 +10,10 @@ import { useActiveServices, invalidateActiveServices } from '../../hooks/useActi
 import { recordStageChange } from '../../hooks/useBlueprint'
 import { clientPath } from '../../lib/clientRoutes'
 import { clientServiceLabels } from '../../lib/clientTools'
-import { clientStage, stageFields, isExample } from '../../lib/blueprint'
+import { clientStage, stageFields, isExample, STAGE_META } from '../../lib/blueprint'
+import { cn } from '../../lib/utils'
+
+const VIEW_KEY = 'distl.clientsView'
 
 const GROUPS = [
   { id: 'active', label: 'Clients' },
@@ -33,6 +37,12 @@ export default function Clients() {
   const [error, setError] = useState(null)
   const [moving, setMoving] = useState(null)
   const [pastOpen, setPastOpen] = useState(false)
+  // Cards or a list, remembered per browser.
+  const [view, setView] = useState(() => { try { return localStorage.getItem(VIEW_KEY) || 'cards' } catch { return 'cards' } })
+  function chooseView(v) {
+    setView(v)
+    try { localStorage.setItem(VIEW_KEY, v) } catch { /* private window */ }
+  }
 
   /** A prospect signs on: one update, and a line in their Blueprint's journey. */
   async function moveToActive(client) {
@@ -88,6 +98,20 @@ export default function Clients() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-full bg-sage p-0.5" role="group" aria-label="Show clients as">
+            {[['cards', 'Cards', LayoutGrid], ['list', 'List', List]].map(([v, label, Icon]) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => chooseView(v)}
+                aria-pressed={view === v}
+                title={label}
+                className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors', view === v ? 'bg-white text-ink' : 'text-ink-soft hover:text-ink')}
+              >
+                <Icon size={14} /> {label}
+              </button>
+            ))}
+          </div>
           <div className="relative w-56">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
             <Input id="clients-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search clients..." aria-label="Search clients" className="pl-9 pr-8" />
@@ -124,7 +148,21 @@ export default function Clients() {
                 )}
                 {g.hint && <Hint>{g.hint}</Hint>}
               </h2>
-              {!collapsed && (
+              {!collapsed && view === 'list' && (
+                <div className="divide-y divide-sage-line overflow-hidden rounded-[1.75rem] border border-sage-line bg-white">
+                  {g.items.map(client => (
+                    <ClientRow
+                      key={client.id}
+                      client={client}
+                      services={clientServiceLabels(forClient(client.id))}
+                      onSelect={() => navigate(clientPath('clients', client))}
+                      onEdit={setEditingClient}
+                      extra={g.id === 'prospect' ? prospectFooter(client) : null}
+                    />
+                  ))}
+                </div>
+              )}
+              {!collapsed && view !== 'list' && (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                   {g.items.map(client => (
                     <ClientCard
@@ -162,6 +200,43 @@ export default function Clients() {
         updateClient={updateClient}
         deleteClient={deleteClient}
       />
+    </div>
+  )
+}
+
+/** A client as one line of the list view: name, what's running, edit. */
+function ClientRow({ client, services, onSelect, onEdit, extra }) {
+  const stage = clientStage(client)
+  return (
+    <div
+      role="link"
+      tabIndex={0}
+      onClick={onSelect}
+      onKeyDown={e => { if (e.key === 'Enter') onSelect() }}
+      className="group flex cursor-pointer flex-wrap items-center gap-x-6 gap-y-1 px-6 py-3.5 transition-colors hover:bg-cream"
+    >
+      <div className="flex w-full min-w-0 items-baseline gap-2 sm:w-64 sm:shrink-0">
+        <span className="truncate font-medium text-ink group-hover:text-pink">{client.name}</span>
+        {client.abbreviation && <span className="text-sm text-ink-faint">{client.abbreviation}</span>}
+      </div>
+      <div className="min-w-0 flex-1 text-sm text-ink-soft">
+        {services.length > 0
+          ? services.join(' · ')
+          : <span className="text-ink-faint">{stage === 'prospect' ? 'Nothing recommended yet' : 'Nothing on the go yet'}</span>}
+      </div>
+      <div className="flex items-center gap-4" onClick={e => e.stopPropagation()}>
+        {stage !== 'active' && <Badge variant={STAGE_META[stage].badge}>{STAGE_META[stage].label}</Badge>}
+        {extra && <div className="min-w-[13rem]">{extra}</div>}
+        <button
+          type="button"
+          onClick={() => onEdit(client)}
+          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-sage hover:text-ink"
+          title="Edit client"
+          aria-label={`Edit ${client.name}`}
+        >
+          <Pencil size={14} />
+        </button>
+      </div>
     </div>
   )
 }
