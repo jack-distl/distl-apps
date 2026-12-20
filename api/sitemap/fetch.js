@@ -6,6 +6,8 @@
 // ?only=1 reads just the given .xml (and anything it indexes): the retry.
 // Read-only; nothing is stored.
 
+import { lookup } from 'node:dns/promises'
+import { isIP } from 'node:net'
 import { parseSitemapXml } from '../../src/lib/sitemap/sitemapXml.js'
 import { requireUser } from '../_lib/auth.js'
 
@@ -16,6 +18,43 @@ const ATTEMPTS = 3
 const PARALLEL = 4
 const CANDIDATES = ['/sitemap.xml', '/sitemap_index.xml', '/wp-sitemap.xml', '/sitemap/sitemap.xml', '/sitemap-index.xml', '/page-sitemap.xml']
 
+// Only public websites. Every address is checked before it's fetched, not just
+// the one typed: robots.txt lines, sitemap index entries and redirects can
+// point anywhere, including the server's own network.
+const MAX_REDIRECTS = 5
+
+export function isPrivateAddress(ip) {
+  const a = String(ip || '').toLowerCase().replace(/^\[|\]$/g, '')
+  const v4 = a.startsWith('::ffff:') ? a.slice(7) : a
+  if (isIP(v4) === 4) {
+    const [x, y] = v4.split('.').map(Number)
+    return x === 0 || x === 10 || x === 127 || (x === 169 && y === 254) || (x === 172 && y >= 16 && y <= 31) ||
+      (x === 192 && y === 168) || (x === 100 && y >= 64 && y <= 127) || x >= 224
+  }
+  if (isIP(a) === 6) return a === '::' || a === '::1' || /^f[cd]/.test(a) || /^fe[89ab]/.test(a)
+  return false
+}
+
+function blockedHostname(host) {
+  const h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '')
+  return !h || h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.internal') || h.endsWith('.local') || isPrivateAddress(h)
+}
+
+/** A URL that is safe to fetch, or null. Names that resolve to private addresses are refused. */
+export async function publicUrl(input, resolve = lookup) {
+  let u
+  try { u = new URL(input) } catch { return null }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password) return null
+  if (blockedHostname(u.hostname)) return null
+  if (!isIP(u.hostname.replace(/^\[|\]$/g, ''))) {
+    try {
+      const addrs = await resolve(u.hostname, { all: true })
+      if (addrs.some(a => isPrivateAddress(a.address))) return null
+    } catch { /* doesn't resolve: the fetch fails on its own */ }
+  }
+  return u
+}
+
 function toOrigin(input) {
   let s = String(input || '').trim()
   if (!s) return null
@@ -23,7 +62,7 @@ function toOrigin(input) {
   try {
     const u = new URL(s)
     if (!/^https?:$/.test(u.protocol)) return null
-    if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|\[?::1)/.test(u.hostname) || /^172\.(1[6-9]|2\d|3[01])\./.test(u.hostname)) return null
+    if (blockedHostname(u.hostname)) return null
     return u
   } catch {
     return null
@@ -37,11 +76,21 @@ async function fetchOnce(url) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS)
   try {
-    const res = await fetch(url, {
-      signal: ctrl.signal,
-      redirect: 'follow',
-      headers: { 'user-agent': 'Mozilla/5.0 (compatible; DistlSitemapTool/1.0; +https://distl.com.au)', accept: 'application/xml,text/xml,text/plain,*/*' },
-    })
+    let res
+    let next = url
+    for (let hop = 0; ; hop++) {
+      const safe = await publicUrl(next)
+      if (!safe) return { error: 'Not a public web address', status: 400 }
+      res = await fetch(safe.href, {
+        signal: ctrl.signal,
+        redirect: 'manual',
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; DistlSitemapTool/1.0; +https://distl.com.au)', accept: 'application/xml,text/xml,text/plain,*/*' },
+      })
+      const to = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
+      if (!to) break
+      if (hop >= MAX_REDIRECTS) return { error: 'Too many redirects', status: 400 }
+      next = new URL(to, safe.href).href
+    }
     if (!res.ok) return { error: res.status === 404 ? 'Not found (404)' : res.status === 403 || res.status === 401 ? `Blocked by the site (${res.status})` : res.status === 429 ? 'The site said slow down (429)' : `The site answered ${res.status}`, status: res.status }
     return { text: await res.text() }
   } catch (err) {

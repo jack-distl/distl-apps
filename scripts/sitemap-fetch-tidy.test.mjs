@@ -54,6 +54,28 @@ const again = await call({ url: `${O}/team-sitemap.xml`, only: '1' })
 check(again.body.urls.length === team.length && again.body.files.length === 1, 'Retry (only=1) reads just that file')
 function pathsHave(all, want) { return want.every(p => all.includes(p)) }
 
+console.log('Only public addresses, redirects and index entries included')
+const { isPrivateAddress, publicUrl } = await import('../api/sitemap/fetch.js')
+check(['127.0.0.1', '10.1.2.3', '169.254.169.254', '172.20.0.1', '192.168.1.1', '::1', 'fd00::1', '::ffff:127.0.0.1'].every(isPrivateAddress), 'private and metadata addresses are caught')
+check(!isPrivateAddress('203.0.113.9') && !isPrivateAddress('2606:4700::1111'), 'public addresses pass')
+check(await publicUrl('http://169.254.169.254/latest/') === null, 'a typed private address is refused')
+check(await publicUrl('https://evil.example/', async () => [{ address: '10.0.0.5' }]) === null, 'a name that resolves inside is refused')
+check(!!(await publicUrl('https://fine.example/', async () => [{ address: '203.0.113.9' }])), 'a name that resolves outside is fine')
+const outward = globalThis.fetch
+const asked = []
+globalThis.fetch = async (url, opts) => {
+  const u = new URL(url)
+  asked.push(u.href)
+  if (u.hostname === 'supabase.test') return outward(url, opts)
+  if (u.pathname === '/robots.txt') return new Response('Sitemap: http://127.0.0.1/secret.xml', { status: 200 })
+  if (u.pathname === '/sitemap.xml') return new Response('', { status: 302, headers: { location: 'http://169.254.169.254/latest/meta-data/' } })
+  return new Response('', { status: 404 })
+}
+const inward = await call({ url: 'example.com.au' })
+check(!asked.some(a => /127\.0\.0\.1|169\.254/.test(a)), 'nothing inside is ever fetched (robots.txt line, redirect)')
+check(inward.code === 404, 'and the import says no sitemap was found')
+globalThis.fetch = outward
+
 // ─── 2. Tidy ───────────────────────────────────────────────
 console.log('Tidy: loose folders and their suggested parent')
 const pages = [...pagesXml, ...team, '/insights/', '/insights/a-post/', '/works/x/', '/works/y/'].map((url, i) => ({ id: `p${i}`, url, name: url, sort_order: i }))
