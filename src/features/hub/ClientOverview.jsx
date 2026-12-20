@@ -174,7 +174,7 @@ export default function ClientOverview() {
         {/* What we could help with next */}
         <Section
           title="What we could help with next"
-          hint="The Blueprint’s next moves first, then the items on Later with the most impact."
+          hint="The Blueprint’s next moves first, then the items on Later."
         >
           {nextUp.length ? (
             <ul className="divide-y divide-sage-line rounded-3xl border border-sage-line bg-white px-6 py-2">

@@ -13,10 +13,10 @@
 //   projects:  Blueprint items running that have no plan (brand, web …)
 //   money:     the current retainers (hours stay in the planning screens)
 //   timeline:  every period of every line on one month axis
-//   nextUp:    the next moves, then the items on Later with the most impact
+//   nextUp:    the next moves, then the items on Later in board order
 
 import {
-  SERVICES, ACTIVE_STATUSES, STATUS_META, LEVELS,
+  SERVICES, ACTIVE_STATUSES, STATUS_META,
   plannerLineKey, isNextMove, serviceLine, clientStage, STAGE_META,
 } from './blueprint.js'
 import { SERVICES as PLAN_SERVICES, SERVICE_IDS as PLAN_SERVICE_IDS, planPeriodLabel } from './servicePlanner.js'
@@ -68,7 +68,6 @@ export function lineLabel(line) {
 }
 
 const statusRank = s => (s === 'amber' ? 2 : s === 'green' ? 1 : 0)
-const impactRank = i => LEVELS.indexOf(i)
 
 /**
  * Everything the Overview shows for one client.
@@ -167,8 +166,8 @@ export function buildClientSummary({ client = null, retainers = {}, board = null
   const later = elements.filter(e => !ACTIVE_STATUSES.includes(e.status))
   const nextUp = [
     ...elements.filter(isNextMove),
-    ...later.filter(e => !isNextMove(e)).sort((a, b) => impactRank(b.impact) - impactRank(a.impact) || (a.sort_order ?? 0) - (b.sort_order ?? 0)),
-  ].slice(0, 6).map(e => ({ id: e.id, title: e.title, what: (e.what || '').trim(), why: (e.why || '').trim(), services: serviceLine(e), nextUp: isNextMove(e), running: ACTIVE_STATUSES.includes(e.status), impact: e.impact }))
+    ...later.filter(e => !isNextMove(e)).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+  ].slice(0, 6).map(e => ({ id: e.id, title: e.title, what: (e.what || '').trim(), why: (e.why || '').trim(), services: serviceLine(e), nextUp: isNextMove(e), running: ACTIVE_STATUSES.includes(e.status) }))
 
   // ── Money ──
   // What each retainer is now: the client's, unless the lines it pays for
