@@ -27,7 +27,7 @@ export default function SitemapHome() {
 
   useEffect(() => { fetchSitemapSummaries().then(d => setSummaries(d)) }, [])
 
-  if (loading) return <div className="max-w-5xl flex items-center justify-center py-20"><LoadingSpinner /></div>
+  if (loading) return <div className="max-w-[85rem] flex items-center justify-center py-20"><LoadingSpinner /></div>
 
   const q = search.trim().toLowerCase()
   const active = clients.filter(c => c.is_active && !isExample(c))

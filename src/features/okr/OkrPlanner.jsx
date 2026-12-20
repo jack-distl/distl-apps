@@ -702,7 +702,7 @@ export default function OkrPlanner() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-[106rem] mx-auto">
         <div className="flex items-center gap-3 mb-6">
           <Link to={clientPath('clients', client)} className="text-ink-faint hover:text-ink-soft" aria-label={`Back to ${client.name}`}>
             <ArrowLeft size={20} />
@@ -721,7 +721,7 @@ export default function OkrPlanner() {
 
   if (error) {
     return (
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-[106rem] mx-auto">
         <div className="flex items-center gap-3 mb-6">
           <Link to={clientPath('clients', client)} className="text-ink-faint hover:text-ink-soft" aria-label={`Back to ${client.name}`}>
             <ArrowLeft size={20} />
@@ -744,7 +744,7 @@ export default function OkrPlanner() {
   // ─── Render ──────────────────────────────────────────────
 
   return (
-    <div className={isClientView ? '' : 'max-w-7xl mx-auto'}>
+    <div className={isClientView ? '' : 'max-w-[106rem] mx-auto'}>
 
       {/* Save Error Banner — sticky until dismissed or retried */}
       {saveError && (

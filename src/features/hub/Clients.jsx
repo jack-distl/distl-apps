@@ -58,7 +58,7 @@ export default function Clients() {
   const shown = groups.reduce((n, g) => n + g.items.length, 0)
 
   if (loading) {
-    return <div className="flex max-w-5xl items-center justify-center py-20"><LoadingSpinner /></div>
+    return <div className="flex max-w-[85rem] items-center justify-center py-20"><LoadingSpinner /></div>
   }
 
   const prospectFooter = client => (
