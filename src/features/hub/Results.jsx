@@ -30,7 +30,10 @@ export default function Results({ clientView = false }) {
     return <div className="flex items-center justify-center py-20"><LoadingSpinner /></div>
   }
 
-  const { services, hasAny, headline } = results
+  const { services: all, headline } = results
+  // In Client view a service with nothing filled in yet is left out entirely
+  const services = clientView ? all.filter(hasContent) : all
+  const hasAny = clientView ? services.length > 0 : results.hasAny
   const latestLabels = [...new Set(services.map(s => s.latest?.label).filter(Boolean))]
 
   return (
@@ -47,7 +50,7 @@ export default function Results({ clientView = false }) {
 
       {services.length > 0 && (
         <nav aria-label="At a glance" className="grid grid-cols-2 gap-3 rounded-[2rem] bg-ink p-3 sm:p-4 md:grid-cols-3 xl:grid-cols-5">
-          {services.map(s => <GlanceTile key={s.id} service={s} />)}
+          {services.map(s => <GlanceTile key={s.id} service={s} clientView={clientView} />)}
         </nav>
       )}
 
@@ -82,6 +85,13 @@ export default function Results({ clientView = false }) {
   )
 }
 
+/** Whether a service's latest period has anything a client can read: what we expected, numbers, the work or a chart. */
+function hasContent(service) {
+  const p = service.latest
+  if (!p) return false
+  return !!(p.expectation || p.goal || p.headline?.raw != null || p.second || p.doing?.length || (service.series || []).length)
+}
+
 const pillBase = 'inline-flex items-center whitespace-nowrap rounded-full px-3 py-0.5 text-xs font-medium'
 
 function AimPill({ aim, className }) {
@@ -97,13 +107,14 @@ function LandedPill({ landed, onInk = false }) {
   return <span className={cn(pillBase, tone)}>{l.label}</span>
 }
 
-function GlanceTile({ service: s }) {
+function GlanceTile({ service: s, clientView }) {
   const p = s.latest
+  const value = p?.headline?.value
   return (
     <a href={`#results-${s.id}`} className="flex min-w-0 flex-col gap-1 rounded-2xl bg-white/[0.07] p-4 text-white transition-colors hover:bg-white/[0.12]">
       <span className="text-sm font-medium">{s.label}</span>
       {p && <span className="text-xs text-white/70">{aimLabel(p.aim)}</span>}
-      <span className="mt-1 text-3xl font-extralight tracking-tight text-pink tabular-nums">{p?.headline?.value ?? '—'}</span>
+      {(value != null || !clientView) && <span className="mt-1 text-3xl font-extralight tracking-tight text-pink tabular-nums">{value ?? '—'}</span>}
       <span className="text-xs text-white/70">{p?.headline?.label || p?.label || ''}</span>
       {p?.landed && <span className="mt-1"><LandedPill landed={p.landed} onInk /></span>}
     </a>
@@ -127,7 +138,11 @@ function ServicePanel({ service, client, clientView }) {
   const expectation = p.expectation || p.goal
   const behind = !clientView && p.summary
   const next = !clientView ? (p.next || []).map(n => n.text).join(' ') : ''
-  const earlier = service.periods.filter(x => x.id !== p.id).reverse()
+  const hasNumbers = !!(p.headline && p.headline.raw != null)
+  // Client view shows only what's filled in: no "not written yet", no empty
+  // headings, no lists of work that hasn't been planned.
+  const earlier = service.periods.filter(x => x.id !== p.id && (!clientView || x.expectation || x.goal || x.headline?.raw != null)).reverse()
+  if (clientView && !hasContent(service)) return null
   return (
     <section id={`results-${service.id}`} className="scroll-mt-28 space-y-4">
       <div className="grid grid-cols-1 gap-6 rounded-[1.75rem] bg-sage p-5 sm:p-6 md:p-8 lg:grid-cols-12">
@@ -136,18 +151,20 @@ function ServicePanel({ service, client, clientView }) {
             <h2 className="text-xl font-medium text-ink">{service.label}</h2>
             <span className="text-sm text-ink-faint">{p.label}</span>
           </div>
-          <div className="space-y-2 rounded-2xl bg-white p-4">
-            <AimPill aim={p.aim} />
-            <p className="text-[15px] text-ink"><span className="text-ink-soft">What we expected: </span>{expectation || <span className="text-ink-faint">Not written yet.</span>}</p>
-          </div>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-[15px] font-medium text-ink">What happened <LandedPill landed={p.landed} /></p>
-          {p.headline && p.headline.raw != null ? (
+          {(expectation || !clientView) && (
+            <div className="space-y-2 rounded-2xl bg-white p-4">
+              <AimPill aim={p.aim} />
+              <p className="text-[15px] text-ink"><span className="text-ink-soft">What we expected: </span>{expectation || <span className="text-ink-faint">Not written yet.</span>}</p>
+            </div>
+          )}
+          {(hasNumbers || !clientView) && <p className="mt-1 flex flex-wrap items-center gap-2 text-[15px] font-medium text-ink">What happened <LandedPill landed={p.landed} /></p>}
+          {hasNumbers ? (
             <div>
               <p className="text-6xl font-extralight leading-none tracking-tight text-ink tabular-nums">{p.headline.value}</p>
               <p className="mt-1 text-[15px] text-ink-soft">{p.headline.label}</p>
               {p.headline.expected && <p className="mt-2 text-[15px] text-ink-soft">We expected about <b className="font-medium text-ink">{p.headline.expected}</b></p>}
             </div>
-          ) : (
+          ) : clientView ? null : (
             <p className="text-sm text-ink-faint">{service.kind === 'seo' ? 'Numbers follow once these months are reviewed in the Sitemap.' : 'Numbers follow as the period runs.'}</p>
           )}
           {p.second && (
@@ -202,8 +219,8 @@ function ServicePanel({ service, client, clientView }) {
             {earlier.map(e => (
               <li key={e.id} className="grid grid-cols-1 gap-2 py-3 text-sm md:grid-cols-12 md:gap-4">
                 <span className="font-medium text-ink md:col-span-2">{e.label}</span>
-                <span className="text-ink-soft md:col-span-6"><AimPill aim={e.aim} className="mr-2" />{e.expectation || e.goal}</span>
-                <span className="text-ink md:col-span-2">{e.headline?.raw != null ? <><b className="font-medium">{e.headline.value}</b>{e.headline.expected ? <span className="text-ink-faint"> of {e.headline.expected}</span> : null}</> : <span className="text-ink-faint">To come</span>}</span>
+                <span className="text-ink-soft md:col-span-6">{(e.expectation || e.goal || !clientView) && <AimPill aim={e.aim} className="mr-2" />}{e.expectation || e.goal}</span>
+                <span className="text-ink md:col-span-2">{e.headline?.raw != null ? <><b className="font-medium">{e.headline.value}</b>{e.headline.expected ? <span className="text-ink-faint"> of {e.headline.expected}</span> : null}</> : !clientView && <span className="text-ink-faint">To come</span>}</span>
                 <span className="md:col-span-2 md:text-right"><LandedPill landed={e.landed} /></span>
               </li>
             ))}
