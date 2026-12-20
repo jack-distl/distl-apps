@@ -116,7 +116,7 @@ const clip = value => {
   return text.length > MAX_RESULT_CHARS ? `${text.slice(0, MAX_RESULT_CHARS)}… (cut: ask for fewer columns or rows)` : text
 }
 
-const safePath = p => typeof p === 'string' && /^\/(?!\/)[^\s<>"']*$/.test(p) && p.length < 300
+const safePath = p => typeof p === 'string' && /^\/(?![/\\])[^\s<>"'\\]*$/.test(p) && p.length < 300
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
