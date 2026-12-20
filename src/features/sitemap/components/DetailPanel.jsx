@@ -150,7 +150,7 @@ export function DetailPanel({ sitemap, version, page, onClose, onJumpTemplate, o
           />
         </div>
 
-        <Section label="Search Console queries" hint={gscUpload ? `GSC · ${fmtDate(gscUpload.uploaded_at)}${breakdown.queries.some(q => q.attribution === 'page') ? '' : ' · ≈ inferred from keywords'}` : 'GSC'}>
+        {!(readOnly && breakdown.queries.length === 0 && breakdown.total === 0) && <Section label="Search Console queries" hint={gscUpload ? `GSC · ${fmtDate(gscUpload.uploaded_at)}${breakdown.queries.some(q => q.attribution === 'page') ? '' : ' · ≈ inferred from keywords'}` : 'GSC'}>
           {breakdown.queries.length === 0 && breakdown.total === 0 ? (
             <p className="text-xs text-gray-400 italic">No Search Console data matched this page.</p>
           ) : (
@@ -211,7 +211,7 @@ export function DetailPanel({ sitemap, version, page, onClose, onJumpTemplate, o
               </tbody>
             </table>
           )}
-        </Section>
+        </Section>}
       </>
     )
   }
@@ -353,6 +353,7 @@ export function DetailPanel({ sitemap, version, page, onClose, onJumpTemplate, o
 
       {perfBlock}
 
+      {!(readOnly && !(page.keywords || []).length) && (
       <Section label={showPerf ? 'Keyword cluster and rankings' : 'Keyword cluster'} hint={showPerf ? 'Click a heading to sort' : 'Volumes /mo · click a heading to sort'}>
         <KeywordTable
           sitemap={sitemap}
@@ -366,8 +367,9 @@ export function DetailPanel({ sitemap, version, page, onClose, onJumpTemplate, o
           readOnly={readOnly}
         />
       </Section>
+      )}
 
-      {foundations && (
+      {foundations && !(readOnly && !(template && normaliseBlocks(template.blocks).length)) && (
       <Section label={template ? `Page template · ${templateLabel(template)}` : 'Page template'}>
         {!template && !readOnly && addTemplate ? (
           <TemplateBuilder

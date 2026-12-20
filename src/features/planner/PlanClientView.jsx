@@ -44,7 +44,10 @@ function metricSub(m, noun) {
  */
 export default function PlanClientView({ clientName, service, plan, plans, selectedPlanId, onPlanChange }) {
   const copy = service.clientCopy
-  const primary = primaryMetric(plan)
+  const filled = v => v !== null && v !== undefined && v !== ''
+  const metrics = plan.metrics.filter(m => (m.label || '').trim() && (filled(m.target) || filled(m.actual)))
+  const primaryAny = primaryMetric(plan)
+  const primary = primaryAny && metrics.some(m => m.id === primaryAny.id) ? primaryAny : null
   const history = planHistory(plans)
   const reviewKinds = LOG_KINDS.filter(k => k.client)
   const hasReview = reviewKinds.some(k => logEntries(plan, k.id, true).length)
@@ -54,9 +57,12 @@ export default function PlanClientView({ clientName, service, plan, plans, selec
   const label = planPeriodLabel(plan)
   const visuals = plan.attachments || []
   const result = plan.result && plan.result !== 'pending' ? plan.result : null
+  // Only what's filled in reaches the client: an item with no title or
+  // description, an empty review list or a page with nothing on it is left out.
+  const items = plan.items.filter(i => (i.title || '').trim() || (i.description || '').trim())
 
   // The headline tiles: the starred metric first, the media budget, then the rest.
-  const ordered = primary ? [primary, ...plan.metrics.filter(m => m.id !== primary.id)] : plan.metrics
+  const ordered = primary ? [primary, ...metrics.filter(m => m.id !== primary.id)] : metrics
   const tiles = ordered.slice(0, showBudget ? 3 : 4).map(m => {
     const status = metricStatus(m)
     return { key: m.id, label: m.label, value: formatMetric(m.actual ?? m.target, m.unit), sub: metricSub(m, noun), tone: status ? STAT_TONE[status] : 'neutral' }
@@ -85,9 +91,10 @@ export default function PlanClientView({ clientName, service, plan, plans, selec
         {result && !plan.goal && <ResultBadge result={plan.result} />}
       </ReportCover>
 
+      {(tiles.length > 0 || plan.summary || benchmarking) && (
       <ReportPage
         kicker="Key numbers"
-        title={tiles.length ? `What ${label} delivered` : `Targets for this ${noun} are being set`}
+        title={tiles.length ? `What ${label} delivered` : `How ${label} went`}
         intro={plan.summary || (benchmarking ? `This is a benchmarking ${noun}: the first months of a new account set the baseline the next goal is measured against.` : null)}
       >
         {tiles.length > 0 && <ReportStats items={tiles} />}
@@ -104,6 +111,7 @@ export default function PlanClientView({ clientName, service, plan, plans, selec
           </div>
         )}
       </ReportPage>
+      )}
 
       {(plan.strategy || benchmarking) && (
         <ReportPage kicker="The approach" title="How we are going about it">
@@ -114,11 +122,12 @@ export default function PlanClientView({ clientName, service, plan, plans, selec
         </ReportPage>
       )}
 
-      <ReportPage kicker={copy.structure} title={plan.items.length ? 'What is running' : `The structure for this ${noun} is being drafted`}>
-        {plan.items.length > 0 && (
+      {items.length > 0 && (
+      <ReportPage kicker={copy.structure} title="What is running">
+        {(
           <div className="space-y-12">
             {service.itemKinds.map(kindConfig => {
-              const groups = groupItems(plan.items, kindConfig)
+              const groups = groupItems(items, kindConfig)
               if (!groups.length) return null
               return (
                 <div key={kindConfig.kind}>
@@ -144,6 +153,7 @@ export default function PlanClientView({ clientName, service, plan, plans, selec
           </div>
         )}
       </ReportPage>
+      )}
 
       {visuals.length > 0 && (
         <ReportPage kicker="What it looks like" title="The work, as people see it">
@@ -151,10 +161,10 @@ export default function PlanClientView({ clientName, service, plan, plans, selec
         </ReportPage>
       )}
 
-      {plan.metrics.length > 0 && (
+      {metrics.length > 0 && (
         <ReportPage kicker={copy.scoreboard} title="Every target, and where it landed">
           <ReportTable head={[{ label: 'Measure' }, { label: 'Target', align: 'right' }, { label: 'Actual', align: 'right' }, { label: 'Against target', className: 'w-48' }]}>
-            {plan.metrics.map(m => {
+            {metrics.map(m => {
               const status = metricStatus(m)
               const progress = metricProgress(m)
               return (
@@ -181,12 +191,11 @@ export default function PlanClientView({ clientName, service, plan, plans, selec
       {hasReview && (
         <ReportPage kicker={copy.review} title="What we did, what happened, what is next">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-10">
-            {reviewKinds.map(kind => (
+            {reviewKinds.filter(kind => logEntries(plan, kind.id, true).length).map(kind => (
               <ReportList
                 key={kind.id}
                 kicker={kind.label}
                 items={logEntries(plan, kind.id, true)}
-                empty="Results to come."
                 renderItem={e => (
                   <span className="flex items-start gap-2">
                     {kind.id === 'action' ? <CheckCircle2 size={14} className="mt-1 shrink-0 text-emerald-600" /> : kind.id === 'recommendation' ? <ArrowRight size={14} className="mt-1 shrink-0 text-pink" /> : <Circle size={6} fill="currentColor" className="mt-2 shrink-0 text-sage-deep" />}
@@ -242,7 +251,7 @@ function ItemCard({ item, kindConfig }) {
   return (
     <div className={cn('flex flex-col rounded-2xl border border-sage-line bg-white p-5', item.status === 'ended' && 'opacity-60')}>
       <div className="flex items-start justify-between gap-2">
-        <h4 className="font-medium leading-tight text-ink">{item.title || 'Untitled'}</h4>
+        {item.title ? <h4 className="font-medium leading-tight text-ink">{item.title}</h4> : <span />}
         {status && item.status !== 'planned' && <Badge className={cn(status.color, 'shrink-0')}>{status.label}</Badge>}
       </div>
       {item.description && <p className="mt-2 text-sm leading-relaxed text-ink-soft">{item.description}</p>}

@@ -12,12 +12,14 @@ import { ClientOnboardingLines } from '../hub/ClientChecklists'
 import { ServiceResultsSummary } from '../hub/ServiceResultsSummary'
 
 /** The detail a client reads on an item: what, why, what it includes. */
+const detailFields = el => [
+  ['What it is', el.what],
+  ['Why it matters', el.why],
+  ['What it includes', el.includes],
+].filter(([, v]) => v && String(v).trim())
+
 export function ElementDetail({ element: el, className }) {
-  const fields = [
-    ['What it is', el.what],
-    ['Why it matters', el.why],
-    ['What it includes', el.includes],
-  ].filter(([, v]) => v && String(v).trim())
+  const fields = detailFields(el)
   if (!fields.length) return null
   return (
     <div className={cn('space-y-5', className)}>
@@ -100,9 +102,11 @@ export function ClientElementSheet({ element: el, attachments = [], log = [], re
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <section className="rounded-3xl border border-sage-line bg-white p-5 sm:p-6">
-            <ElementDetail element={el} />
-          </section>
+          {detailFields(el).length > 0 && (
+            <section className="rounded-3xl border border-sage-line bg-white p-5 sm:p-6">
+              <ElementDetail element={el} />
+            </section>
+          )}
           {attachments.length > 0 && (
             <section className="rounded-3xl border border-sage-line bg-white p-5 sm:p-6">
               <h3 className="mb-4 text-base font-medium text-ink">Examples and references</h3>
@@ -165,6 +169,8 @@ export default function BlueprintClientView({ client, clientName, goal, summary,
   const index = open ? siblings.findIndex(e => e.id === open.id) : -1
 
   const count = elements.length
+  // Columns with nothing in them are left out rather than saying so
+  const shownDomains = DOMAINS.filter(d => groups[d.id]?.length)
   const onTrack = elements.filter(e => e.status === 'green').length
   const forALift = elements.filter(e => e.status === 'amber').length
 
@@ -219,17 +225,15 @@ export default function BlueprintClientView({ client, clientName, goal, summary,
         intro="Open any item for what it is, why it matters and what it includes. Ongoing work opens into its results and its plan."
         aside={!summary ? <Legend className="lg:justify-end" /> : null}
       >
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-          {DOMAINS.map(d => (
+        <div className={cn('grid grid-cols-1 gap-4 md:grid-cols-2', { 1: 'xl:grid-cols-1', 2: 'xl:grid-cols-2', 3: 'xl:grid-cols-3', 4: 'xl:grid-cols-4' }[shownDomains.length] || 'xl:grid-cols-5')}>
+          {shownDomains.map(d => (
             <section key={d.id} className="flex min-h-[10rem] flex-col rounded-3xl bg-sage-light p-3">
               <header className="mb-3 px-1">
                 <h3 className="text-sm font-medium leading-tight text-ink">{d.name}</h3>
                 <p className="mt-0.5 text-xs leading-snug text-ink-faint">{d.line}</p>
               </header>
               <div className="space-y-2">
-                {groups[d.id].length === 0 ? (
-                  <p className="px-1 py-2 text-xs text-ink-faint">Nothing needed here right now.</p>
-                ) : groups[d.id].map(el => <ClientCard key={el.id} element={el} onOpen={() => setOpenId(el.id)} />)}
+                {groups[d.id].map(el => <ClientCard key={el.id} element={el} onOpen={() => setOpenId(el.id)} />)}
               </div>
             </section>
           ))}
