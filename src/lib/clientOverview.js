@@ -5,8 +5,9 @@
 // with no matching OKR period (and OKR periods with no review) still appear,
 // and objectives need not be linked to pages for any of this to work.
 
-import { sortedVersions, previousReview, aggregatePages, positionAverages, keywordMovements, periodLabel, hasPerf } from './sitemap/perf.js'
-import { buildHierarchy, visualParentOf } from './sitemap/tree.js'
+import { sortedVersions, previousReview, aggregatePages, positionAverages, keywordMovements, periodLabel, hasPerf, hubPages, priorityPageScope, priorityKeywordMovements } from './sitemap/perf.js'
+
+export { hubPages }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -91,22 +92,6 @@ export function pageMovements(sitemap, version, prev) {
   return rows
 }
 
-/** The pages shown beneath a hub on the board, including the hub itself. */
-export function hubPages(sitemap, hub) {
-  const h = buildHierarchy(sitemap.pages || [])
-  const out = [hub]
-  const seen = new Set([hub.id])
-  ;(function walk(parent) {
-    for (const p of h.pages) {
-      if (seen.has(p.id) || visualParentOf(h, p) !== parent) continue
-      seen.add(p.id)
-      out.push(p)
-      walk(p)
-    }
-  })(hub)
-  return out
-}
-
 /**
  * Build the whole overview.
  * @param {object|null} sitemap  full sitemap (pages, versions) or null
@@ -117,9 +102,7 @@ export function buildClientOverview(sitemap, okrPeriods = []) {
   const pagesById = new Map(pages.map(p => [p.id, p]))
   const priorityPages = pages.filter(p => p.is_priority)
   // Everything under a priority hub counts as priority work
-  const prioritySet = new Set()
-  if (sitemap) for (const hub of priorityPages) for (const p of hubPages(sitemap, hub)) prioritySet.add(p.id)
-  const priorityScope = pages.filter(p => prioritySet.has(p.id))
+  const priorityScope = sitemap ? priorityPageScope(sitemap) : []
 
   const reviews = sitemap ? sortedVersions(sitemap).filter(v => v.type === 'review') : []
   const usedOkrPeriodIds = new Set()
@@ -144,6 +127,8 @@ export function buildClientOverview(sitemap, okrPeriods = []) {
       priority: priorityScope.length ? aggregatePages(sitemap, version, priorityScope) : null,
       keywordsAll: keywordMovements(version, prev, pages),
       keywordsPriority: priorityScope.length ? keywordMovements(version, prev, priorityScope) : null,
+      // The keywords on this review's own priority list, and how they moved
+      priorityKeywords: priorityKeywordMovements(sitemap, version, prev),
       priorityHubs: priorityPages,
       improved,
       declined,

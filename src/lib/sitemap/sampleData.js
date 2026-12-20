@@ -3,6 +3,7 @@
 // Sample data only.
 
 import { DEFAULT_MENUS, DEFAULT_PAGE_TEMPLATES, DEFAULT_PLAN_VERSION_NAME } from './defaults.js'
+import { sortedVersions, defaultPriorityKeywordIds } from './perf.js'
 
 const kw = (k, v, primary = false) => ({ keyword: k, volume: v, is_primary: primary })
 
@@ -240,7 +241,7 @@ export function buildSampleSitemap(clientId = 'sample') {
     created_at: '2025-11-01T00:00:00Z', uploads: [], pageMetrics: {}, keywordPositions: {}, queries: [],
   }
 
-  return {
+  const sitemap = {
     id: sitemapId,
     client_id: clientId,
     domain: 'hammondlegal.com.au',
@@ -250,4 +251,11 @@ export function buildSampleSitemap(clientId = 'sample') {
     pages,
     versions: [plan, baseline, sixMonth],
   }
+  // Each review's priority keywords: the default list, oldest first
+  for (const v of sortedVersions(sitemap).filter(x => x.type === 'review')) {
+    for (const id of defaultPriorityKeywordIds(sitemap, v)) {
+      v.keywordPositions[id] = { ...(v.keywordPositions[id] || { version_id: v.id, keyword_id: id, position: null, ranking_url: null }), is_priority: true }
+    }
+  }
+  return sitemap
 }

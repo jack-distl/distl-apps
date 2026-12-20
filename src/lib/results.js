@@ -20,10 +20,15 @@
 // (lib/expectations.js), never whether it beat last quarter:
 //   aim, expectation, landed ('ahead' | 'expected' | 'short' | 'under' | null),
 //   headline: { value, label, expected } the one number, and what we expected of it
-//   second:   { value, label } one more number, or null
+//   second:   { value, label } one more number, or null (SEO: the average
+//             ranking of that period's priority keywords, never the site's)
+//   priority: SEO only, priorityView(): the period's priority keywords, how
+//             many improved, held and dropped since the last review, the
+//             average change, and those new to the list, new to ranking or not ranking
 //   doing:    [{ id, text, on }] the work itself (objectives, campaigns, flows)
 // and each service a `series` for its chart: [{ id, label, actual, expected }],
-// oldest first, with `seriesLabel` and `lowerIsBetter`.
+// oldest first, with `seriesLabel` and `lowerIsBetter`. SEO adds `altSeries`
+// (average priority keyword ranking per period, each on its own list).
 //
 // Periods run oldest first: the story reads top to bottom, and `latest` is
 // the last one. `clientView` keeps to the notes marked for the client;
@@ -36,6 +41,44 @@ import { formatNumber } from './sitemap/tree.js'
 import { aimFor, landedFor, landedHeadline } from './expectations.js'
 
 const SEO_ID = 'seo'
+
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+const places = n => `${n} place${n === 1 ? '' : 's'}`
+
+/**
+ * The SEO ranking side of a period, on that review's own priority
+ * keywords (perf.js priorityKeywordMovements), in words a client can read.
+ * Never the site's average: the label says it's the priority list.
+ */
+export function priorityView(m) {
+  if (!m || !m.count) return { count: 0, empty: true }
+  const n = m.count
+  const listWords = `the ${n === 1 ? 'priority keyword' : `${n} priority keywords`} we're working on`
+  let movement = null
+  if (!m.hasPrevious) movement = 'First review, so this is where they start'
+  else if (m.compared) {
+    const avg = m.avgChange === 0 ? 'average unchanged' : `average ${m.avgChange > 0 ? 'up' : 'down'} ${places(Math.abs(m.avgChange))}`
+    movement = `${m.improved} of ${m.compared} improved, ${avg}`
+  } else movement = 'None to compare with the last review yet'
+  const extra = []
+  if (m.hasPrevious && m.compared) {
+    if (m.held) extra.push(`${m.held} held`)
+    if (m.dropped) extra.push(`${m.dropped} dropped`)
+  }
+  return {
+    count: n,
+    empty: false,
+    value: m.avgPosition != null ? String(m.avgPosition) : null,
+    label: `average ranking for ${listWords}`,
+    movement,
+    detail: extra.join(', '),
+    improved: m.improved, held: m.held, dropped: m.dropped, compared: m.compared, avgChange: m.avgChange, hasPrevious: m.hasPrevious,
+    newToList: m.newToList.map(k => ({ id: k.id, keyword: k.keyword, position: k.position })),
+    newRanking: m.newRanking.map(k => ({ id: k.id, keyword: k.keyword, position: k.position })),
+    notRanking: m.notRanking.map(k => ({ id: k.id, keyword: k.keyword })),
+    keywords: m.keywords.map(k => ({ id: k.id, keyword: k.keyword, page: k.pageName, before: k.before, position: k.position, delta: k.delta, status: k.status })),
+  }
+}
 
 /** The word a plan's result shows the client. */
 export function resultLabel(result) {
@@ -66,6 +109,8 @@ export function buildSeoResults(sitemap, okrPeriods = []) {
 
   for (const r of overview.reviews) {
     const work = summariseOkrPeriods(r.okrPeriods)
+    const pk = r.priorityKeywords
+    const priority = priorityView(pk)
     out.push({
       id: r.version.id,
       label: r.label,
@@ -76,14 +121,16 @@ export function buildSeoResults(sitemap, okrPeriods = []) {
       expectation: r.okrPeriods.map(p => p.expectation).filter(Boolean).join(' ') || '',
       landed: null,
       headline: { value: formatNumber(r.all.clicks), raw: r.all.clicks, label: 'clicks from Google', expected: null },
-      second: r.all.avgPosition != null ? { value: String(r.all.avgPosition), label: `average Google ranking, across ${r.all.rankedCount} tracked searches` } : null,
+      // Ranking is reported on this period's priority keywords only
+      second: priority.value != null ? { value: priority.value, label: priority.label } : null,
+      priority,
       doing: r.okrPeriods.flatMap(p => (p.objectives || []).filter(o => o.isActioned !== false).map(o => ({ id: o.id, text: o.title, on: true }))),
       result: null,
       planPeriodId: r.okrPeriods[0]?.id || null,
       stats: [
         { key: 'clicks', label: 'Search clicks', value: formatNumber(r.all.clicks), change: r.all.clicksChange, accent: true },
         { key: 'impressions', label: 'Times seen on Google', value: formatNumber(r.all.impressions), change: r.all.impressionsChange },
-        { key: 'position', label: 'Average Google ranking', value: r.all.avgPosition ?? '—', change: r.all.avgPositionChange, sub: `${r.all.rankedCount} keywords tracked` },
+        { key: 'position', label: 'Priority keyword ranking', value: pk.avgPosition ?? '—', change: pk.hasPrevious && pk.compared ? { kind: pk.avgChange > 0 ? 'up' : pk.avgChange < 0 ? 'down' : 'flat', delta: Math.abs(pk.avgChange) } : { kind: pk.count ? 'new' : 'none', delta: 0 }, sub: pk.count ? plural(pk.count, 'priority keyword') : 'No priority keywords set' },
         { key: 'improved', label: 'Pages improved', value: r.improved.length, sub: r.declined.length ? `${r.declined.length} declined` : 'none declined' },
       ],
       work: r.okrPeriods.flatMap(p => (p.objectives || []).filter(o => o.isActioned !== false).map(o => ({
@@ -112,6 +159,7 @@ export function buildSeoResults(sitemap, okrPeriods = []) {
       landed: null,
       headline: null,
       second: null,
+      priority: null,
       doing: (p.objectives || []).filter(o => o.isActioned !== false).map(o => ({ id: o.id, text: o.title, on: true })),
       result: null,
       planPeriodId: p.id,
@@ -138,6 +186,10 @@ export function buildSeoResults(sitemap, okrPeriods = []) {
     series: out.filter(p => p.headline).map(p => ({ id: p.id, label: p.label, actual: p.headline.raw, expected: null })),
     seriesLabel: 'Clicks from Google',
     lowerIsBetter: false,
+    // Second chart: the average position of each period's own priority keywords
+    altSeries: out.filter(p => p.priority?.value != null).map(p => ({ id: p.id, label: p.label, actual: Number(p.priority.value), expected: null })),
+    altSeriesLabel: 'Average priority keyword ranking',
+    altLowerIsBetter: true,
     latest: [...out].reverse().find(p => p.reviewed) || out[out.length - 1] || null,
     hasSitemap: overview.hasSitemap,
   }

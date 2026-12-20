@@ -6,6 +6,7 @@ import { buildSampleSitemap } from '../lib/sitemap/sampleData.js'
 import { DEFAULT_MENUS, DEFAULT_PAGE_TEMPLATES, DEFAULT_PLAN_VERSION_NAME, CURRENT_SITE_VERSION_NAME, defaultTemplateFor } from '../lib/sitemap/defaults.js'
 import { newSection } from '../lib/sitemap/templateBlocks.js'
 import { normaliseUrl, cascadeUrlChange, buildHierarchy } from '../lib/sitemap/tree.js'
+import { sortedVersions, priorityKeywordIds, defaultPriorityKeywordIds } from '../lib/sitemap/perf.js'
 
 // ─── Load ───────────────────────────────────────────────────────
 //
@@ -75,6 +76,19 @@ async function loadSitemap(clientId) {
       queries: qBy[v.id] || [],
     })),
   }
+}
+
+/**
+ * A review's keyword position rows with the priority list applied: listed
+ * keywords flagged, the rest not, and a row (no position) for a listed
+ * keyword the rank tracker didn't return, so it shows as not ranking.
+ */
+function withPriorityFlags(keywordPositions, ids, versionId) {
+  const want = new Set(ids)
+  const out = {}
+  for (const [kid, row] of Object.entries(keywordPositions || {})) out[kid] = { ...row, is_priority: want.has(kid) }
+  for (const kid of want) if (!out[kid]) out[kid] = { id: generateId(), version_id: versionId, keyword_id: kid, position: null, ranking_url: null, is_priority: true }
+  return out
 }
 
 // ─── Hook ───────────────────────────────────────────────────────
@@ -470,10 +484,15 @@ export function useSitemapData(clientId) {
     const now = new Date().toISOString()
     const sortOrder = sitemap.versions.length ? Math.max(...sitemap.versions.map(v => v.sort_order)) + 1 : 0
     const pageMetrics = Object.fromEntries(Object.values(snapshot?.pageMetrics || {}).map(m => [m.page_id, { id: generateId(), version_id: id, ...m }]))
-    const keywordPositions = Object.fromEntries(Object.values(snapshot?.keywordPositions || {}).map(k => [k.keyword_id, { id: generateId(), version_id: id, ...k }]))
+    let keywordPositions = Object.fromEntries(Object.values(snapshot?.keywordPositions || {}).map(k => [k.keyword_id, { id: generateId(), version_id: id, ...k }]))
     const queries = (snapshot?.queries || []).map(q => ({ id: generateId(), version_id: id, ...q }))
     const uploadRows = uploads.map(u => ({ id: generateId(), version_id: id, uploaded_at: now, ...u }))
     const version = { id, sitemap_id: sitemap.id, name, type, sort_order: sortOrder, created_at: now, period_start, period_end, uploads: uploadRows, pageMetrics, keywordPositions, queries }
+    // A new review starts with the previous review's priority keywords, or the default list
+    if (type === 'review') {
+      const ids = defaultPriorityKeywordIds({ ...sitemap, versions: [...sitemap.versions, version] }, version)
+      version.keywordPositions = keywordPositions = withPriorityFlags(keywordPositions, ids, id)
+    }
     patch(sm => ({ ...sm, versions: [...sm.versions, version] }))
     if (!supabase) return version
     await runWrite(() => supabase.from('sitemap_versions').insert({ id, sitemap_id: sitemap.id, name, type, sort_order: sortOrder, period_start, period_end }))
@@ -502,7 +521,11 @@ export function useSitemapData(clientId) {
   const replaceVersionData = useCallback(async (versionId, { snapshot, uploads = [] }) => {
     const now = new Date().toISOString()
     const pageMetrics = Object.fromEntries(Object.values(snapshot?.pageMetrics || {}).map(m => [m.page_id, { id: generateId(), version_id: versionId, ...m }]))
-    const keywordPositions = Object.fromEntries(Object.values(snapshot?.keywordPositions || {}).map(k => [k.keyword_id, { id: generateId(), version_id: versionId, ...k }]))
+    const fresh = Object.fromEntries(Object.values(snapshot?.keywordPositions || {}).map(k => [k.keyword_id, { id: generateId(), version_id: versionId, ...k }]))
+    // New numbers keep the review's priority keywords (or start the default list)
+    const before = sitemap?.versions.find(v => v.id === versionId)
+    const kept = [...priorityKeywordIds(before)]
+    const keywordPositions = withPriorityFlags(fresh, kept.length ? kept : defaultPriorityKeywordIds(sitemap, { ...before, type: 'review' }), versionId)
     const queries = (snapshot?.queries || []).map(q => ({ id: generateId(), version_id: versionId, ...q }))
     const uploadRows = uploads.map(u => ({ id: generateId(), version_id: versionId, uploaded_at: now, ...u }))
     patch(sm => ({ ...sm, versions: sm.versions.map(v => (v.id === versionId ? { ...v, type: 'review', uploads: uploadRows, pageMetrics, keywordPositions, queries } : v)) }))
@@ -519,7 +542,35 @@ export function useSitemapData(clientId) {
     for (let i = 0; i < queries.length; i += 500) {
       await runWrite(() => supabase.from('sitemap_version_queries').insert(queries.slice(i, i + 500)))
     }
-  }, [patch, runWrite])
+  }, [patch, runWrite, sitemap])
+
+  /**
+   * Set a review's priority keywords (ids), and with `carryForward` give
+   * every later review the same list. Saves to that review's keyword
+   * position rows only.
+   */
+  const setReviewPriorityKeywords = useCallback(async (versionId, ids, { carryForward = false } = {}) => {
+    const reviews = sortedVersions(sitemap).filter(v => v.type === 'review')
+    const at = reviews.findIndex(v => v.id === versionId)
+    if (at < 0) return
+    const targets = carryForward ? reviews.slice(at) : [reviews[at]]
+    const want = new Set(ids)
+    const changes = targets.map(v => {
+      const had = priorityKeywordIds(v)
+      return { v, add: [...want].filter(id => !had.has(id)), remove: [...had].filter(id => !want.has(id)) }
+    }).filter(c => c.add.length || c.remove.length)
+    if (!changes.length) return
+    const next = new Map(changes.map(c => [c.v.id, withPriorityFlags(c.v.keywordPositions, ids, c.v.id)]))
+    patch(sm => ({ ...sm, versions: sm.versions.map(v => (next.has(v.id) ? { ...v, keywordPositions: next.get(v.id) } : v)) }))
+    if (!supabase) return
+    for (const c of changes) {
+      if (c.add.length) {
+        const rows = c.add.map(kid => ({ version_id: c.v.id, keyword_id: kid, is_priority: true }))
+        await runWrite(() => supabase.from('sitemap_version_keyword_positions').upsert(rows, { onConflict: 'version_id,keyword_id' }))
+      }
+      if (c.remove.length) await runWrite(() => supabase.from('sitemap_version_keyword_positions').update({ is_priority: false }).eq('version_id', c.v.id).in('keyword_id', c.remove))
+    }
+  }, [patch, runWrite, sitemap])
 
   const deleteUpload = useCallback((versionId, uploadId) => {
     patch(sm => ({ ...sm, versions: sm.versions.map(v => (v.id === versionId ? { ...v, uploads: v.uploads.filter(u => u.id !== uploadId) } : v)) }))
@@ -591,7 +642,7 @@ export function useSitemapData(clientId) {
     addPage, updatePage, updatePages, updatePageUrl, deletePage, deletePages, restorePage, restorePages, reorderPages,
     addKeyword, updateKeyword, setPrimaryKeyword, deleteKeyword, deleteKeywords,
     addTemplate, updateTemplate, deleteTemplate, setCopy,
-    addVersion, updateVersion, deleteVersion, deleteUpload, replaceVersionData,
+    addVersion, updateVersion, deleteVersion, deleteUpload, replaceVersionData, setReviewPriorityKeywords,
     applyOperations,
   }
 }
