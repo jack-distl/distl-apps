@@ -101,7 +101,7 @@ export async function getClient({ client }, ctx) {
 
 export async function getSeoPlan({ client, period_id }, ctx) {
   const c = await resolveClient(client, ctx)
-  const periods = await db.get(`okr_periods?select=*,okr_objectives(id,title,scope,scope_detail,is_actioned,not_actioned_reason,sort_order,okr_key_results(id,task,description,internal_notes,am_hours,seo_hours,status,sort_order))&client_id=${eq(c.id)}`, ctx.token)
+  const periods = await db.get(`okr_periods?select=*,okr_objectives(id,title,scope,scope_detail,is_actioned,not_actioned_reason,sort_order,okr_key_results(id,task,description,internal_notes,am_hours,seo_hours,sort_order))&client_id=${eq(c.id)}`, ctx.token)
   if (!periods.length) return { client: c.name, periods: [], note: 'No SEO plan periods yet. A new period is started in the app.', link: `${ctx.base}/okr/${clientSlug(c)}` }
   const chosen = period_id ? periods.find(p => p.id === period_id) : currentPeriod(periods).period
   if (!chosen) throw new Error(`That period isn't one of ${c.name}'s. Periods: ${periods.map(p => `${p.id} (${label(p)})`).join(', ')}`)
@@ -120,7 +120,7 @@ export async function getSeoPlan({ client, period_id }, ctx) {
       objectives: [...chosen.okr_objectives].sort(bySort).map(o => ({
         id: o.id, title: o.title, scope: o.scope, scope_detail: o.scope_detail,
         status: o.is_actioned ? 'Working on it' : 'Parked', parked_reason: o.is_actioned ? undefined : o.not_actioned_reason,
-        tasks: [...o.okr_key_results].sort(bySort).map(k => ({ id: k.id, task: k.task, description: k.description, internal_notes: k.internal_notes, am_hours: Number(k.am_hours), seo_hours: Number(k.seo_hours), status: k.status })),
+        tasks: [...o.okr_key_results].sort(bySort).map(k => ({ id: k.id, task: k.task, description: k.description, internal_notes: k.internal_notes, am_hours: Number(k.am_hours), seo_hours: Number(k.seo_hours) })),
       })),
     },
     link: `${ctx.base}/okr/${clientSlug(c)}?period=${chosen.id}`,

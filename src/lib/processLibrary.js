@@ -361,12 +361,20 @@ WorkflowMax is the source of truth, and our internal reporting tracks the rollin
 **Tier 3.** The same, in a competitive industry. Not a fit for brands without a marketing manager who can check website copy, or without an SEO capable CMS.`),
       s('setup', 'Set-up', `Month one is keyword research, a content audit, a tech audit and the strategy presentation: the current and ideal sitemap, the content audit, and the tech audit findings with an action plan.
 
+### Brief
+
 1. Inception meeting, then email the client the finalised inception document and next steps (below).
 2. Brief the SEO specialist on the client, going through the inception document.
+
+### Strategy
+
 3. AM and specialist build the first OKR strategy from the SEO Foundations framework.
 4. Set the plan up in the SEO plan here.
 5. Email the OKR strategy to the client with what OKRs are (below).
 6. Offer a meeting to present the OKRs and talk through the tasks. Not every client wants one, but always ask.
+
+### Underway
+
 7. Once the OKRs are approved, push the tasks to the SEO board and schedule them with yourself and the specialist.
 8. Send the keyword research email with the keyword research.
 9. Send the tech audit email with the tech audit attached.`),
@@ -460,16 +468,30 @@ The hours are an estimated plan, not a limit where work stops. There are no ad h
 **Tier 3.** Big accounts that take more time to manage, interstate or overseas targeting, products that each need their own messaging and creative, and a steady flow of media to nurture customers.`),
       s('setup', 'Set-up', `Month one is keyword research and strategy, forecasting, campaign structure and writing the ads. The client gives us a cost per conversion or ROAS target. If they haven't got one, or it isn't based on data, the first three months live are our benchmark. Tier 1 clients with several objectives, and brand new accounts, get a staggered start: four weeks on click based bidding, then conversion based bidding once there's enough data.
 
+### Brief
+
 1. Inception meeting, then email the client the finalised Google Ads brief and next steps (below).
 2. Put the notes and finalised brief into Monday under "upcoming clients awaiting start".
 3. Check the tasks have populated under the client and are assigned to the specialist.
 4. Catch up with the specialist once the brief is in.
+
+### Campaign plan
+
 5. Specialist completes the campaign plan, landing page inclusions and creative brief.
 6. AM builds the campaign plan from the [Canva template](${SOURCES.campaignPlanCanva}) and the client approves it.
+
+### Build
+
 7. For display and video, the specialist tells the AM what assets to ask the client for, and the AM sends asset previews for approval.
 8. Specialist builds the keyword and ad plan and the campaigns. AM sends the keyword research for approval.
+
+### Launch
+
 9. Launch!
 10. AM builds the AgencyAnalytics dashboard and report from the right template.
+
+### Settle in
+
 11. Check in with the client two weeks in, report at the four week mark, and catch up at three months to set benchmarks and goals.`),
       s('ongoing', 'Ongoing optimisation', `- Weekly health checks, daily for big accounts: spend, impression share, cost per lead or sale, ROAS and ROI.
 - Search terms exported and audited. Poor keywords paused, irrelevant terms excluded, strong new terms added.
@@ -547,16 +569,30 @@ The hours are an estimated plan, not a limit where work stops. There are no ad h
 **Tier 3.** Detailed audience breakdowns with their own creative and reporting, several products each needing several touchpoints and their own messaging, and a steady flow of media.`),
       s('setup', 'Set-up', `Month one is the strategy and the creative brief and ads. Four week turnaround from access and the inception meeting. Tier 1 clients with several objectives get a staggered start: four weeks of awareness or traffic, then conversions.
 
+### Brief
+
 1. Inception meeting, then email the client the finalised paid media brief and next steps (below).
 2. Put the notes and brief into the paid social request board on Monday.
 3. Check the tasks have populated and are assigned to the specialist, then catch up with them on the brief: the campaign recommendation, and the creative. Has the client got usable images and video? Will they make assets, or do we, with the brand team or in Canva? If there's nothing to use, quote a photoshoot.
+
+### Campaign plan
+
 4. Specialist completes the campaign plan, landing page inclusions and creative brief.
 5. AM builds the campaign plan from the [Canva template](${SOURCES.campaignPlanCanva}) and the client approves it.
+
+### Build
+
 6. AM sets up the client's Monday board from the paid media client board template, in a new folder under Individual Client Boards.
 7. Specialist builds the campaigns. Creative goes to the specialist, who drafts the launch ads in Monday.
 8. AM sends the client preview links for each ad and they give feedback in Monday. Specialist builds the ads.
+
+### Launch
+
 9. Launch!
 10. AM builds the AgencyAnalytics dashboard and report from the right template.
+
+### Settle in
+
 11. Check in two weeks in, report at four weeks, and catch up at three months to set benchmarks and goals.`),
       s('ongoing', 'Ongoing optimisation', `- Poor ads are rotated out at the right time, allowing for each ad set's learning phase.
 - Accounts need a steady flow of new creative. Distl advises how much and briefs it in or designs it when needed.
@@ -635,9 +671,17 @@ The hours are an estimated plan, not a limit where work stops. There are no ad h
 **Tier 3.** Mid to large businesses with a diverse range, or a niche audience across several platforms.`),
       s('setup', 'Set-up', `Month one is account set-up, at no extra cost.
 
+### Workshop
+
 1. Inception meeting. The AM goes through the inception document with the client for the workshop.
 2. Workshop with the AM and client.
+
+### Strategy
+
 3. Organic social strategy.
+
+### Set up
+
 4. Specialist sets up the pages, bios and visuals, then Canva and Vista Social.
 5. AM onboards the client on Vista Social and the approval process.
 6. AM sets up the client's AgencyAnalytics folder and a report built on their goals.`),
@@ -683,9 +727,19 @@ The hours are an estimated plan, not a limit where work stops. There are no ad h
 For example, a $1,800 retainer is 10 AM hours.
 
 The hours are an estimated plan, not a limit where work stops. WorkflowMax is the source of truth, and our internal reporting tracks the rolling three-month average of logged hours against the plan. The full check is on Every client.`),
-      s('setup', 'Set-up', `1. **Onboard.** Get the ESP login and store it in Keeper. No ESP? Add an hour of dev time and have the client create one: Mailchimp for lead generation, Klaviyo for eCommerce. Set up their Stripo workspace, add them to the EDM clients board and gather brand guidelines, or use their website.
+      s('setup', 'Set-up', `### Onboard
+1. **Onboard.** Get the ESP login and store it in Keeper. No ESP? Add an hour of dev time and have the client create one: Mailchimp for lead generation, Klaviyo for eCommerce. Set up their Stripo workspace, add them to the EDM clients board and gather brand guidelines, or use their website.
+
+### Design brief
+
 2. **Design brief.** Client and industry, brand guidelines, the templates their tier includes, the modules needed (header, hero, content blocks, product grids, CTAs, footer), anything special like dark mode, and whether to lean mobile (most B2C) or desktop (most B2B). Submit it through Brand Support Requests and get the client's approval on the designs.
+
+### Templates
+
 3. **Templates in Stripo.** Designers build the masters as saved modules, named ClientName_ModuleType_Version, with image sizes in brackets and key content centred. Set up merge tags, test on desktop, mobile and tablet, and export to the ESP for testing and approval.
+
+### Automations
+
 4. **Automations.** Map the triggers the tier includes, build the flows, set timing and conditions, and test with dummy data before switching on.`),
       s('ongoing', 'Every month', `1. **Plan.** Confirm upcoming sends with the client: purpose, segments, offers and imagery. Review their copy, or write it and get approval.
 2. **Build.** Duplicate the Stripo template, add copy and images (under 200kb), CTAs with UTM links, preheader and subject line. QA links, devices, personalisation and alt text, then send the client a test.

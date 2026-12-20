@@ -82,3 +82,38 @@ export function newChecklistRow({ id, clientId, kind, services, pages, actor }) 
     started_by: actor?.name || null,
   }
 }
+
+/**
+ * A checklist drawn as lines of stages, one line per service (plus the
+ * getting started line): each group is a stage, grouped by the service in
+ * its item ids. A stage carries its done count; a line carries the stage
+ * it's up to (the first not finished) and the next step to tick.
+ */
+export function checklistLines(row) {
+  const ticks = row.ticks || {}
+  const lines = []
+  for (const g of row.groups || []) {
+    const key = g.items[0]?.id.split(':')[0] || 'general'
+    let line = lines.find(l => l.key === key)
+    if (!line) {
+      line = { key, label: key === 'general' ? (row.kind === 'onboarding' ? 'Getting started' : 'Before you start') : serviceLabel(key), stages: [] }
+      lines.push(line)
+    }
+    const prefix = `${line.label}: `
+    const title = key !== 'general' && g.title.startsWith(prefix) ? g.title.slice(prefix.length) : g.title
+    const done = g.items.filter(i => ticks[i.id]).length
+    line.stages.push({ title, items: g.items, done, total: g.items.length, complete: done === g.items.length })
+  }
+  for (const line of lines) {
+    line.done = line.stages.reduce((n, s) => n + s.done, 0)
+    line.total = line.stages.reduce((n, s) => n + s.total, 0)
+    line.current = line.stages.findIndex(s => !s.complete)
+    if (line.current < 0) line.current = line.stages.length
+    line.next = null
+    for (const s of line.stages) {
+      const item = s.items.find(i => !ticks[i.id])
+      if (item) { line.next = { ...item, stage: s.title }; break }
+    }
+  }
+  return lines
+}

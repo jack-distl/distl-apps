@@ -1,11 +1,10 @@
 import { useState } from 'react'
-import { Check, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { Check, Plus, Trash2 } from 'lucide-react'
 import { Hint } from '../../components'
 import { Inline } from '../../components/Markdown'
 import { useClientChecklists } from '../../hooks/useClientChecklists'
 import { useProcesses } from '../../hooks/useProcesses'
-import { CHECKLIST_SERVICES, checklistProgress, checklistTitle } from '../../lib/checklists'
-import { monthLabel } from '../../lib/blueprint'
+import { CHECKLIST_SERVICES, checklistLines, checklistProgress, checklistTitle } from '../../lib/checklists'
 import { cn } from '../../lib/utils'
 
 const chip = on => cn(
@@ -61,87 +60,132 @@ function StartForm({ hasChecklists, onStart, onCancel }) {
   )
 }
 
-function ChecklistCard({ row, onToggle, onSetMany, onRemove }) {
-  const { done, total, complete } = checklistProgress(row)
-  const [open, setOpen] = useState(!complete)
-  const pct = total ? Math.round((done / total) * 100) : 0
+/** One service as a line of stages: click a stage for its steps, or tick the next step from the line. */
+function StageLine({ row, line, onToggle, onSetMany }) {
+  const [open, setOpen] = useState(null)
+  const stage = open != null ? line.stages[open] : null
+  const allTicked = stage && stage.items.every(item => row.ticks?.[item.id])
 
   return (
-    <article className="rounded-3xl border border-sage-line bg-white">
-      <button type="button" onClick={() => setOpen(o => !o)} className="flex w-full items-center gap-3 px-6 py-4 text-left">
-        {open ? <ChevronDown size={16} className="shrink-0 text-ink-faint" /> : <ChevronRight size={16} className="shrink-0 text-ink-faint" />}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-ink">{checklistTitle(row)}</span>
-            {complete && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800"><Check size={11} /> Done</span>}
-          </div>
-          <p className="mt-0.5 text-xs text-ink-faint">
-            {[row.started_by && `Started by ${row.started_by}`, row.created_at && monthLabel(row.created_at)].filter(Boolean).join(' · ')}
-          </p>
-        </div>
-        <div className="hidden w-40 shrink-0 sm:block">
-          <div className="h-1.5 overflow-hidden rounded-full bg-sage">
-            <div className={cn('h-full rounded-full', complete ? 'bg-emerald-600' : 'bg-pink')} style={{ width: `${pct}%` }} />
-          </div>
-        </div>
-        <span className="shrink-0 text-xs tabular-nums text-ink-soft">{done} of {total}</span>
-      </button>
+    <div className="border-t border-sage-line px-6 py-5 first:border-t-0">
+      <div className="mb-4 flex items-baseline justify-between gap-3">
+        <h3 className="text-lg font-light text-ink">{line.label}</h3>
+        <span className="text-xs tabular-nums text-ink-soft">{line.done} of {line.total} steps</span>
+      </div>
 
-      {open && (
-        <div className="border-t border-sage-line px-6 py-4">
-          <div className="grid gap-x-10 gap-y-5 md:grid-cols-2">
-            {(row.groups || []).map(g => {
-              const allTicked = g.items.length > 0 && g.items.every(item => row.ticks?.[item.id])
-              return (
-              <div key={g.title}>
-                <div className="mb-2 flex items-baseline justify-between gap-3">
-                  <span className="text-xs font-medium text-ink-faint">{g.title}</span>
-                  {g.items.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => onSetMany(row.id, g.items.map(item => item.id), !allTicked)}
-                      className="shrink-0 text-xs font-medium text-pink hover:text-pink-dark"
-                    >
-                      {allTicked ? 'Untick all' : 'Tick all'}
-                    </button>
+      <ol className="grid" style={{ gridTemplateColumns: `repeat(${line.stages.length}, minmax(0, 1fr))` }}>
+        {line.stages.map((s, i) => {
+          const now = i === line.current
+          return (
+            <li key={s.title + i} className="relative">
+              {i > 0 && <span className={cn('absolute left-[-50%] right-1/2 top-[13px] h-1', i <= line.current ? 'bg-pink' : 'bg-sage-deep')} />}
+              <button
+                type="button"
+                onClick={() => setOpen(o => (o === i ? null : i))}
+                aria-expanded={open === i}
+                className="relative z-[1] flex w-full flex-col items-center px-1 text-center"
+              >
+                <span
+                  className={cn(
+                    'mb-2 grid h-[30px] w-[30px] place-items-center rounded-full border-[3px] bg-white',
+                    s.complete ? 'border-pink bg-pink text-ink' : now ? 'border-pink ring-[6px] ring-pink-100' : 'border-sage-deep'
                   )}
-                </div>
-                <ul className="space-y-1.5">
-                  {g.items.map(item => {
-                    const tick = row.ticks?.[item.id]
-                    return (
-                      <li key={item.id}>
-                        <label className="flex cursor-pointer items-start gap-2.5 text-sm">
-                          <input
-                            type="checkbox"
-                            checked={!!tick}
-                            onChange={() => onToggle(row.id, item.id)}
-                            className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink/30 accent-[#E8806A]"
-                          />
-                          <span className={cn(tick ? 'text-ink-faint line-through' : 'text-ink')}>
-                            <Inline text={item.text} />
-                            {tick?.by && <span className="ml-1.5 text-[11px] text-ink-faint no-underline">({tick.by})</span>}
-                          </span>
-                        </label>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
-              )
-            })}
-          </div>
-          <div className="mt-4 flex justify-end">
-            <button
-              type="button"
-              onClick={() => { if (window.confirm('Remove this checklist? Its ticks go with it.')) onRemove(row.id) }}
-              className="inline-flex items-center gap-1 text-xs text-ink-faint hover:text-red-700"
-            >
-              <Trash2 size={12} /> Remove
-            </button>
-          </div>
+                >
+                  {s.complete ? <Check size={14} strokeWidth={3} /> : now && <span className="h-2.5 w-2.5 rounded-full bg-pink" />}
+                </span>
+                <span className={cn('text-xs leading-tight text-ink sm:text-sm', open === i && 'font-semibold')}>{s.title}</span>
+                <span className="mt-0.5 hidden text-xs text-ink-faint sm:block">{s.done} of {s.total}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+
+      {line.next && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-full bg-sage-light py-2 pl-5 pr-2">
+          <span className="min-w-0 flex-1 text-sm text-ink-soft">
+            Next up: <span className="font-medium text-ink"><Inline text={line.next.text} /></span>
+          </span>
+          <button
+            type="button"
+            onClick={() => onSetMany(row.id, [line.next.id], true)}
+            className="shrink-0 rounded-full bg-ink px-4 py-1.5 text-sm font-medium text-white hover:bg-pink hover:text-ink"
+          >
+            Tick
+          </button>
         </div>
       )}
+
+      {stage && (
+        <div className="mt-4">
+          {stage.items.length > 1 && (
+            <div className="mb-1 flex justify-end">
+              <button
+                type="button"
+                onClick={() => onSetMany(row.id, stage.items.map(item => item.id), !allTicked)}
+                className="text-xs font-medium text-pink hover:text-pink-dark"
+              >
+                {allTicked ? 'Untick all' : 'Tick all'}
+              </button>
+            </div>
+          )}
+          <ul className="border-t border-sage-line">
+            {stage.items.map(item => {
+              const tick = row.ticks?.[item.id]
+              return (
+                <li key={item.id} className="border-b border-sage-line">
+                  <label className="flex cursor-pointer items-start gap-3 py-2.5 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={!!tick}
+                      onChange={() => onToggle(row.id, item.id)}
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink/30 accent-[#E8806A]"
+                    />
+                    <span className={cn('flex-1', tick ? 'text-ink-faint line-through' : 'text-ink')}><Inline text={item.text} /></span>
+                    {tick?.by && <span className="shrink-0 text-[11px] text-ink-faint">{tick.by}</span>}
+                  </label>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** A checklist as lines of stages. A finished one folds down to its title. */
+function ChecklistCard({ row, onToggle, onSetMany, onRemove }) {
+  const { done, total, complete } = checklistProgress(row)
+  const [open, setOpen] = useState(false)
+  const lines = checklistLines(row)
+  const pct = total ? Math.round((done / total) * 100) : 0
+  const showLines = !complete || open
+
+  return (
+    <article className="overflow-hidden rounded-3xl border border-sage-line bg-white">
+      <div className="flex items-center gap-4 bg-ink px-6 py-4 text-white">
+        <button type="button" onClick={() => setOpen(o => !o)} className="min-w-0 flex-1 text-left" disabled={!complete}>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-lg font-light">{checklistTitle(row)}</span>
+            {complete && <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 px-2 py-0.5 text-[11px] font-medium text-ink"><Check size={11} /> Done</span>}
+          </span>
+          <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-white/15">
+            <span className="block h-full rounded-full bg-pink" style={{ width: `${pct}%` }} />
+          </span>
+        </button>
+        <span className="shrink-0 text-3xl font-extralight tabular-nums text-pink-numeral">{pct}%</span>
+        <button
+          type="button"
+          onClick={() => { if (window.confirm('Remove this checklist? Its ticks go with it.')) onRemove(row.id) }}
+          className="shrink-0 text-white/40 hover:text-white"
+          aria-label="Remove checklist"
+          title="Remove"
+        >
+          <Trash2 size={14} />
+        </button>
+      </div>
+      {showLines && lines.map(line => <StageLine key={line.key} row={row} line={line} onToggle={onToggle} onSetMany={onSetMany} />)}
     </article>
   )
 }
@@ -162,7 +206,7 @@ export function ClientChecklists({ client }) {
     <section className="mb-10">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="inline-flex items-center gap-1 text-base font-semibold text-ink">
-          Onboarding checklists
+          Onboarding
           <Hint size={12}>What to set up when a client signs on or adds a service, ticked off as you go. The steps come from Retainers and processes.</Hint>
         </h2>
         {!adding && (

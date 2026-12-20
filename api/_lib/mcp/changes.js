@@ -144,7 +144,7 @@ export const ACTIONS = {
   },
   edit_task: {
     describe: 'Change an SEO plan task: wording, description, internal notes or hours. target: the task id.',
-    fields: { ...TASK, status: oneOf(['pending', 'complete']) },
+    fields: TASK,
     async load(target, fields, ctx) {
       need(ctx, 'seo_plan')
       const k = await taskOf(target, ctx)

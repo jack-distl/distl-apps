@@ -56,6 +56,8 @@ await ok('fields are checked against the change', () => {
   assert.throws(() => cleanFields('edit_objective', { period_id: 'x' }), /can't set period_id/)
   assert.throws(() => cleanFields('edit_blueprint_item', { status: 'red' }), /status should be one of/)
   assert.throws(() => cleanFields('edit_task', {}), /Nothing to change/)
+  // SEO tasks have no status column (okr_key_results): a clear no, not a database error
+  assert.throws(() => cleanFields('edit_task', { status: 'complete' }), /edit_task can't set status/)
   assert.throws(() => cleanFields('delete_client', { a: 1 }), /No change called/)
 })
 
