@@ -104,6 +104,15 @@ console.log('\nOnboarding timeline')
     const g = cl.buildChecklistGroups('service', [s.id], lib.PROCESS_PAGES).filter(x => x.items[0].id.startsWith(s.id + ':'))
     check(g.length > 1, `${s.label}: set-up has stages`)
   }
+  for (const s of cl.CHECKLIST_SERVICES) {
+    const lines = cl.checklistLines({ kind: 'service', groups: cl.buildChecklistGroups('service', [s.id], lib.PROCESS_PAGES), ticks: {} })
+    const missing = lines.flatMap(l => l.stages.filter(st => !cl.CLIENT_STAGES[l.key]?.[st.title]).map(st => `${l.key}: ${st.title}`))
+    check(!missing.length, `${s.label}: every stage has client wording${missing.length ? ' (missing ' + missing.join(', ') + ')' : ''}`)
+  }
+  {
+    const lines = cl.checklistLines({ kind: 'onboarding', groups: cl.buildChecklistGroups('onboarding', [], lib.PROCESS_PAGES), ticks: {} })
+    check(lines[0].stages.every(st => cl.CLIENT_STAGES.general[st.title]), 'getting started stages have client wording')
+  }
 }
 
 console.log(failures ? `\n${failures} failed` : '\nAll passed')

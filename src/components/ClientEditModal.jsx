@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase'
 import { clientStage, stageFields, STAGES, STAGE_META } from '../lib/blueprint'
 import { recordStageChange } from '../hooks/useBlueprint'
 import { invalidateActiveServices } from '../hooks/useActiveServices'
+import { useAccess } from '../hooks/useAccess'
 
 function generateAbbreviation(name) {
   return name
@@ -30,6 +31,8 @@ export function ClientEditModal({ client, isOpen, onClose, onSaved, onDeleted, u
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  // Deleting a client takes every plan, sitemap and Blueprint with it: admins only (RLS, migration 033)
+  const { realIsAdmin } = useAccess()
   const [deleting, setDeleting] = useState(false)
 
   // Reset form when client changes
@@ -197,14 +200,16 @@ export function ClientEditModal({ client, isOpen, onClose, onSaved, onDeleted, u
 
           {/* Actions */}
           <div className="flex items-center justify-between pt-1 border-t border-sage-line">
-            <button
-              type="button"
-              onClick={() => setShowDeleteConfirm(true)}
-              className="flex items-center gap-1.5 text-sm text-red-500 hover:text-red-700 transition-colors"
-            >
-              <Trash2 size={14} />
-              Delete client
-            </button>
+            {realIsAdmin ? (
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(true)}
+                className="flex items-center gap-1.5 text-sm text-red-500 hover:text-red-700 transition-colors"
+              >
+                <Trash2 size={14} />
+                Delete client
+              </button>
+            ) : <span />}
 
             <div className="flex gap-2">
               <button

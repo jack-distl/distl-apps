@@ -4,7 +4,7 @@ import { Hint } from '../../components'
 import { Inline } from '../../components/Markdown'
 import { useClientChecklists } from '../../hooks/useClientChecklists'
 import { useProcesses } from '../../hooks/useProcesses'
-import { CHECKLIST_SERVICES, checklistLines, checklistProgress, checklistTitle } from '../../lib/checklists'
+import { CHECKLIST_SERVICES, checklistLines, checklistProgress, checklistTitle, clientStage } from '../../lib/checklists'
 import { cn } from '../../lib/utils'
 
 const chip = on => cn(
@@ -236,5 +236,67 @@ export function ClientChecklists({ client }) {
         <p className="rounded-3xl border border-sage-line bg-white p-6 text-sm text-ink-faint">No checklists yet. Start one when they sign on, or when they add a service.</p>
       )}
     </section>
+  )
+}
+
+/**
+ * Onboarding as the client sees it (the Blueprint in Client view): the same
+ * lines of stages with plain names, a "We're here" marker, what they get at
+ * the end of the stage and what we need from them. No steps, names or tools.
+ */
+export function ClientOnboardingLines({ rows }) {
+  const lines = rows.flatMap(row => checklistLines(row).map(line => ({ ...line, rowId: row.id })))
+  if (!lines.length) return null
+  return (
+    <div className="space-y-4">
+      {lines.map(line => {
+        const n = line.stages.length
+        const now = line.current < n ? line.stages[line.current] : null
+        const nowWords = now && clientStage(line.key, now.title)
+        const ask = line.stages.slice(line.current).map(s => ({ s, w: clientStage(line.key, s.title) })).find(x => x.w.need)
+        return (
+          <section key={`${line.rowId}:${line.key}`} className="rounded-[1.75rem] bg-sage-light p-5 sm:p-6">
+            <div className="mb-5 flex items-baseline justify-between gap-3">
+              <h3 className="text-xl font-extralight tracking-tight text-ink">{line.label}</h3>
+              <span className="text-xs text-ink-soft">{now ? `${line.current} of ${n} stages done` : 'All set'}</span>
+            </div>
+            <ol className="grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+              {line.stages.map((s, i) => {
+                const here = i === line.current
+                return (
+                  <li key={s.title + i} className="relative flex flex-col items-center px-1 text-center">
+                    {i > 0 && <span className={cn('absolute left-[-50%] right-1/2 top-[13px] h-1', i <= line.current ? 'bg-pink' : 'bg-sage-deep')} />}
+                    <span className={cn(
+                      'relative z-[1] mb-2 grid h-[30px] w-[30px] place-items-center rounded-full border-[3px] bg-white',
+                      s.complete ? 'border-pink bg-pink text-ink' : here ? 'border-pink ring-[6px] ring-pink-100' : 'border-sage-deep'
+                    )}>
+                      {s.complete ? <Check size={14} strokeWidth={3} /> : here && <span className="h-2.5 w-2.5 rounded-full bg-pink" />}
+                    </span>
+                    <span className="text-xs leading-tight text-ink sm:text-sm">{clientStage(line.key, s.title).name}</span>
+                    {here && <span className="mt-1.5 rounded-full bg-pink-100 px-2.5 py-0.5 text-[11px] font-medium text-ink">We’re here</span>}
+                  </li>
+                )
+              })}
+            </ol>
+            {now && (
+              <div className="mt-5 grid gap-3 md:grid-cols-2">
+                {nowWords.get && (
+                  <div className="rounded-2xl bg-white px-5 py-4">
+                    <p className="mb-1 text-xs font-medium text-ink-soft">What you get at the end of it</p>
+                    <p className="text-ink">{nowWords.get}</p>
+                  </div>
+                )}
+                {ask && (
+                  <div className="rounded-2xl bg-pink-100 px-5 py-4">
+                    <p className="mb-1 text-xs font-medium text-ink-soft">What we need from you{ask.s === now ? '' : ', coming up'}</p>
+                    <p className="text-ink">{ask.w.need}</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )
+      })}
+    </div>
   )
 }

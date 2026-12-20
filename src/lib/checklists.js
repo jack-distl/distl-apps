@@ -117,3 +117,46 @@ export function checklistLines(row) {
   }
   return lines
 }
+
+// What the client sees of each stage in Client view (the Blueprint): a plain
+// name, what they get at the end of it, and what we need from them, if
+// anything. Keyed by line (general or the service) and the stage's heading
+// on the process page. A stage not listed shows its own heading.
+const ADS = {
+  Brief: { name: 'Brief', get: 'A brief our specialist works from' },
+  'Campaign plan': { name: 'Campaign plan', get: 'Your campaign plan', need: 'Approve the campaign plan' },
+  Launch: { name: 'Live', get: 'Ads live, and a dashboard you can check any time' },
+  'Settle in': { name: 'First results', get: 'A check-in at two weeks, a report at four, and goals set at three months' },
+}
+export const CLIENT_STAGES = {
+  general: {
+    'Before the inception meeting': { name: 'Welcome', get: 'A hello from your account manager and the inception questions', need: 'Have a look at the inception questions before we meet' },
+    'At the inception meeting': { name: 'Getting to know you', get: 'A shared picture of your business and goals', need: 'Come along to the inception meeting' },
+    'After the inception meeting': { name: 'Your brief', get: 'Your inception document, finalised with our notes' },
+    'Setting the client up internally': { name: 'Setting you up', get: 'Your team and invoicing ready to go', need: 'Confirm where invoices go. They go out on the 1st of each month' },
+    'Before you start': { name: 'Getting started', get: 'Your new service confirmed and our team briefed', need: 'Confirm the service and start date in writing' },
+  },
+  seo: {
+    Brief: { name: 'Research', get: 'Keyword research, and a content and tech audit' },
+    Strategy: { name: 'Your plan', get: 'Your SEO plan for the quarter', need: 'Have a look at your plan, and let us know if you’d like to talk it through' },
+    Underway: { name: 'Work begins', get: 'Tasks scheduled, plus your keyword research and tech audit', need: 'Approve the plan so we can get going' },
+  },
+  google_ads: { ...ADS, Build: { name: 'Building', get: 'Keywords, ads and campaigns built', need: 'Send any images or video, and approve the keywords' } },
+  paid_social: { ...ADS, Build: { name: 'Building', get: 'Campaigns and ads built', need: 'Send any images or video, and give feedback on the ad previews' } },
+  organic_social: {
+    Workshop: { name: 'Workshop', get: 'Your goals and voice, worked through together', need: 'Come along to the workshop' },
+    Strategy: { name: 'Your strategy', get: 'Your organic social strategy' },
+    'Set up': { name: 'Setting up', get: 'Pages, bios and visuals ready, and post approvals set up', need: 'Get familiar with approving posts in Vista Social' },
+  },
+  email: {
+    Onboard: { name: 'Getting set up', get: 'Your email platform and brand ready to go', need: 'Share your email platform login, or set one up' },
+    'Design brief': { name: 'Design', get: 'Your email designs', need: 'Approve the designs' },
+    Templates: { name: 'Templates', get: 'Your templates, tested on every screen', need: 'Approve the test sends' },
+    Automations: { name: 'Automations', get: 'Your automated emails, tested and switched on' },
+  },
+}
+
+/** A stage as the client sees it: { name, get, need }. */
+export function clientStage(lineKey, title) {
+  return CLIENT_STAGES[lineKey]?.[title] || { name: title }
+}

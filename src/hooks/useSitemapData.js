@@ -3,9 +3,9 @@ import { supabase } from '../lib/supabase'
 import { fetchAllRows, fetchAllIn } from '../lib/fetchAll'
 import { generateId } from '../lib/constants'
 import { buildSampleSitemap } from '../lib/sitemap/sampleData.js'
-import { DEFAULT_MENUS, DEFAULT_PAGE_TEMPLATES, DEFAULT_PLAN_VERSION_NAME } from '../lib/sitemap/defaults.js'
+import { DEFAULT_MENUS, DEFAULT_PAGE_TEMPLATES, DEFAULT_PLAN_VERSION_NAME, CURRENT_SITE_VERSION_NAME, defaultTemplateFor } from '../lib/sitemap/defaults.js'
 import { newSection } from '../lib/sitemap/templateBlocks.js'
-import { normaliseUrl, cascadeUrlChange } from '../lib/sitemap/tree.js'
+import { normaliseUrl, cascadeUrlChange, buildHierarchy } from '../lib/sitemap/tree.js'
 
 // ─── Load ───────────────────────────────────────────────────────
 //
@@ -186,15 +186,20 @@ export function useSitemapData(clientId) {
   const patch = useCallback((fn) => setSitemap(prev => (prev ? fn(prev) : prev)), [])
 
   // ─── Sitemap: create / settings ───────────────────────────
-  const createSitemap = useCallback(async () => {
+  /**
+   * A new sitemap. `foundations` false (the default) is just the client's
+   * current site: no Templates, URL Architecture or Copywriting, and its
+   * starting version is "Current site". SEO Foundations is for a web build.
+   */
+  const createSitemap = useCallback(async ({ foundations = false } = {}) => {
     const id = generateId()
     const now = new Date().toISOString()
     const templates = DEFAULT_PAGE_TEMPLATES.map((t, i) => ({ id: generateId(), sitemap_id: id, ...t, sort_order: i }))
-    const plan = { id: generateId(), sitemap_id: id, name: DEFAULT_PLAN_VERSION_NAME, type: 'plan', sort_order: 0, created_at: now, uploads: [], pageMetrics: {}, keywordPositions: {}, queries: [] }
-    const sm = { id, client_id: clientId, domain: null, review_cadence: 'quarterly', menus: [...DEFAULT_MENUS], templates, pages: [], copy: {}, versions: [plan] }
+    const plan = { id: generateId(), sitemap_id: id, name: foundations ? DEFAULT_PLAN_VERSION_NAME : CURRENT_SITE_VERSION_NAME, type: 'plan', sort_order: 0, created_at: now, uploads: [], pageMetrics: {}, keywordPositions: {}, queries: [] }
+    const sm = { id, client_id: clientId, domain: null, review_cadence: 'quarterly', is_foundations: foundations, menus: [...DEFAULT_MENUS], templates, pages: [], copy: {}, versions: [plan] }
     setSitemap(sm)
     if (!supabase) return sm
-    await runWrite(() => supabase.from('sitemaps').insert({ id, client_id: clientId, review_cadence: 'quarterly', menus: sm.menus }))
+    await runWrite(() => supabase.from('sitemaps').insert({ id, client_id: clientId, review_cadence: 'quarterly', is_foundations: foundations, menus: sm.menus }))
     await runWrite(() => supabase.from('sitemap_page_templates').insert(templates.map(({ id: tid, sitemap_id, code, name, description, blocks, sort_order }) => ({ id: tid, sitemap_id, code, name, description, blocks, sort_order }))))
     await runWrite(() => supabase.from('sitemap_versions').insert({ id: plan.id, sitemap_id: id, name: plan.name, type: 'plan', sort_order: 0 }))
     return sm
@@ -214,6 +219,41 @@ export function useSitemapData(clientId) {
   const updateSitemap = useCallback((fields) => {
     patch(sm => ({ ...sm, ...fields }))
     if (sitemap) runWrite(() => supabase.from('sitemaps').update(fields).eq('id', sitemap.id))
+  }, [patch, runWrite, sitemap])
+
+  /**
+   * Turn SEO Foundations on or off. On: pages with no template get the default
+   * for their depth, and a starting version still called "Current site" is
+   * renamed. Off hides Templates, URL Architecture and Copywriting; nothing is
+   * deleted, so turning it back on brings them back as they were.
+   */
+  const setFoundations = useCallback((on) => {
+    if (!sitemap) return
+    const plan = sitemap.versions.find(v => v.type === 'plan')
+    const rename = plan && plan.name === (on ? CURRENT_SITE_VERSION_NAME : DEFAULT_PLAN_VERSION_NAME) ? (on ? DEFAULT_PLAN_VERSION_NAME : CURRENT_SITE_VERSION_NAME) : null
+    const fills = []
+    if (on && sitemap.templates.length) {
+      const h = buildHierarchy(sitemap.pages)
+      for (const p of sitemap.pages) {
+        if (p.template_id) continue
+        const tpl = defaultTemplateFor({ isHomePage: normaliseUrl(p.url) === '/', depth: h.depthOf(p), status: p.status }, sitemap.templates)
+        if (tpl) fills.push([p.id, tpl.id])
+      }
+    }
+    const fillMap = new Map(fills)
+    patch(sm => ({
+      ...sm,
+      is_foundations: on,
+      versions: rename ? sm.versions.map(v => (v.id === plan.id ? { ...v, name: rename } : v)) : sm.versions,
+      pages: fillMap.size ? sm.pages.map(p => (fillMap.has(p.id) ? { ...p, template_id: fillMap.get(p.id) } : p)) : sm.pages,
+    }))
+    if (!supabase) return
+    runWrite(() => supabase.from('sitemaps').update({ is_foundations: on }).eq('id', sitemap.id))
+    if (rename) runWrite(() => supabase.from('sitemap_versions').update({ name: rename }).eq('id', plan.id))
+    // One write per template rather than per page
+    const byTpl = new Map()
+    for (const [pid, tid] of fills) (byTpl.get(tid) || byTpl.set(tid, []).get(tid)).push(pid)
+    for (const [tid, pids] of byTpl) runWrite(() => supabase.from('sitemap_pages').update({ template_id: tid }).in('id', pids))
   }, [patch, runWrite, sitemap])
 
   // ─── Pages ────────────────────────────────────────────────
@@ -487,7 +527,8 @@ export function useSitemapData(clientId) {
   }, [patch, runWrite])
 
   // ─── Bulk apply (landing and volume refresh) ──────────────
-  const applyOperations = useCallback(async ({ pageInserts = [], pageUpdates = [], keywordInserts = [], keywordUpdates = [] }) => {
+  const applyOperations = useCallback(async ({ pageInserts = [], pageUpdates: rawPageUpdates = [], keywordInserts = [], keywordUpdates = [] }) => {
+    let pageUpdates = rawPageUpdates
     const base = sitemap.pages.length ? Math.max(...sitemap.pages.map(p => p.sort_order)) + 1 : 0
     const newPages = pageInserts.map((p, i) => {
       const id = generateId()
@@ -495,8 +536,21 @@ export function useSitemapData(clientId) {
         id, sitemap_id: sitemap.id, name: p.name, url: normaliseUrl(p.url), status: p.status || 'keep',
         template_id: p.templateId || p.template_id || null, title_tag: p.title_tag || '', meta_description: p.meta_description || '', h1: p.h1 || '',
         post_type: p.post_type || 'page', menu_names: p.menu_names || null, sort_order: base + i,
+        group_parent_id: p.group_parent_id || null, _groupUrl: p.group_parent_url || null,
         keywords: (p.keywords || []).map((k, ki) => ({ id: generateId(), page_id: id, keyword: k.keyword, volume: Number(k.volume) || 0, is_primary: !!k.is_primary, sort_order: ki })),
       }
+    })
+    // "Show under" by URL (the tidy step): resolved once every page has an id,
+    // so a page can go under another that lands in the same import
+    const idByUrl = new Map([...sitemap.pages, ...newPages].map(p => [normaliseUrl(p.url), p.id]))
+    for (const p of newPages) {
+      if (p._groupUrl) p.group_parent_id = idByUrl.get(normaliseUrl(p._groupUrl)) || null
+      delete p._groupUrl
+    }
+    pageUpdates = pageUpdates.map(u => {
+      if (!u.fields.group_parent_url) return u
+      const { group_parent_url, ...fields } = u.fields
+      return { ...u, fields: { ...fields, group_parent_id: idByUrl.get(normaliseUrl(group_parent_url)) || null } }
     })
     const kwInserts = keywordInserts.map(k => {
       const page = sitemap.pages.find(p => p.id === k.pageId)
@@ -533,7 +587,7 @@ export function useSitemapData(clientId) {
 
   return {
     sitemap, loading, error, saveStatus, saveError, retrySave, refetch: fetchData,
-    createSitemap, updateSitemap, deleteSitemap, setMenus,
+    createSitemap, updateSitemap, setFoundations, deleteSitemap, setMenus,
     addPage, updatePage, updatePages, updatePageUrl, deletePage, deletePages, restorePage, restorePages, reorderPages,
     addKeyword, updateKeyword, setPrimaryKeyword, deleteKeyword, deleteKeywords,
     addTemplate, updateTemplate, deleteTemplate, setCopy,

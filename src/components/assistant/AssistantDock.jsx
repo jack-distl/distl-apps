@@ -310,10 +310,10 @@ function ChatPanel({ can, isAdmin, onClose, extras = [] }) {
     }
     setMessages(m => [...m, { role: 'assistant', content: reply.text, navigate: reply.navigate || null }])
     setBusy(false)
-    if (reply.navigate?.path) navigate(reply.navigate.path)
+    if (isAppPath(reply.navigate?.path)) navigate(reply.navigate.path)
   }, [busy, messages, path, data, can, isAdmin, navigate])
 
-  const go = href => navigate(href)
+  const go = href => { if (isAppPath(href)) navigate(href) }
 
   return (
     <motion.div
@@ -424,6 +424,11 @@ function Bubble({ role, children }) {
 
 // ─── Pip's Markdown: paragraphs, - bullets, **bold**, [links](/path) ──
 
+// An app path, never another site: no //host, no backslashes (browsers read
+// /\\host as //host), no spaces or tabs. Replies can quote client data, so a
+// link in one is never trusted to stay inside the app on its own.
+const isAppPath = p => typeof p === 'string' && p.length < 300 && /^\/(?![/\\])[^\s<>"'\\]*$/.test(p)
+
 function Reply({ text, onGo }) {
   const blocks = []
   for (const line of String(text || '').split('\n')) {
@@ -458,7 +463,7 @@ function Inline({ text, onGo }) {
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(text.slice(last, m.index))
     if (m[3]) out.push(<strong key={m.index} className="font-semibold">{m[3]}</strong>)
-    else if (m[2].startsWith('/')) {
+    else if (isAppPath(m[2])) {
       const href = m[2]
       out.push(
         <a key={m.index} href={href} onClick={e => { e.preventDefault(); onGo(href) }} className="font-medium text-coral-dark underline decoration-coral/40 underline-offset-2 hover:decoration-coral">
