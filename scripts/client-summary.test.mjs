@@ -30,8 +30,8 @@ const board = {
     el('local', 'seo', 'green'),
     el('gads', 'google_ads', 'green', { why: 'Leads while SEO builds' }),
     el('brand', 'brand', 'green', { why: 'New identity' }),
-    el('social', 'organic_social', 'grey', { impact: 'high' }),
-    el('email', 'email', 'grey', { impact: 'low' }),
+    el('social', 'organic_social', 'grey', { sort_order: 1 }),
+    el('email', 'email', 'grey', { sort_order: 2 }),
   ],
   log: [
     { kind: 'stage', to_value: 'active', created_at: '2025-11-20T00:00:00Z' },
@@ -79,7 +79,7 @@ check(sum.money.monthly === 8100 && sum.money.annual === 97200, 'the current ret
 check(sum.money.rows.map(r => r.key).join() === 'seo,google_ads', 'zero retainers left out, biggest first')
 check(sum.money.mediaMonthly === 9000, 'media budgets of the plans running now')
 
-check(sum.nextUp[0].id === 'seo' && sum.nextUp[1].id === 'social' && sum.nextUp[2].id === 'email', 'next moves first, then Later by impact')
+check(sum.nextUp[0].id === 'seo' && sum.nextUp[1].id === 'social' && sum.nextUp[2].id === 'email', 'next moves first, then Later in board order')
 check(sum.notes.length === 2 && sum.notes[0].id === 'n2', 'internal notes newest first, empty ones dropped')
 check(sum.signedOn === '2025-11-20T00:00:00Z' && sum.since === 'Apr 2026', 'when they signed on and when the planned work starts')
 check(sum.goal === 'Own custom homes in the northern suburbs', 'the Blueprint goal')

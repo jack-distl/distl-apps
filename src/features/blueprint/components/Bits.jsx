@@ -1,6 +1,6 @@
 import { Flag } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { STATUS_META, STATUSES, LEVEL_META, LEVELS, statusLabel } from '@/lib/blueprint'
+import { STATUS_META, STATUSES, statusLabel } from '@/lib/blueprint'
 
 /** The status colour as a dot. */
 export function StatusDot({ status, className }) {
@@ -44,25 +44,6 @@ export function StatusPicker({ value, onChange, disabled }) {
           </button>
         )
       })}
-    </div>
-  )
-}
-
-/** Low / Medium / High: the internal impact. */
-export function LevelPicker({ value, onChange, disabled }) {
-  return (
-    <div className="inline-flex rounded-full border border-sage-line bg-white p-1">
-      {LEVELS.map(l => (
-        <button
-          key={l}
-          type="button"
-          disabled={disabled}
-          onClick={() => onChange?.(l)}
-          className={cn('rounded-full px-2.5 py-1 text-xs font-medium transition-colors', value === l ? 'bg-ink text-white' : 'text-ink-soft hover:text-ink', disabled && 'cursor-default')}
-        >
-          {LEVEL_META[l].label}
-        </button>
-      ))}
     </div>
   )
 }
