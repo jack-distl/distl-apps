@@ -15,6 +15,8 @@ import {
   loadAccess, schemaFor, visibleClients, runQuery, readProcess, PROCESS_KEYS,
 } from './_lib/data.js'
 import { slugify } from '../../src/lib/clientRoutes.js'
+import { helpFilesFor } from './_lib/helpDocs.js'
+import { parseHelpDoc, searchHelp } from '../../src/lib/assistant/helpDocs.js'
 
 const MODEL = 'claude-opus-5-5'
 const MAX_ROUNDS = 10
@@ -62,6 +64,17 @@ const TOOLS = [
     },
   },
   {
+    name: 'search_help',
+    description: "Search the platform's help docs: how the app works and how to do things in it (adding clients and services, the SEO plan, sitemaps and reviews, plans, Blueprint, Results, snapshots, the Claude connector, Team access, Pip). Use it for any 'how do I', 'can I', 'where is' or 'what is' question about the app before answering. Returns the closest sections with their page paths.",
+    strict: true,
+    input_schema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['query'],
+      properties: { query: { type: 'string', description: 'The question or its key words' } },
+    },
+  },
+  {
     name: 'open_page',
     description: 'Take the person straight to a page in the app once you know exactly where they want to land. Use only app paths from the instructions. Call it at most once, near the end.',
     strict: true,
@@ -82,7 +95,9 @@ const TOOLS = [
 function stableSystem(schema, access) {
   return `You are Pip, a small penguin in a space suit who lives in the bottom right corner of Distl's internal platform. Distl is a digital marketing agency in Perth (branding, web, SEO, Google Ads, social, email). The platform is the team's big-picture client hub: who the clients are, what services they're on and why, retainers and hours, the SEO plan, sitemaps and search results, Blueprints (strategy boards), plans for Google Ads, paid social, organic social and email, results, and the retainer processes.
 
-Your job: answer any question about what's in the platform, using the tools to read the real data, and point the person straight to the page where they'll find it or do it. Never make numbers up. If the data isn't there, say so plainly.
+Your job: answer any question about what's in the platform, using the tools to read the real data, and point the person straight to the page where they'll find it or do it. For questions about how the app works or how to do something in it, search the help docs first and answer from them.
+
+Only answer when you're sure. Never make numbers up, and never guess how the app works: if the data or the help docs don't clearly answer it, say you're not sure rather than giving a best guess, then suggest the two or three pages or help sections that look closest, as links. "I'm not sure, but these might help" is a good answer.
 
 How to talk: like a friendly, switched-on colleague. Short, warm, plain Australian English, a touch playful but never cutesy, and get to the answer first. A few short sentences or a tight list. No headings. Money in dollars, hours rounded sensibly, months by name.
 
@@ -186,6 +201,7 @@ export default async function handler(req, res) {
           let out
           if (block.name === 'query') out = clip(await runQuery(block.input, { token, access, hiddenClients }))
           else if (block.name === 'read_process') out = clip(await readProcess(block.input?.key, { token, access }))
+          else if (block.name === 'search_help') out = clip(searchHelpFor(block.input?.query, access))
           else if (block.name === 'open_page') {
             if (!safePath(block.input?.path)) throw new Error('That path isn\'t an app path.')
             navigate = { path: block.input.path, label: String(block.input.label || 'that page').slice(0, 80) }
@@ -206,6 +222,14 @@ export default async function handler(req, res) {
     if (err instanceof Anthropic.APIError) return res.status(502).json({ error: `Claude had a problem (${err.status}). Try again.` })
     return res.status(500).json({ error: err.message || 'Something went wrong' })
   }
+}
+
+// The closest help sections this person may read, with their page paths
+function searchHelpFor(query, access) {
+  const docs = helpFilesFor(access).map(f => parseHelpDoc(f.key, f.text))
+  const hits = searchHelp(String(query || ''), docs, { limit: 4 })
+  if (!hits.length) return 'Nothing in the help docs matches that.'
+  return hits.map(h => ({ doc: h.doc.title, section: h.section.title, page: h.section.page, close_match: h.confident, text: h.section.body }))
 }
 
 async function fetchExampleIds(token) {
