@@ -194,6 +194,7 @@ function ServicePanel({ service, client, clientView }) {
         <Fold
           title={`Earlier ${service.noun === 'half year' ? 'periods' : `${noun}s`}`}
           summary={`${earlier.length} before ${p.label}`}
+          className="p-4 sm:p-5 md:p-6"
           openLabel="Show"
           closeLabel="Hide"
         >

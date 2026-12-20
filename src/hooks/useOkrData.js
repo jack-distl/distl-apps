@@ -33,8 +33,8 @@ function periodToDb(period, clientId) {
     end_year: period.endYear,
     is_published: period.isPublished,
     goal: period.goal,
-    aim: period.aim || null,
-    expectation: period.expectation || '',
+    // Only sent once set, so saves keep working on a database without migration 031.
+    ...(period.aim || period.expectation ? { aim: period.aim || null, expectation: period.expectation || '' } : {}),
     seo_retainer: period.seoRetainer ?? null,
     offsite_allowance_percent: period.offsiteAllowancePercent,
     adhoc_percent: period.adHocPercent ?? 10,
