@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Header, Sidebar, LoginPage, LoadingSpinner, AuthCallback, SetPassword } from './components'
+import { Header, Sidebar, LoginPage, LoadingSpinner, AuthCallback, SetPassword, OAuthConsent } from './components'
 import { useAuth } from './hooks/useAuth'
 import { useSidebarCollapsed } from './hooks/useSidebarCollapsed'
 import { supabase } from './lib/supabase'
@@ -59,6 +59,12 @@ export default function App() {
   // Set-password page requires an active session but sits outside the main layout
   if (location.pathname === '/auth/set-password' && activeUser) {
     return <SetPassword />
+  }
+
+  // Connecting Claude (or another app) through Supabase's OAuth server: once
+  // signed in, ask to allow it, outside the main layout
+  if (location.pathname === '/oauth/consent' && user) {
+    return <OAuthConsent user={user} />
   }
 
   // Show login page when not authenticated
