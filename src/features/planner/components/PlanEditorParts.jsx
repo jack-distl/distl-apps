@@ -62,7 +62,7 @@ export function VisualsEditor({ attachments = [], onAdd, onChange, onRemove }) {
     <Fold
       kicker="What it looks like"
       title="Visuals"
-      hint="Screenshots of the ads, the posts, the emails, the landing pages. They show on the client view as a gallery, in this order, with the caption the client reads underneath. Uploaded files are public."
+      hint="Screenshots of the ads, the posts, the emails, the landing pages. They show on the client view as a gallery, in this order, with the caption the client reads underneath. Images are saved small, a PDF as one image per page (up to 10). Uploaded files are public."
       summary={list.length ? `${list.length} screenshot${list.length === 1 ? '' : 's'}` : 'None yet'}
       openLabel={list.length ? 'Show and add visuals' : 'Add visuals'}
       closeLabel="Hide visuals"

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
-import { uploadAttachment, deleteAttachment } from '../lib/storage'
+import { uploadVisuals, deleteAttachment } from '../lib/storage'
 import { generateId } from '../lib/constants'
 import {
   logEntry, newElementFromLibrary, newBespokeElement, applyTemplate, snapshotFromBoard,
@@ -471,16 +471,26 @@ export function useBlueprint(clientId) {
     return row
   }, [patch, runWrite])
 
-  /** Upload an image or PDF to Supabase Storage and attach it. Throws with the server's message on refusal. */
+  /**
+   * Upload an image or PDF to Supabase Storage and attach it: images are
+   * shrunk to WebP and a PDF becomes one image per page (lib/storage.js
+   * uploadVisuals). Throws with the server's message on refusal, or to say
+   * a long PDF's later pages were left off.
+   */
   const addFile = useCallback(async (elementId, file) => {
-    const b = boardRef.current
-    if (!b || !file) return null
-    const uploaded = await uploadAttachment(file, `blueprint/${elementId}`)
-    const row = { id: generateId(), element_id: elementId, kind: 'file', title: uploaded.filename || file.name, url: uploaded.url, thumb_url: uploaded.thumb_url || null, media_id: null, storage_path: uploaded.storage_path || null, mime: uploaded.mime || file.type || null, size: uploaded.size || file.size || null, sort_order: nextAttachmentOrder(b, elementId) }
-    patch(cur => ({ ...cur, attachments: [...cur.attachments, row] }))
-    const ok = await runWrite(() => supabase.from('blueprint_attachments').insert(row))
-    if (!ok && row.storage_path) deleteMedia(row.storage_path)
-    return row
+    if (!boardRef.current || !file) return null
+    const { uploaded, skipped } = await uploadVisuals(file, `blueprint/${elementId}`)
+    const rows = []
+    let order = nextAttachmentOrder(boardRef.current, elementId)
+    for (const u of uploaded) {
+      const row = { id: generateId(), element_id: elementId, kind: 'file', title: u.filename || file.name, url: u.url, thumb_url: u.thumb_url || null, media_id: null, storage_path: u.storage_path || null, mime: u.mime || null, size: u.size || null, sort_order: order++ }
+      patch(cur => ({ ...cur, attachments: [...cur.attachments, row] }))
+      const ok = await runWrite(() => supabase.from('blueprint_attachments').insert(row))
+      if (!ok && row.storage_path) deleteMedia(row.storage_path)
+      rows.push(row)
+    }
+    if (skipped) throw new Error(`Only the first ${uploaded.length} pages of ${file.name} were added`)
+    return rows[0] || null
   }, [patch, runWrite, deleteMedia])
 
   const updateAttachment = useCallback((id, fields) => {

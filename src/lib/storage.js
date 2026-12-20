@@ -1,4 +1,5 @@
-// Uploaded files (Blueprint and plan visuals) live in the Supabase Storage
+// Uploaded files (Blueprint and plan visuals) are shrunk to small WebP
+// images in the browser first (uploadVisuals), then live in the Supabase Storage
 // bucket `attachments` (migration 027). The bucket is public to read, so a
 // file's URL works in the client view and the printed PDF; only signed-in
 // team members can upload or delete.
@@ -9,6 +10,7 @@
 
 import { supabase } from './supabase'
 import { generateId } from './constants'
+import { prepareVisuals } from './shrinkImage'
 
 const BUCKET = 'attachments'
 const MAX_BYTES = 20 * 1024 * 1024
@@ -16,7 +18,24 @@ const MAX_BYTES = 20 * 1024 * 1024
 const safeName = name => String(name || 'file').normalize('NFKD').replace(/[^\w.-]+/g, '-').replace(/-+/g, '-').slice(-120)
 
 /**
- * Upload an image or PDF under `folder` (e.g. "blueprint/<element id>").
+ * Upload what someone dropped under `folder`: an image shrunk to WebP, or a
+ * PDF as one small WebP per page (lib/shrinkImage.js), so the bucket only
+ * ever holds small images. Returns { uploaded: [...as uploadAttachment],
+ * skipped } where skipped is PDF pages past the limit.
+ */
+export async function uploadVisuals(original, folder) {
+  if (!original) throw new Error('No file chosen')
+  const isImage = original.type?.startsWith('image/')
+  const isPdf = original.type === 'application/pdf' || /\.pdf$/i.test(original.name || '')
+  if (!isImage && !isPdf) throw new Error('Only images and PDFs can be added')
+  const { files, skipped } = await prepareVisuals(original)
+  const uploaded = []
+  for (const f of files) uploaded.push(await uploadAttachment(f, folder))
+  return { uploaded, skipped }
+}
+
+/**
+ * Upload one image or PDF as it is under `folder` (e.g. "blueprint/<element id>").
  * Returns { storage_path, url, thumb_url, filename, mime, size }; throws
  * with a plain reason when the file is refused.
  */

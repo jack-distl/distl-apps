@@ -110,7 +110,7 @@ export function AttachmentsEditor({ attachments = [], readOnly = false, onAddLin
           )}
           <FileDrop
             label="Upload an image or PDF"
-            description="Up to 10 MB. Anything uploaded here is a public file."
+            description="Saved as small images (a PDF becomes one per page, up to 10). Anything uploaded here is a public file."
             accept={ACCEPT}
             busy={busy}
             error={error}
