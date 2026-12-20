@@ -14,7 +14,6 @@ import TemplateEditor from './features/okr/TemplateEditor'
 import SitemapHome from './features/sitemap/SitemapHome'
 import SitemapTool from './features/sitemap/SitemapTool'
 import TeamAccess from './features/admin/TeamAccess'
-import RetainersGlance from './features/admin/RetainersGlance'
 import ClientPage from './features/hub/ClientPage'
 import ServicePlanner from './features/planner/ServicePlanner'
 import LibraryManager from './features/blueprint/LibraryManager'
@@ -133,7 +132,6 @@ export default function App() {
                     </Route>
                   ))}
                   <Route path="/admin/access" element={<Gate admin><TeamAccess /></Gate>} />
-                  <Route path="/admin/retainers" element={<Gate admin><RetainersGlance /></Gate>} />
                 </Routes>
               </motion.div>
             </AnimatePresence>

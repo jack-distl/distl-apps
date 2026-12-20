@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { LayoutTemplate, Map, ShieldCheck, Users, Plus, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Compass, SlidersHorizontal, BookOpen, BarChart3 } from 'lucide-react'
+import { LayoutTemplate, Map, ShieldCheck, Users, Plus, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Compass, SlidersHorizontal, BookOpen } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -21,8 +21,6 @@ const navItems = [
   { label: 'Blueprint library', href: '/blueprint/library', icon: Compass, feature: 'blueprint_library' },
   { label: 'Retainers and processes', href: '/processes', icon: BookOpen, feature: 'processes' },
   { label: 'Settings', href: '/settings', icon: SlidersHorizontal, feature: 'settings' },
-  // Admins only: every client's monthly retainer, the mix and who moved
-  { label: 'Retainers at a glance', href: '/admin/retainers', icon: BarChart3, adminOnly: true },
   // Admins only: who sees which features
   { label: 'Team access', href: '/admin/access', icon: ShieldCheck, adminOnly: true },
 ]
