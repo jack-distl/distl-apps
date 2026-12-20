@@ -103,6 +103,8 @@ export const DEFAULT_PAGE_TEMPLATES = [
 ]
 
 export const DEFAULT_PLAN_VERSION_NAME = 'SEO Foundations'
+/** The starting version's name when the sitemap is just the client's current site. */
+export const CURRENT_SITE_VERSION_NAME = 'Current site'
 
 /** Page → menus fallback when a page has no explicit menu_names. */
 export const DEFAULT_MENU_ASSIGNMENT = {

@@ -6,6 +6,7 @@ import { StatusChip, PositionChip, ChangeIndicator } from './Chips'
 import { passesFilters } from './TreeView'
 import { visualOrderedPages, visualDepthOf, buildVisualSilos, primaryKeyword, supportingKeywords, combinedVolume, templateLabel, formatNumber, isHome, STATUSES, STATUS_META } from '@/lib/sitemap/tree'
 import { pagePerfSummary, hasPerf, pageMetric, aggregatePages } from '@/lib/sitemap/perf'
+import { showUnderTargets } from '@/lib/sitemap/tidy'
 import { cn } from '@/lib/utils'
 
 const INDENT = ['', 'pl-7', 'pl-12', 'pl-16']
@@ -21,7 +22,7 @@ function SortableHead({ label, col, sort, onSort, className }) {
   )
 }
 
-function BulkBar({ count, isReview, templates, onClear, bulk, ids }) {
+function BulkBar({ count, isReview, templates, pages, foundations, onClear, bulk, ids }) {
   const btn = 'inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-xs text-gray-600 hover:border-coral hover:text-coral transition-colors'
   const pick = 'h-7 w-auto min-w-[8rem] text-xs bg-white'
   return (
@@ -36,6 +37,17 @@ function BulkBar({ count, isReview, templates, onClear, bulk, ids }) {
           </SelectContent>
         </Select>
       )}
+      {/* Show under: groups the ticked pages under one page on the board. URLs don't change. */}
+      <Select value="" onValueChange={v => bulk.updatePages(ids, { group_parent_id: v === '__auto__' ? null : v })}>
+        <SelectTrigger className={pick} title="Show these pages under another page. Their URLs don't change."><SelectValue placeholder="Move under" /></SelectTrigger>
+        <SelectContent className="max-h-80">
+          <SelectItem value="__auto__"><span className="text-gray-500">Back to where their URL puts them</span></SelectItem>
+          {showUnderTargets(pages, ids).map(t => (
+            <SelectItem key={t.id} value={t.id}>{t.name} <span className="text-gray-400 font-mono">{t.url}</span></SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {foundations && (
       <Select value="" onValueChange={v => bulk.updatePages(ids, { template_id: v === '__none__' ? null : v })}>
         <SelectTrigger className={pick}><SelectValue placeholder="Set template" /></SelectTrigger>
         <SelectContent>
@@ -43,6 +55,7 @@ function BulkBar({ count, isReview, templates, onClear, bulk, ids }) {
           {templates.map(t => <SelectItem key={t.id} value={t.id}>{templateLabel(t)}</SelectItem>)}
         </SelectContent>
       </Select>
+      )}
       <button type="button" className={btn} onClick={() => bulk.updatePages(ids, { is_priority: true })} title="Flag these pages as Priority">
         <Flag size={11} fill="currentColor" className="text-coral" /> Flag priority
       </button>
@@ -78,6 +91,7 @@ export function TableView({ sitemap, version, selectedPageId, onSelectPage, filt
   const [sort, setSort] = useState({ col: null, dir: 'desc' })
   const [ticked, setTicked] = useState(new Set())
   const tplById = new Map(sitemap.templates.map(t => [t.id, t]))
+  const foundations = sitemap.is_foundations !== false
   const totalPages = sitemap.pages.length
 
   function toggleSort(col) {
@@ -157,7 +171,7 @@ export function TableView({ sitemap, version, selectedPageId, onSelectPage, filt
   return (
     <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
       {bulk && ticked.size > 0 && (
-        <BulkBar count={ticked.size} ids={[...ticked]} isReview={isReview} templates={sitemap.templates} bulk={bulk} onClear={() => setTicked(new Set())} />
+        <BulkBar count={ticked.size} ids={[...ticked]} isReview={isReview} templates={sitemap.templates} pages={sitemap.pages} foundations={foundations} bulk={bulk} onClear={() => setTicked(new Set())} />
       )}
       <Table>
         <TableHeader>
@@ -190,7 +204,7 @@ export function TableView({ sitemap, version, selectedPageId, onSelectPage, filt
               <>
                 <SortableHead label="Volume /mo" col="volume" sort={sort} onSort={toggleSort} className="text-right" />
                 <TableHead>Status</TableHead>
-                <TableHead>Template</TableHead>
+                {foundations && <TableHead>Template</TableHead>}
               </>
             )}
           </TableRow>
@@ -243,7 +257,7 @@ export function TableView({ sitemap, version, selectedPageId, onSelectPage, filt
                   <>
                     <TableCell className="text-right tabular-nums">{aggregate ? <span className="font-medium">Σ {formatNumber(aggregate.volume)}</span> : primary ? formatNumber(combinedVolume(p)) : <span className="text-gray-300">—</span>}</TableCell>
                     <TableCell><StatusChip status={p.status} /></TableCell>
-                    <TableCell className="text-xs text-gray-500 whitespace-nowrap">{templateLabel(tplById.get(p.template_id)) || <span className="text-gray-300">—</span>}</TableCell>
+                    {foundations && <TableCell className="text-xs text-gray-500 whitespace-nowrap">{templateLabel(tplById.get(p.template_id)) || <span className="text-gray-300">—</span>}</TableCell>}
                   </>
                 )}
               </TableRow>

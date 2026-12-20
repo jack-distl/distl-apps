@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
 import {
-  ArrowLeft, Download, Upload, ChevronDown, Loader2, Check, Circle, AlertTriangle, Map as MapIcon, FileSpreadsheet, ListTree, Plus, Globe, Flag, MoreHorizontal, RotateCcw, FileText,
+  ArrowLeft, Download, Upload, ChevronDown, Loader2, Check, Circle, AlertTriangle, Map as MapIcon, FileSpreadsheet, ListTree, Plus, Globe, Flag, MoreHorizontal, RotateCcw, FileText, FolderTree, Sparkles,
 } from 'lucide-react'
 import { LoadingSpinner, UndoToast, Hint, ConfirmDialog } from '@/components'
 import { Button } from '@/components/ui/button'
@@ -41,6 +41,8 @@ import { NewVersionModal } from './components/NewVersionModal'
 import { AddPageModal } from './components/AddPageModal'
 import { MenusModal } from './components/MenusModal'
 import { BulkKeywordsModal } from './components/BulkKeywordsModal'
+import { TidyModal } from './components/TidyModal'
+import { looseFolders } from '@/lib/sitemap/tidy'
 
 const TABS = [
   { value: 'sitemap', label: 'Sitemap' },
@@ -75,7 +77,9 @@ export default function SitemapTool() {
   const [showMenus, setShowMenus] = useState(false)
   const [bulkEdit, setBulkEdit] = useState(null)          // null | { pageId: string|null, pageIds?: string[] }
   // Defaults on arrival: Sitemap tab, latest version, Priority keywords on, Tracked keywords off, Hubs roll-up, Tree view
-  const [filters, setFilters] = useState({ hideNoKeyword: false, priorityOnly: false })
+  const [filters, setFilters] = useState({ hideNoKeyword: false, priorityOnly: false, looseOnly: false })
+  const [showTidy, setShowTidy] = useState(false)
+  const [confirmFoundations, setConfirmFoundations] = useState(null) // null | true (turn on) | false (turn off)
   const [confirmRemake, setConfirmRemake] = useState(false)
   const [showCopyImport, setShowCopyImport] = useState(false)
   const [showFields, setShowFields] = useState(false)
@@ -94,7 +98,7 @@ export default function SitemapTool() {
     if (start !== 'foundations' && start !== 'site') return
     autoStarted.current = true
     setSearchParams({}, { replace: true })
-    startSitemap(start === 'foundations' ? 'files' : 'site')
+    startSitemap(start === 'foundations' ? 'files' : 'site', { foundations: start === 'foundations' })
   }, [loading, sitemap, searchParams]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const versions = useMemo(() => (sitemap ? sortedVersions(sitemap) : []), [sitemap])
@@ -104,11 +108,19 @@ export default function SitemapTool() {
   const selectedPage = sitemap?.pages.find(p => p.id === selectedPageId) || null
   // Templates and URL Architecture belong to SEO Foundations (the planning
   // version) and to the team; Client view keeps the Sitemap and Keyword Research
-  const visibleTabs = TABS.filter(t => (!t.foundationsOnly || (!isReview && !clientView)) && (!t.feature || can(t.feature)))
+  // A sitemap of the current site (not SEO Foundations) has no Templates, URL Architecture or Copywriting
+  const foundations = sitemap?.is_foundations !== false
+  const visibleTabs = TABS.filter(t => (!t.foundationsOnly || (foundations && !isReview && !clientView)) && (!t.feature || can(t.feature)))
+  // Loose pages: no page at their URL folder, so they fall to the home page (team profiles at /team/x/ with the team page at /about/team/)
+  const loose = useMemo(() => (sitemap ? looseFolders(sitemap.pages) : []), [sitemap])
+  const looseCount = loose.reduce((n, g) => n + g.pages.length, 0)
+  const looseIds = useMemo(() => new Set(loose.flatMap(g => g.pages.map(p => p.id))), [loose])
+  const viewFilters = useMemo(() => ({ ...filters, looseIds: filters.looseOnly && looseCount ? looseIds : null }), [filters, looseIds, looseCount])
+  useEffect(() => { if (filters.looseOnly && !looseCount) setFilters(f => ({ ...f, looseOnly: false })) }, [filters.looseOnly, looseCount])
   // A tab switched off for this person (Team access) falls back to the Sitemap
   useEffect(() => { if (!visibleTabs.some(t => t.value === tab)) setTab('sitemap') }, [visibleTabs, tab])
 
-  useEffect(() => { if ((isReview || clientView) && (tab === 'templates' || tab === 'urls' || tab === 'copy')) setTab('sitemap') }, [isReview, clientView, tab])
+  useEffect(() => { if ((isReview || clientView || !foundations) && (tab === 'templates' || tab === 'urls' || tab === 'copy')) setTab('sitemap') }, [isReview, clientView, foundations, tab])
 
   function toggleCollapse(id) {
     if (id === '__site__') { setRollup('hubs'); return }
@@ -208,10 +220,10 @@ export default function SitemapTool() {
     }
   }
 
-  async function startSitemap(thenImport) {
+  async function startSitemap(thenImport, { foundations: asFoundations = false } = {}) {
     setCreating(true)
     try {
-      await data.createSitemap()
+      await data.createSitemap({ foundations: asFoundations })
       if (thenImport) setShowImport(thenImport)
     } finally {
       setCreating(false)
@@ -270,7 +282,7 @@ export default function SitemapTool() {
           review cadence, import, export or versions. */}
       {clientView ? (
         <div className="mb-5">
-          <div className="text-[11px] font-semibold text-gray-400">Sitemap{version ? ` · ${isReview ? (versionPeriodLabel(version) || version.name) : 'SEO Foundations'}` : ''}</div>
+          <div className="text-[11px] font-semibold text-gray-400">Sitemap{version ? ` · ${isReview ? (versionPeriodLabel(version) || version.name) : version.name}` : ''}</div>
           <h1 className="text-2xl font-semibold text-charcoal">{client.name}</h1>
         </div>
       ) : (
@@ -279,7 +291,7 @@ export default function SitemapTool() {
         <div className="flex items-start gap-3">
           <Link to="/sitemap" className="text-gray-400 hover:text-gray-600 mt-1.5" title="Back to Sitemap Tool"><ArrowLeft size={20} /></Link>
           <div>
-            <div className="text-[11px] font-semibold text-gray-400">Sitemap Tool · SEO Foundations</div>
+            <div className="text-[11px] font-semibold text-gray-400">Sitemap Tool{sitemap ? (foundations ? ' · SEO Foundations' : ' · Current site') : ''}</div>
             <h1 className="text-2xl font-semibold text-charcoal flex items-center gap-3">
               {client.name}
               {saveIndicator}
@@ -310,14 +322,16 @@ export default function SitemapTool() {
                 <Button variant="secondary"><Download size={15} className="mr-1.5" /> Export <ChevronDown size={14} className="ml-1 opacity-60" /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64">
+                {foundations && <>
                 <DropdownMenuLabel className="text-[10px] text-gray-400">For the build</DropdownMenuLabel>
                 <DropdownMenuItem onClick={exportWordPress}><FileSpreadsheet size={14} className="mr-2 text-gray-400" /> WordPress import CSV</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setShowMenus(true)}><ListTree size={14} className="mr-2 text-gray-400" /> Edit WordPress menus…</DropdownMenuItem>
                 <DropdownMenuSeparator />
+                </>}
                 <DropdownMenuLabel className="text-[10px] text-gray-400">Sitemap data</DropdownMenuLabel>
                 <DropdownMenuItem onClick={exportData}><MapIcon size={14} className="mr-2 text-gray-400" /> Sitemap &amp; metadata CSV{isReview ? ' (with performance)' : ''}</DropdownMenuItem>
                 <DropdownMenuItem onClick={exportKeywords}><FileSpreadsheet size={14} className="mr-2 text-gray-400" /> Keyword clusters CSV</DropdownMenuItem>
-                {can('sitemap_copy') && <>
+                {foundations && can('sitemap_copy') && <>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-[10px] text-gray-400">Copywriting</DropdownMenuLabel>
                 <DropdownMenuItem onClick={exportCopyBrief}><FileText size={14} className="mr-2 text-gray-400" /> Copywriting brief (for a writer or Claude)</DropdownMenuItem>
@@ -325,26 +339,37 @@ export default function SitemapTool() {
                 </>}
               </DropdownMenuContent>
             </DropdownMenu>
-            {(can('sitemap_copy') || can('sitemap_remake')) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="secondary" aria-label="More"><MoreHorizontal size={16} /></Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-60">
-                {can('sitemap_copy') && (
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuItem onClick={() => setShowTidy(true)}>
+                  <FolderTree size={14} className="mr-2 text-gray-400" /> Tidy up{looseCount ? ` (${looseCount} loose page${looseCount === 1 ? '' : 's'})` : ''}…
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {foundations ? (
+                  <DropdownMenuItem onClick={() => setConfirmFoundations(false)}>
+                    <Sparkles size={14} className="mr-2 text-gray-400" /> Turn off SEO Foundations…
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem onClick={() => setConfirmFoundations(true)}>
+                    <Sparkles size={14} className="mr-2 text-coral" /> Start SEO Foundations…
+                  </DropdownMenuItem>
+                )}
+                {foundations && can('sitemap_copy') && (
                   <DropdownMenuItem onClick={() => setShowCopyImport(true)}>
                     <Upload size={14} className="mr-2 text-gray-400" /> Import copywriting brief…
                   </DropdownMenuItem>
                 )}
-                {can('sitemap_copy') && can('sitemap_remake') && <DropdownMenuSeparator />}
-                {can('sitemap_remake') && (
+                {can('sitemap_remake') && <>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => setConfirmRemake(true)} className="text-red-600 focus:text-red-700">
-                    <RotateCcw size={14} className="mr-2" /> Remake SEO Foundations…
+                    <RotateCcw size={14} className="mr-2" /> {foundations ? 'Remake SEO Foundations…' : 'Start the sitemap again…'}
                   </DropdownMenuItem>
-                )}
+                </>}
               </DropdownMenuContent>
             </DropdownMenu>
-            )}
           </div>
         )}
       </div>
@@ -359,18 +384,28 @@ export default function SitemapTool() {
         </div>
       )}
       {!sitemap && !clientView && (
-        <Card className="p-10 text-center max-w-2xl mx-auto mt-10">
-          <div className="w-12 h-12 bg-coral/10 rounded-full flex items-center justify-center mx-auto mb-4"><MapIcon size={22} className="text-coral" /></div>
-          <h2 className="text-lg font-semibold text-charcoal mb-2">No sitemap for {client.name} yet</h2>
-          <p className="text-gray-500 mb-6 max-w-md mx-auto text-sm">
-            Pull the live site's sitemap.xml, import the SEO Foundations files (proposed sitemap, keyword clusters, metadata), or start blank. Review uploads can grow the tree too, so any starting point works.
-          </p>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button onClick={() => startSitemap('site')} disabled={creating}>{creating ? <Loader2 size={16} className="animate-spin mr-1.5" /> : <Globe size={16} className="mr-1.5" />} Import from website</Button>
-            <Button variant="secondary" onClick={() => startSitemap('files')} disabled={creating}><Upload size={16} className="mr-1.5" /> Import SEO Foundations files</Button>
-            <Button variant="secondary" onClick={() => startSitemap(false)} disabled={creating}><Plus size={16} className="mr-1.5" /> Start blank</Button>
+        <div className="max-w-3xl mx-auto mt-10">
+          <h2 className="text-2xl font-extralight tracking-tight text-charcoal text-center">What are we doing for {client.name}?</h2>
+          <div className="grid sm:grid-cols-2 gap-4 mt-6">
+            <Card className="p-6 rounded-[1.75rem] flex flex-col">
+              <div className="text-3xl font-extralight text-coral-light">01</div>
+              <h3 className="mt-2 text-lg font-medium text-charcoal">Just the current site</h3>
+              <p className="mt-1.5 text-sm text-gray-500 flex-1">Pull in the sitemap of the site as it is, to track pages and keywords and review Search Console against it.</p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Button onClick={() => startSitemap('site')} disabled={creating}>{creating ? <Loader2 size={16} className="animate-spin mr-1.5" /> : <Globe size={16} className="mr-1.5" />} Import from website</Button>
+              </div>
+            </Card>
+            <Card className="p-6 rounded-[1.75rem] flex flex-col">
+              <div className="text-3xl font-extralight text-coral-light">02</div>
+              <h3 className="mt-2 text-lg font-medium text-charcoal">Planning a new site</h3>
+              <p className="mt-1.5 text-sm text-gray-500 flex-1">SEO Foundations for a web build: the proposed sitemap, keyword clusters, page templates and copywriting.</p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Button variant="secondary" onClick={() => startSitemap('files', { foundations: true })} disabled={creating}><Sparkles size={16} className="mr-1.5" /> Start SEO Foundations</Button>
+                <Button variant="ghost" onClick={() => startSitemap(false, { foundations: true })} disabled={creating}><Plus size={16} className="mr-1.5" /> Start blank</Button>
+              </div>
+            </Card>
           </div>
-        </Card>
+        </div>
       )}
 
       {sitemap && (
@@ -420,6 +455,13 @@ export default function SitemapTool() {
                         <Flag size={11} className="text-coral" fill="currentColor" /> Priority keywords
                         <Hint>Only the hubs and pages flagged Priority in their panel: the ones actively being worked on for this client.</Hint>
                       </label>
+                      {!clientView && looseCount > 0 && (
+                        <label className="inline-flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer select-none">
+                          <input type="checkbox" className="accent-[#E8806A]" checked={filters.looseOnly} onChange={e => setFilters(f => ({ ...f, looseOnly: e.target.checked }))} />
+                          No parent ({looseCount})
+                          <Hint>Pages with no page at their URL folder, so they sit loose on the home page. Tidy up (the ⋯ menu) puts them under the page they belong to.</Hint>
+                        </label>
+                      )}
                       <label className="inline-flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer select-none" title="Only pages with a tracked keyword cluster">
                         <input type="checkbox" className="accent-[#E8806A]" checked={filters.hideNoKeyword} onChange={e => setFilters(f => ({ ...f, hideNoKeyword: e.target.checked }))} />
                         Tracked keywords
@@ -453,9 +495,14 @@ export default function SitemapTool() {
                       </div>
                     </div>
                   </div>
+                  {!clientView && !isReview && loose.some(g => g.pages.length > 1) && !filters.looseOnly && (
+                    <button type="button" onClick={() => setShowTidy(true)} className="mb-3 inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-coral">
+                      <FolderTree size={12} className="text-coral" /> {looseCount} page{looseCount === 1 ? ' has' : 's have'} no parent page. Tidy up
+                    </button>
+                  )}
                   {view === 'tree'
-                    ? <TreeView sitemap={sitemap} version={version} selectedPageId={selectedPageId} onSelectPage={selectPage} onAddPage={handleAddPage} onMove={handleMove} filters={filters} rollup={rollup} collapsed={collapsed} onToggleCollapse={toggleCollapse} readOnly={clientView} />
-                    : <TableView sitemap={sitemap} version={version} selectedPageId={selectedPageId} onSelectPage={selectPage} filters={filters} rollup={rollup} collapsed={collapsed} bulk={clientView ? null : bulkActions} />}
+                    ? <TreeView sitemap={sitemap} version={version} selectedPageId={selectedPageId} onSelectPage={selectPage} onAddPage={handleAddPage} onMove={handleMove} filters={viewFilters} rollup={rollup} collapsed={collapsed} onToggleCollapse={toggleCollapse} readOnly={clientView} />
+                    : <TableView sitemap={sitemap} version={version} selectedPageId={selectedPageId} onSelectPage={selectPage} filters={viewFilters} rollup={rollup} collapsed={collapsed} bulk={clientView ? null : bulkActions} />}
                 </>
               )}
               {tab === 'keywords' && <KeywordsTab sitemap={sitemap} onSelectPage={selectPage} onBulkEdit={clientView ? null : (pageId) => setBulkEdit({ pageId })} />}
@@ -529,10 +576,21 @@ export default function SitemapTool() {
             open={confirmRemake}
             onClose={() => setConfirmRemake(false)}
             onConfirm={remakeFoundations}
-            title={`Remake ${client.name}'s SEO Foundations?`}
-            message="This deletes the whole sitemap: every page, keyword, template, menu and review version, and any SEO plan objectives linked to its pages lose that link. You then start again from the website, the SEO Foundations files or blank. Export a CSV first if you might want anything back."
+            title={foundations ? `Remake ${client.name}'s SEO Foundations?` : `Start ${client.name}'s sitemap again?`}
+            message="This deletes the whole sitemap: every page, keyword, template, menu and review version, and any SEO plan objectives linked to its pages lose that link. You then choose again: just the current site, or SEO Foundations. Export a CSV first if you might want anything back."
             confirmLabel="Delete and start again"
           />
+          <ConfirmDialog
+            open={confirmFoundations !== null}
+            onClose={() => setConfirmFoundations(null)}
+            onConfirm={() => { data.setFoundations(confirmFoundations); setConfirmFoundations(null) }}
+            title={confirmFoundations ? `Start SEO Foundations for ${client.name}?` : 'Turn off SEO Foundations?'}
+            message={confirmFoundations
+              ? 'For a web build. Adds Templates, URL Architecture and Copywriting, and gives every page without a template the usual one for its depth. The pages and keywords stay as they are.'
+              : 'Hides Templates, URL Architecture and Copywriting and goes back to a plain sitemap of the current site. Nothing is deleted: turn it back on and it all comes back.'}
+            confirmLabel={confirmFoundations ? 'Start SEO Foundations' : 'Turn it off'}
+          />
+          <TidyModal open={showTidy} onClose={() => setShowTidy(false)} sitemap={sitemap} groups={loose} onApply={(pageIds, targetId) => data.updatePages(pageIds, { group_parent_id: targetId })} />
           {showFields && (
             <DynamicFieldsModal
               open

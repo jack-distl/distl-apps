@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { ArrowLeft, Loader2, Globe, FileSpreadsheet } from 'lucide-react'
+import { ArrowLeft, Loader2, Globe, FileSpreadsheet, Check, X, RotateCw, FolderTree } from 'lucide-react'
 import { Modal } from '@/components'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,6 +11,8 @@ import { parseWordPressCsv } from '@/lib/sitemap/wordpressExport'
 import { parseSitemapXml, looksLikeSitemapXml } from '@/lib/sitemap/sitemapXml'
 import { pathSections, urlsToSitemapRows, originFromInput } from '@/lib/sitemap/discovery'
 import { buildLandingPlan, diffLanding, planOperations } from '@/lib/sitemap/landing'
+import { looseFolders } from '@/lib/sitemap/tidy'
+import { normaliseUrl } from '@/lib/sitemap/tree'
 import { cn } from '@/lib/utils'
 import { apiFetch } from '@/lib/apiFetch'
 
@@ -40,7 +42,10 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
   const [files, setFiles] = useState({})
   const [site, setSite] = useState('')
   const [fetching, setFetching] = useState(false)
-  const [discovered, setDiscovered] = useState(null) // { source, urls: [paths], sitemaps }
+  const [discovered, setDiscovered] = useState(null) // { source, urls: [paths], sitemaps, files: [{ url, ok, count, error }] }
+  const [retrying, setRetrying] = useState(null)      // url of the sitemap file being retried
+  const [skipped, setSkipped] = useState(new Set())    // failed files the user chose to leave out
+  const [tidyPicks, setTidyPicks] = useState({})       // folder → url of the page to show it under ('' = leave)
   const [excluded, setExcluded] = useState(new Set())
   const [postSections, setPostSections] = useState(new Set())
   const [step, setStep] = useState('files')
@@ -51,14 +56,15 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
 
   useEffect(() => {
     if (!open) return
-    setFiles({}); setSite(sitemap?.domain || ''); setDiscovered(null); setExcluded(new Set()); setPostSections(new Set())
+    setFiles({}); setSite(sitemap?.domain || ''); setDiscovered(null); setExcluded(new Set()); setPostSections(new Set()); setSkipped(new Set()); setTidyPicks({})
     setStep('files'); setMode('fill'); setPlan(null); setDiff(null); setError(null)
   }, [open, sitemap?.domain])
 
-  function setDiscoveredUrls(source, urls, sitemaps = []) {
+  function setDiscoveredUrls(source, urls, sitemaps = [], files = []) {
     const paths = urls.map(u => (typeof u === 'string' ? u : u.loc))
     const sections = pathSections(paths)
-    setDiscovered({ source, urls: paths, sitemaps })
+    setDiscovered({ source, urls: paths, sitemaps, files })
+    setSkipped(new Set())
     setExcluded(new Set())
     setPostSections(new Set(sections.filter(s => s.suggestPost).map(s => s.key)))
   }
@@ -73,11 +79,34 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error || `Could not fetch the sitemap (${res.status})`)
       if (!data.urls?.length) throw new Error('The sitemap was found but contained no URLs')
-      setDiscoveredUrls(`${data.origin} (${data.sitemaps.length} sitemap file${data.sitemaps.length === 1 ? '' : 's'})`, data.urls, data.sitemaps)
+      setDiscoveredUrls(data.origin, data.urls, data.sitemaps, data.files || [])
     } catch (err) {
       setError(err.message || 'Could not fetch the sitemap')
     } finally {
       setFetching(false)
+    }
+  }
+
+  /** Try one sitemap file again and fold its pages in. */
+  async function retryFile(url) {
+    setRetrying(url)
+    try {
+      const res = await apiFetch(`/api/sitemap/fetch?only=1&url=${encodeURIComponent(url)}`)
+      const data = await res.json().catch(() => ({}))
+      const again = (data.files || []).find(f => f.url === url) || { url, ok: false, count: 0, error: data.error || `Failed again (${res.status})` }
+      const paths = (data.urls || []).map(u => u.loc)
+      setDiscovered(d => {
+        const known = new Set(d.urls)
+        const added = paths.filter(u => !known.has(u))
+        const files = d.files.map(f => (f.url === url ? { ...again, count: added.length } : f))
+        // Anything this file indexes that came back too
+        for (const f of data.files || []) if (f.url !== url && !files.some(x => x.url === f.url)) files.push(f)
+        return { ...d, urls: [...d.urls, ...added], sitemaps: res.ok ? [...d.sitemaps, url] : d.sitemaps, files }
+      })
+    } catch (err) {
+      setDiscovered(d => ({ ...d, files: d.files.map(f => (f.url === url ? { ...f, error: err.message || 'Failed again' } : f)) }))
+    } finally {
+      setRetrying(null)
     }
   }
 
@@ -119,7 +148,9 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
 
   const sections = useMemo(() => (discovered ? pathSections(discovered.urls) : []), [discovered])
   const discoveredRows = useMemo(() => (discovered ? urlsToSitemapRows(discovered.urls, { excludedSections: excluded, postSections }) : []), [discovered, excluded, postSections])
-  const ready = Object.values(files).some(f => f?.parsed) || discoveredRows.length > 0
+  const failedFiles = (discovered?.files || []).filter(f => !f.ok && !skipped.has(f.url))
+  const ready = (Object.values(files).some(f => f?.parsed) || discoveredRows.length > 0) && failedFiles.length === 0
+  const foundations = sitemap?.is_foundations !== false
 
   function preview() {
     setError(null)
@@ -128,9 +159,16 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
       for (const f of Object.values(files)) if (f?.parsed) Object.assign(merged, f.parsed)
       // Discovered URLs are plain sitemap rows; any sheet rows are appended so they can enrich them
       if (discoveredRows.length) merged.sitemapRows = [...discoveredRows, ...(merged.sitemapRows || [])]
-      const p = buildLandingPlan({ ...merged, templates: sitemap.templates })
+      // Templates are SEO Foundations: a plain sitemap of the current site lands without them
+      const p = buildLandingPlan({ ...merged, templates: foundations ? sitemap.templates : [] })
+      if (!foundations) for (const pg of p.pages) pg.templateId = null
+      const d = diffLanding(sitemap.pages, p.pages)
       setPlan(p)
-      setDiff(diffLanding(sitemap.pages, p.pages))
+      setDiff(d)
+      // Tidy: folders of pages with no page of their own, each with the page it likely belongs under
+      const picks = {}
+      for (const g of looseFoldersAfter(sitemap.pages, d.added)) picks[g.folder] = g.suggestion ? normaliseUrl(g.suggestion.url) : ''
+      setTidyPicks(picks)
       setStep('preview')
     } catch (err) {
       setError(err.message || 'Could not build the import preview')
@@ -140,6 +178,20 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
   // Local state lands at once; the writes finish behind the save indicator.
   function apply() {
     const ops = planOperations(diff, mode)
+    // Tidy picks: new pages carry the URL of the page to show under; existing ones get an update
+    const under = new Map()
+    for (const g of tidy) if (tidyPicks[g.folder]) for (const pg of g.pages) under.set(normaliseUrl(pg.url), tidyPicks[g.folder])
+    if (under.size) {
+      ops.pageInserts = ops.pageInserts.map(pg => (under.has(normaliseUrl(pg.url)) ? { ...pg, group_parent_url: under.get(normaliseUrl(pg.url)) } : pg))
+      const existingByUrl = new Map(sitemap.pages.map(pg => [normaliseUrl(pg.url), pg]))
+      for (const [url, target] of under) {
+        const ex = existingByUrl.get(url)
+        if (!ex) continue
+        const upd = ops.pageUpdates.find(u => u.pageId === ex.id)
+        if (upd) upd.fields.group_parent_url = target
+        else ops.pageUpdates.push({ pageId: ex.id, fields: { group_parent_url: target } })
+      }
+    }
     onClose()
     Promise.resolve(onApply(ops)).catch(err => console.error('Import apply error:', err))
   }
@@ -148,6 +200,8 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
     setter(prev => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n })
   }
 
+  const tidy = useMemo(() => (diff ? looseFoldersAfter(sitemap.pages, diff.added) : []), [diff, sitemap.pages])
+  const tidyCount = tidy.reduce((n, g) => n + (tidyPicks[g.folder] ? g.pages.length : 0), 0)
   const changedCount = diff ? diff.matched.reduce((s, m) => s + m.changes.length, 0) : 0
   const newKwCount = diff ? diff.matched.reduce((s, m) => s + m.newKeywords.length, 0) : 0
 
@@ -157,7 +211,9 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
       onClose={onClose}
       title={step === 'files' ? 'Import sitemap' : 'Review import'}
       description={step === 'files'
-        ? 'Start from the live website, the SEO Foundations files, or both. The tree lands filled in and everything stays editable.'
+        ? (foundations
+          ? 'Start from the live website, the SEO Foundations files, or both. The tree lands filled in and everything stays editable.'
+          : 'Pull the live website\'s sitemap, or upload a sitemap file. Everything stays editable.')
         : 'Nothing is overwritten unless you choose it below.'}
     >
       {step === 'files' ? (
@@ -179,6 +235,9 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
             </div>
             {discovered && (
               <div className="rounded-lg bg-green-50/60 border border-green-200 p-3 text-xs space-y-2">
+                {discovered.files?.length > 0 ? (
+                  <SitemapFiles files={discovered.files} skipped={skipped} retrying={retrying} onRetry={retryFile} onSkip={url => toggle(setSkipped, url)} />
+                ) : null}
                 <div className="text-green-800"><b>{discovered.urls.length} URLs</b> found in {discovered.source}. Choose what to bring in:</div>
                 <ul className="space-y-1 max-h-44 overflow-y-auto pr-1">
                   {sections.map(s => {
@@ -211,7 +270,7 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
           {/* Files */}
           <div className="rounded-xl border border-gray-200 p-3.5 space-y-2.5">
             <div className="flex items-center gap-2 text-sm font-medium text-charcoal"><FileSpreadsheet size={15} className="text-coral" /> From files</div>
-            {SLOTS.map(s => (
+            {SLOTS.filter(s => foundations || s.key !== 'metadata').map(s => (
               <FileDrop
                 key={s.key}
                 label={s.label}
@@ -228,6 +287,9 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
           </div>
 
           {error && <p className="text-xs text-red-600">{error}</p>}
+          {failedFiles.length > 0 && (
+            <p className="text-xs text-amber-700">{failedFiles.length === 1 ? 'One sitemap file' : `${failedFiles.length} sitemap files`} didn't load. Retry or skip {failedFiles.length === 1 ? 'it' : 'them'} before you preview, so nothing goes missing without you knowing.</p>
+          )}
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="secondary" onClick={onClose}>Cancel</Button>
             <Button onClick={preview} disabled={!ready}>Preview import</Button>
@@ -253,6 +315,10 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
                 </label>
               ))}
             </fieldset>
+          )}
+
+          {tidy.length > 0 && (
+            <TidyCard groups={tidy} picks={tidyPicks} onPick={(folder, url) => setTidyPicks(p => ({ ...p, [folder]: url }))} pages={[...sitemap.pages, ...diff.added]} />
           )}
 
           <div className="max-h-64 overflow-y-auto rounded-lg border border-gray-200 divide-y divide-gray-100 text-sm">
@@ -298,7 +364,7 @@ export function ImportModal({ open, onClose, sitemap, onApply, initialFocus }) {
             <button type="button" onClick={() => setStep('files')} className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-charcoal"><ArrowLeft size={14} /> Back</button>
             <div className="flex gap-2">
               <Button variant="secondary" onClick={onClose}>Cancel</Button>
-              <Button onClick={apply} disabled={diff.added.length === 0 && changedCount === 0 && newKwCount === 0}>
+              <Button onClick={apply} disabled={diff.added.length === 0 && changedCount === 0 && newKwCount === 0 && tidyCount === 0}>
                 Import
               </Button>
             </div>
@@ -314,6 +380,82 @@ function Stat({ n, label }) {
     <div className="rounded-lg bg-gray-50 py-2">
       <div className="text-xl font-semibold text-charcoal tabular-nums">{n}</div>
       <div className="text-[11px] text-gray-500">{label}</div>
+    </div>
+  )
+}
+
+/** Loose folders across the current pages plus the ones about to land (new ones get a temporary id). */
+function looseFoldersAfter(existing, added) {
+  const pages = [...existing, ...added.map(p => ({ ...p, id: `new:${normaliseUrl(p.url)}`, sort_order: 1e6 + (p.sort_order || 0) }))]
+  return looseFolders(pages)
+}
+
+function fileName(url) {
+  try { return new URL(url).pathname.replace(/^\//, '') || url } catch { return url }
+}
+
+/** One line per sitemap file: loaded with its page count, or failed with why, Retry and Skip. */
+function SitemapFiles({ files, skipped, retrying, onRetry, onSkip }) {
+  return (
+    <ul className="space-y-1 rounded-md bg-white/70 border border-green-100 px-2.5 py-2">
+      {files.map(f => (
+        <li key={f.url} className="flex items-center gap-2 min-w-0">
+          {f.ok
+            ? <Check size={12} className="text-green-600 shrink-0" />
+            : <X size={12} className={cn('shrink-0', skipped.has(f.url) ? 'text-gray-300' : 'text-red-500')} />}
+          <span className={cn('font-mono truncate', f.ok ? 'text-gray-700' : skipped.has(f.url) ? 'text-gray-400 line-through' : 'text-red-700')} title={f.url}>{fileName(f.url)}</span>
+          {f.ok ? (
+            <span className="text-gray-400 shrink-0">{f.index ? 'index' : `${f.count} page${f.count === 1 ? '' : 's'}`}</span>
+          ) : (
+            <>
+              <span className="text-gray-500 shrink-0">{skipped.has(f.url) ? 'skipped' : f.error}</span>
+              <span className="ml-auto flex items-center gap-2 shrink-0">
+                {!skipped.has(f.url) && (
+                  <button type="button" onClick={() => onRetry(f.url)} disabled={!!retrying} className="inline-flex items-center gap-1 text-coral hover:text-coral-dark disabled:opacity-50">
+                    {retrying === f.url ? <Loader2 size={11} className="animate-spin" /> : <RotateCw size={11} />} Retry
+                  </button>
+                )}
+                <button type="button" onClick={() => onSkip(f.url)} className="text-gray-400 hover:text-charcoal">{skipped.has(f.url) ? 'Undo' : 'Skip'}</button>
+              </span>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * The tidy step: folders of pages with no page of their own (all the
+ * /team/<name>/ profiles when the team page lives at /about/team/), each with
+ * the page they'll be shown under. URLs don't change.
+ */
+function TidyCard({ groups, picks, onPick, pages }) {
+  const targets = [...pages]
+    .filter(p => normaliseUrl(p.url) !== '/')
+    .sort((a, b) => normaliseUrl(a.url).localeCompare(normaliseUrl(b.url)))
+  return (
+    <div className="rounded-lg border border-gray-200 p-3 text-xs space-y-2">
+      <div className="flex items-center gap-2 text-sm font-medium text-charcoal"><FolderTree size={14} className="text-coral" /> Tidy up</div>
+      <p className="text-gray-500">These pages have no parent page, so they'd sit loose on the home page. Show them under the page they belong to. Their URLs don't change.</p>
+      <ul className="space-y-1.5">
+        {groups.map(g => (
+          <li key={g.folder} className="flex flex-wrap items-center gap-2">
+            <span className="text-charcoal"><b>{g.pages.length}</b> page{g.pages.length === 1 ? '' : 's'} in <span className="font-mono">{g.folder}</span></span>
+            <span className="text-gray-400">under</span>
+            <select
+              value={picks[g.folder] || ''}
+              onChange={e => onPick(g.folder, e.target.value)}
+              className="h-7 max-w-[16rem] rounded-md border border-gray-200 bg-white px-1.5 text-xs text-charcoal"
+            >
+              <option value="">Leave them loose</option>
+              {targets.filter(t => !g.pages.some(p => normaliseUrl(p.url) === normaliseUrl(t.url))).map(t => (
+                <option key={normaliseUrl(t.url)} value={normaliseUrl(t.url)}>{t.name} ({normaliseUrl(t.url)})</option>
+              ))}
+            </select>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
