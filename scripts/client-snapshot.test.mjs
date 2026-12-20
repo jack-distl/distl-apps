@@ -57,7 +57,7 @@ check(social[0].retainer + social[1].retainer === 2400, 'paid and organic social
 const seo = s.services[0]
 check(seo.plan.label === 'Oct – Dec 2026' && seo.plan.tasks.length === 4, `SEO plan is the quarter running now, four lines (${seo.plan.label})`)
 check(seo.results.trend.points.length === 6 && seo.results.trend.points.every((p, i, a) => i === 0 || p.value > a[i - 1].value), 'SEO clicks trend, six quarters, growing')
-check(seo.results.figures.some(f => f.label === 'Average Google ranking'), 'SEO ranking beside it')
+check(seo.results.figures.some(f => /^Average ranking, our \d+ priority keywords$/.test(f.label)), 'SEO ranking beside it, on the priority keywords')
 const ads = s.services.find(x => x.id === 'google_ads')
 check(ads.results.metrics.length === 3 && ads.results.metrics.every(m => snap.VERDICTS[m.verdict]), `Google Ads results against what we expected (${ads.results.metrics.map(m => `${m.label} ${m.value} ${m.verdict}`).join(', ')})`)
 check(ads.results.trend && ads.results.trend.points.length >= 3, 'Google Ads leads over time')

@@ -13,7 +13,7 @@ import { clientSlug } from '../../../src/lib/clientRoutes.js'
 import { sitePath } from '../../../src/lib/sitemap/tree.js'
 import { buildReviewSnapshot } from '../../../src/lib/sitemap/matching.js'
 import { parseGscPages, parseGscQueries, parseRankings } from '../../../src/lib/sitemap/importers.js'
-import { periodLabel } from '../../../src/lib/sitemap/perf.js'
+import { periodLabel, previousReview, sortedVersions, defaultPriorityKeywordIds } from '../../../src/lib/sitemap/perf.js'
 import { REVIEW_CADENCES } from '../../../src/lib/sitemap/defaults.js'
 
 export const MAX_ROWS = 1000
@@ -89,7 +89,10 @@ export function readRows(kind, rows) {
     if (kind === 'rankings') {
       const keyword = String(r.keyword ?? '').trim().toLowerCase()
       if (!keyword) throw new Error(`Row ${i + 1} has no keyword.`)
-      return { keyword, position: num(r.position), ranking_url: r.ranking_url ?? r.url ?? null }
+      const row = { keyword, position: num(r.position), ranking_url: r.ranking_url ?? r.url ?? null }
+      // Optional: on this review's priority list or not. Left out, the list is kept (or the default used)
+      if (r.is_priority != null && r.is_priority !== '') row.is_priority = r.is_priority === true || /^(true|yes|y|1)$/i.test(String(r.is_priority))
+      return row
     }
     const url = String(r.url ?? r.page ?? r.path ?? '').trim()
     const row = { url, clicks: count(r.clicks), impressions: count(r.impressions), position: num(r.position) }
@@ -156,7 +159,7 @@ async function versionOf(id, ctx) {
 async function pagesOf(sitemapId, ctx, withKeywords = false) {
   const out = []
   for (let from = 0; ; from += 1000) {
-    const rows = await db.get(`sitemap_pages?select=id,name,url${withKeywords ? ',sitemap_keywords(id,keyword,volume,is_primary,sort_order)' : ''}&sitemap_id=${eq(sitemapId)}&order=url.asc&offset=${from}&limit=1000`, ctx.token)
+    const rows = await db.get(`sitemap_pages?select=id,name,url,status,is_priority,group_parent_id,sort_order${withKeywords ? ',sitemap_keywords(id,keyword,volume,is_primary,sort_order)' : ''}&sitemap_id=${eq(sitemapId)}&order=url.asc&offset=${from}&limit=1000`, ctx.token)
     out.push(...rows)
     if (rows.length < 1000) return out
   }
@@ -192,6 +195,29 @@ async function pageOf(target, ctx) {
   return page
 }
 
+// ─── Priority keywords ───────────────────────────────────────
+
+/** A sitemap's reviews in order, with the pages (and keywords) for the default list. */
+async function reviewSetting(v, ctx, pages = null) {
+  const all = pages || await pagesOf(v.sitemap_id, ctx, true)
+  const versions = await db.get(`sitemap_versions?select=id,name,type,sort_order,period_start,period_end&sitemap_id=${eq(v.sitemap_id)}`, ctx.token)
+  const sitemap = { pages: all.map(p => ({ ...p, keywords: p.sitemap_keywords || [] })), versions }
+  return { sitemap, version: versions.find(x => x.id === v.id) || v }
+}
+
+async function flaggedIn(versionId, ctx) {
+  const rows = await db.get(`sitemap_version_keyword_positions?select=keyword_id&version_id=${eq(versionId)}&is_priority=is.true&limit=5000`, ctx.token)
+  return new Set(rows.map(r => r.keyword_id))
+}
+
+/** The list a review starts with: the previous review's, or the primary keyword of every priority page and every page under a priority hub. */
+async function defaultPriority(v, ctx, pages) {
+  const { sitemap, version } = await reviewSetting(v, ctx, pages)
+  const prev = previousReview(sitemap, version)
+  if (prev) prev.keywordPositions = Object.fromEntries([...await flaggedIn(prev.id, ctx)].map(id => [id, { keyword_id: id, is_priority: true }]))
+  return defaultPriorityKeywordIds(sitemap, version)
+}
+
 // ─── Import maths ────────────────────────────────────────────
 
 const round1 = n => (n == null ? null : Math.round(n * 10) / 10)
@@ -208,12 +234,13 @@ function combineMetrics(a, b) {
  * Work out an import without writing: what rows land, what doesn't match,
  * and what replace would clear. Pure, so the tests can run it.
  */
-export function planImport({ kind, rows, mode = 'replace', maxQueries = 10, pages, domain, existing }) {
+export function planImport({ kind, rows, mode = 'replace', maxQueries = 10, pages, domain, existing, priorityDefaults = [] }) {
   const pageById = new Map(pages.map(p => [p.id, p]))
   const sitemap = { pages: pages.map(p => ({ ...p, keywords: p.sitemap_keywords || [] })) }
   const unmatched = []
   let writes = []
   let matched = 0
+  let priorityPreview = null
 
   if (kind === 'gsc_pages' || kind === 'gsc_queries') {
     const ready = []
@@ -257,6 +284,41 @@ export function planImport({ kind, rows, mode = 'replace', maxQueries = 10, page
     matched = snap.stats.rankings.matched
     unmatched.push(...snap.unmatched.keywords.map(r => ({ keyword: r.keyword, position: r.position, reason: 'not on any page' })))
     writes = Object.values(snap.keywordPositions)
+
+    // This review's priority list: kept as it was, rows can tick or untick
+    // keywords (is_priority), and a review with no list gets the default
+    const idsByText = new Map()
+    for (const p of sitemap.pages) for (const k of p.keywords) {
+      const t = String(k.keyword).trim().toLowerCase()
+      if (!idsByText.has(t)) idsByText.set(t, [])
+      idsByText.get(t).push(k.id)
+    }
+    const had = new Set(existing.filter(e => e.is_priority).map(e => e.keyword_id))
+    const list = new Set(had)
+    let explicit = false
+    for (const r of rows) {
+      if (r.is_priority === undefined) continue
+      explicit = true
+      for (const id of idsByText.get(r.keyword) || []) r.is_priority ? list.add(id) : list.delete(id)
+    }
+    if (!list.size && !explicit) for (const id of priorityDefaults) list.add(id)
+    writes = writes.map(w => ({ ...w, is_priority: list.has(w.keyword_id) }))
+    // A priority keyword the file doesn't rank shows as not ranking (replace), or keeps its position (add)
+    const written = new Set(writes.map(w => w.keyword_id))
+    const old = new Map(existing.map(e => [e.keyword_id, e]))
+    for (const id of new Set([...list, ...had])) {
+      if (written.has(id)) continue
+      const e = old.get(id)
+      if (!list.has(id) && !e) continue
+      writes.push({ keyword_id: id, position: mode === 'add' && e ? e.position : null, ranking_url: mode === 'add' && e ? e.ranking_url : null, is_priority: list.has(id) })
+    }
+    const name = id => sitemap.pages.flatMap(p => p.keywords).find(k => k.id === id)?.keyword
+    priorityPreview = {
+      priority_keywords: list.size,
+      ...(had.size ? {} : { priority_list: list.size ? 'This review had no priority keywords, so it starts with ' + (explicit ? 'the ones ticked in these rows.' : 'the default list (the last review\'s, or the primary keyword of each priority page).') : 'No priority keywords: none ticked in the rows and no priority pages for the default.' }),
+      ...([...list].some(id => !had.has(id)) && had.size ? { priority_added: [...list].filter(id => !had.has(id)).map(name) } : {}),
+      ...([...had].some(id => !list.has(id)) ? { priority_dropped: [...had].filter(id => !list.has(id)).map(name) } : {}),
+    }
   }
 
   // Replace clears this kind's rows that the new ones don't overwrite
@@ -291,6 +353,7 @@ export function planImport({ kind, rows, mode = 'replace', maxQueries = 10, page
       unmatched: unmatched.length,
       rows_to_write: writes.length,
       ...top,
+      ...(priorityPreview || {}),
       unmatched_rows: unmatched,
       replace: mode === 'replace'
         ? (existing.length ? `Clears this review's ${existing.length} existing ${KIND_WORDS[kind]} first (and their upload record). Nothing else: other kinds, other reviews and the plan stay as they are.` : `Nothing to clear: this review has no ${KIND_WORDS[kind]} yet.`)
@@ -326,7 +389,7 @@ export const SITEMAP_ACTIONS = {
   },
 
   add_sitemap_review: {
-    describe: 'Add a review version to a sitemap, for a period\'s Search Console and ranking numbers. target: the client\'s name. period_start and period_end are the first day of the first and last month (Oct to Dec 2026 is 2026-10-01 to 2026-12-01). name defaults to the period, like "Oct – Dec 2026". Refuses if a review already covers that period.',
+    describe: 'Add a review version to a sitemap, for a period\'s Search Console and ranking numbers. target: the client\'s name. period_start and period_end are the first day of the first and last month (Oct to Dec 2026 is 2026-10-01 to 2026-12-01). name defaults to the period, like "Oct – Dec 2026". It starts with the last review\'s priority keywords (or the default list). Refuses if a review already covers that period.',
     fields: { name: text(120), period_start: month, period_end: month },
     required: ['period_start', 'period_end'],
     async load(target, fields, ctx) {
@@ -337,17 +400,26 @@ export const SITEMAP_ACTIONS = {
       if (same) throw new Error(`${c.name} already has a review for that period: "${same.name}" (id ${same.id}). Load the numbers into that one with import_sitemap_review_data.`)
       const sort = versions.length ? Math.max(...versions.map(v => Number(v.sort_order) || 0)) + 1 : 0
       const name = fields.name || periodLabel(fields.period_start, fields.period_end)
+      const row = { sitemap_id: map.id, type: 'review', ...fields, name, sort_order: sort }
       return {
-        table: 'sitemap_versions', op: 'insert',
-        row: { sitemap_id: map.id, type: 'review', ...fields, name, sort_order: sort },
+        table: 'sitemap_versions', op: 'insert', row,
         where: `New review "${name}" on ${c.name}'s sitemap`,
         link,
+        preview: { priority_keywords: "Starts with the last review's priority keywords, or the primary keyword of each priority page if there's no earlier list." },
+        async run() {
+          const saved = (await db.insert('sitemap_versions', row, ctx.token))[0]
+          if (!saved) return null
+          // The review starts with its priority keyword list, so Results has something to report on
+          const ids = await defaultPriority({ id: saved.id, sitemap_id: map.id, type: 'review' }, ctx)
+          if (ids.length) await insertAll('sitemap_version_keyword_positions', ids.map(id => ({ version_id: saved.id, keyword_id: id, is_priority: true })), ctx, 'version_id,keyword_id')
+          return { id: saved.id, priority_keywords: ids.length }
+        },
       }
     },
   },
 
   import_sitemap_review_data: {
-    describe: `Load Search Console or rank tracker numbers into a review. target: the review version id. kind: gsc_pages (rows {url, clicks, impressions, position}), gsc_queries (rows {url, query, clicks, impressions, position}) or rankings (rows {keyword, position, ranking_url}). rows: a list of those, or CSV text with a header row; up to ${MAX_ROWS} a call (send the rest in a second call with mode add). source: a short label of where the numbers came from, like "Ahrefs GSC, 1 Oct to 19 Dec 2026". mode: replace (default; clears only this review's rows of this kind first) or add. max_queries_per_page: queries kept per page, top by clicks (default 10). URLs match pages by path, rankings match the sitemap's keywords by text; anything that doesn't match is listed, never created.`,
+    describe: `Load Search Console or rank tracker numbers into a review. target: the review version id. kind: gsc_pages (rows {url, clicks, impressions, position}), gsc_queries (rows {url, query, clicks, impressions, position}) or rankings (rows {keyword, position, ranking_url, is_priority}; is_priority is optional and ticks or unticks the keyword on this review's priority list. Left out, the review keeps its list, or starts with the default: the last review's list, else the primary keyword of each priority page and every page under a priority hub). rows: a list of those, or CSV text with a header row; up to ${MAX_ROWS} a call (send the rest in a second call with mode add). source: a short label of where the numbers came from, like "Ahrefs GSC, 1 Oct to 19 Dec 2026". mode: replace (default; clears only this review's rows of this kind first) or add. max_queries_per_page: queries kept per page, top by clicks (default 10). URLs match pages by path, rankings match the sitemap's keywords by text; anything that doesn't match is listed, never created.`,
     fields: { kind: oneOf(KINDS), source: text(300), rows: v => v, mode: oneOf(['replace', 'add']), max_queries_per_page: whole(1, 100) },
     required: ['kind', 'source', 'rows'],
     clean(fields) {
@@ -358,10 +430,11 @@ export const SITEMAP_ACTIONS = {
       const { kind, mode } = fields
       const table = KIND_TABLE[kind]
       const pages = await pagesOf(v.sitemap_id, ctx, kind !== 'gsc_pages')
-      const select = { gsc_pages: 'id,page_id,clicks,impressions,position', gsc_queries: 'id,page_id,query,clicks,impressions,position,sort_order', rankings: 'id,keyword_id,position,ranking_url' }[kind]
+      const select = { gsc_pages: 'id,page_id,clicks,impressions,position', gsc_queries: 'id,page_id,query,clicks,impressions,position,sort_order', rankings: 'id,keyword_id,position,ranking_url,is_priority' }[kind]
       const existing = await versionRows(table, v.id, select, ctx)
       const uploads = await db.get(`sitemap_version_uploads?select=id&version_id=${eq(v.id)}&kind=${eq(kind)}`, ctx.token)
-      const plan = planImport({ kind, rows: fields.rows, mode, maxQueries: fields.max_queries_per_page || 10, pages, domain: v.sitemaps.domain, existing })
+      const priorityDefaults = kind === 'rankings' && !existing.some(e => e.is_priority) ? await defaultPriority(v, ctx, pages) : []
+      const plan = planImport({ kind, rows: fields.rows, mode, maxQueries: fields.max_queries_per_page || 10, pages, domain: v.sitemaps.domain, existing, priorityDefaults })
       const where = `${KIND_WORDS[kind][0].toUpperCase()}${KIND_WORDS[kind].slice(1)} for the "${v.name}" review`
       const note = !v.sitemaps.domain && (kind !== 'rankings') ? ['This sitemap has no domain set, so URLs only match by path. Set it with edit_sitemap if most rows come back unmatched.'] : []
       return {
@@ -383,6 +456,64 @@ export const SITEMAP_ACTIONS = {
             row_count: fields.rows.length, matched_count: plan.preview.matched, unmatched: plan.unmatched,
           }, ctx.token))[0]
           return { id: upload?.id, written: rows.length, cleared: plan.clears.length, unmatched: plan.unmatched.length }
+        },
+      }
+    },
+  },
+
+  set_review_priority_keywords: {
+    describe: 'Set the priority keywords for a review: the list Results reports that period\'s ranking on, and counts how they moved since the review before. target: the review version id. keywords: the whole list, as keyword ids or keyword text (get_sitemap with include keywords). carry_forward: true gives every later review the same list too. The preview shows who is added and dropped on each review.',
+    fields: {
+      keywords: v => {
+        if (!Array.isArray(v)) throw new Error('should be a list of keyword ids or keyword text')
+        if (v.length > 500) throw new Error('is too long (500 keywords at most)')
+        return v.map(k => String(k ?? '').trim()).filter(Boolean)
+      },
+      carry_forward: bool,
+    },
+    required: ['keywords'],
+    async load(target, fields, ctx) {
+      const v = await versionOf(target, ctx)
+      const pages = await pagesOf(v.sitemap_id, ctx, true)
+      const all = pages.flatMap(p => (p.sitemap_keywords || []).map(k => ({ ...k, page: p })))
+      const byId = new Map(all.map(k => [k.id, k]))
+      const ids = new Set()
+      const missing = []
+      const notes = []
+      for (const ref of fields.keywords) {
+        if (UUID.test(ref)) { byId.has(ref) ? ids.add(ref) : missing.push(ref); continue }
+        const hits = all.filter(k => k.keyword.trim().toLowerCase() === ref.toLowerCase())
+        if (!hits.length) { missing.push(ref); continue }
+        if (hits.length > 1) notes.push(`"${ref}" is on ${hits.length} pages (${hits.map(h => h.page.url).join(', ')}); all of them go on the list. Use keyword ids to pick one.`)
+        for (const h of hits) ids.add(h.id)
+      }
+      if (missing.length) throw new Error(`These aren't keywords on this sitemap: ${missing.join(', ')}. get_sitemap with include keywords lists them.`)
+      const { sitemap, version } = await reviewSetting(v, ctx, pages)
+      const reviews = sortedVersions(sitemap).filter(x => x.type === 'review')
+      const at = reviews.findIndex(x => x.id === version.id)
+      const targets = fields.carry_forward ? reviews.slice(at) : [reviews[at]]
+      const name = id => byId.get(id)?.keyword || id
+      const plans = []
+      for (const t of targets) {
+        const had = await flaggedIn(t.id, ctx)
+        plans.push({ t, had, add: [...ids].filter(id => !had.has(id)), drop: [...had].filter(id => !ids.has(id)) })
+      }
+      return {
+        table: 'sitemap_version_keyword_positions',
+        where: `Priority keywords for the "${v.name}" review${targets.length > 1 ? ` and the ${targets.length - 1} after it` : ''}`,
+        link: await sitemapLink(v.sitemaps.client_id, ctx),
+        state: plans.map(p => `${p.t.id}:${[...p.had].sort().join(',')}`),
+        preview: {
+          priority_keywords: ids.size,
+          reviews: plans.map(p => ({ review: p.t.name, ...(p.add.length ? { added: p.add.map(name) } : {}), ...(p.drop.length ? { dropped: p.drop.map(name) } : {}), ...(!p.add.length && !p.drop.length ? { unchanged: true } : {}) })),
+          ...(notes.length ? { notes } : {}),
+        },
+        async run() {
+          for (const p of plans) {
+            if (p.add.length) await insertAll('sitemap_version_keyword_positions', p.add.map(id => ({ version_id: p.t.id, keyword_id: id, is_priority: true })), ctx, 'version_id,keyword_id')
+            for (let i = 0; i < p.drop.length; i += 150) await db.patch(`sitemap_version_keyword_positions?version_id=${eq(p.t.id)}&keyword_id=${inList(p.drop.slice(i, i + 150))}`, { is_priority: false }, ctx.token)
+          }
+          return { id: v.id, reviews: plans.length, priority_keywords: ids.size }
         },
       }
     },

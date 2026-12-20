@@ -478,7 +478,10 @@ function sitemapRows() {
       let impressions = 0
       let weighted = 0
       const pageQueries = []
-      for (const [keyword, volume, start, end] of o.kws || []) {
+      // Priority keywords for each review: the primary keyword of every
+      // priority page and every page under one (the default list)
+      const priorityPage = PAGES.some(([hub, , , , ho]) => ho.priority && url.startsWith(hub))
+      for (const [ki, [keyword, volume, start, end]] of (o.kws || []).entries()) {
         const pos = keywordPosition(keyword, start, end, o.from, r)
         const kwClicks = Math.round(volume * 3 * ctr(pos))
         const kwImpressions = Math.round(volume * 3 * shown(pos))
@@ -492,6 +495,7 @@ function sitemapRows() {
           keyword_id: exampleId(`keyword:${url}:${keyword}`),
           position: pos,
           ranking_url: `${SITE}${url}`,
+          is_priority: priorityPage && ki === 0,
         })
         if (kwClicks > 0) pageQueries.push({ query: keyword, clicks: kwClicks, impressions: kwImpressions, position: round1(pos + 0.4) })
       }

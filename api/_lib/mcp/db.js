@@ -22,6 +22,8 @@ export const db = {
   insert: (table, row, token) => call('POST', table, token, row, 'return=representation'),
   update: (table, id, fields, token, key = 'id') => call('PATCH', `${table}?${key}=eq.${encodeURIComponent(id)}`, token, fields, 'return=representation'),
   upsert: (table, row, token, onConflict) => call('POST', onConflict ? `${table}?on_conflict=${onConflict}` : table, token, row, 'resolution=merge-duplicates,return=representation'),
+  /** Update every row a filter path matches, e.g. `table?version_id=eq.…&keyword_id=in.(…)`. */
+  patch: (path, fields, token) => call('PATCH', path, token, fields, 'return=minimal'),
   /** Delete by a filter path, e.g. `table?id=in.(…)`. Only the sitemap imports' replace uses it. */
   delete: (path, token) => call('DELETE', path, token, undefined, 'return=minimal'),
 }

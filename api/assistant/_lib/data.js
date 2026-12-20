@@ -41,7 +41,7 @@ export const TABLES = {
   sitemap_page_copy: { feature: 'sitemap', cols: 'page_id, section_id, body, updated_at', note: 'Copywriting per page section.' },
   sitemap_versions: { feature: 'sitemap', cols: 'id, sitemap_id, name, type (planning | review), period_start, period_end', note: 'Planning version plus review versions (Search Console data per period).' },
   sitemap_version_page_metrics: { feature: 'sitemap', cols: 'version_id, page_id, clicks, impressions, position', note: 'Search Console numbers per page per review.' },
-  sitemap_version_keyword_positions: { feature: 'sitemap', cols: 'version_id, keyword_id, position, ranking_url', note: 'Rank tracking per keyword per review.' },
+  sitemap_version_keyword_positions: { feature: 'sitemap', cols: 'version_id, keyword_id, position, ranking_url, is_priority', note: 'Rank tracking per keyword per review. is_priority marks that review\'s priority keywords, the list Results reports the ranking on.' },
   sitemap_version_queries: { feature: 'sitemap', cols: 'version_id, page_id, query, clicks, impressions, position', note: 'Search Console queries per page per review.' },
 
   blueprints: { feature: 'blueprint', cols: 'id, client_id, goal, summary, updated_at', note: 'One strategy board per client.' },

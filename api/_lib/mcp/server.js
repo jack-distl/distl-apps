@@ -21,6 +21,7 @@ How the app hangs together:
 Sitemap reviews:
 - A review is a version of the sitemap holding one period's Search Console and ranking numbers. Reviews run in whole quarters by default (the sitemap's review cadence): period_start and period_end are the first day of the first and last month, so Oct to Dec 2026 is 2026-10-01 to 2026-12-01, named like "Oct – Dec 2026" (an en dash, the months, the year).
 - To load a review: get_sitemap for the ids and domain; edit_sitemap to set the domain if it's missing (URLs match pages by path, so the domain has to come off); add_sitemap_review if the period has no review yet; then import_sitemap_review_data once per kind (gsc_pages, gsc_queries, rankings). Over 1,000 rows, send the first lot with mode replace and the rest with mode add.
+- Each review has its own priority keywords: the list Results reports that period's ranking on (the average position and how many improved, held and dropped since the review before). A new list starts as the last review's, or the primary keyword of every priority page and page under a priority hub. Change it with set_review_priority_keywords (carry_forward to give later reviews the same list), or tick keywords with is_priority on rankings rows. Results never reports the site's average ranking, only the priority list, and says so.
 - You fetch the numbers (Ahrefs, Search Console) and pass the rows in. Show the person the preview (matched, unmatched, what replace clears) before applying. Nothing unmatched is created: new pages and keywords are added in the app, or keywords with add_sitemap_keywords.
 
 House rules:
@@ -103,7 +104,7 @@ export function buildServer(ctx) {
   if (access.can('sitemap')) {
     add('get_sitemap', {
       title: 'Sitemap',
-      description: "A client's sitemap with ids for changes: sitemap_id, domain and review cadence, every page (id, url, status, primary keyword) and the versions (id, type, period). include keywords adds each page's keywords with ids; include versions adds row counts per review (page numbers, queries, keyword positions). url_prefix keeps the answer small on a big sitemap.",
+      description: "A client's sitemap with ids for changes: sitemap_id, domain and review cadence, every page (id, url, status, primary keyword) and the versions (id, type, period; each review with its priority_keyword_ids). include keywords adds each page's keywords with ids; include versions adds row counts per review (page numbers, queries, keyword positions). url_prefix keeps the answer small on a big sitemap.",
       inputSchema: {
         client: clientArg,
         include: z.array(z.enum(['keywords', 'versions'])).optional().describe('Extra detail: keywords, versions'),

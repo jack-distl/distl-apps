@@ -186,8 +186,12 @@ export async function getSitemap({ client, include = [], url_prefix }, ctx) {
     if (rows.length < 1000) break
   }
   const n = v => v?.[0]?.count ?? 0
+  // Each review's own priority keyword list (what Results reports on)
+  const reviewIds = map.sitemap_versions.filter(v => v.type === 'review').map(v => v.id)
+  const flagged = reviewIds.length ? await db.get(`sitemap_version_keyword_positions?select=version_id,keyword_id&version_id=in.(${reviewIds.map(encodeURIComponent).join(',')})&is_priority=is.true&limit=10000`, ctx.token) : []
   const versions = [...map.sitemap_versions].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)).map(v => ({
     id: v.id, name: v.name, type: v.type, period_start: v.period_start, period_end: v.period_end,
+    ...(v.type === 'review' ? { priority_keyword_ids: flagged.filter(f => f.version_id === v.id).map(f => f.keyword_id) } : {}),
     ...(want.has('versions') ? { rows: { page_metrics: n(v.sitemap_version_page_metrics), queries: n(v.sitemap_version_queries), keyword_positions: n(v.sitemap_version_keyword_positions) } } : {}),
   }))
   return {
@@ -205,7 +209,7 @@ export async function getSitemap({ client, include = [], url_prefix }, ctx) {
         }
       }),
     },
-    note: 'For Search Console numbers per page or query, use query on sitemap_version_page_metrics or sitemap_version_queries with a version id. Pass include ["keywords"] for keyword ids, ["versions"] for row counts per review, and url_prefix to look at one section of a big sitemap.',
+    note: 'For Search Console numbers per page or query, use query on sitemap_version_page_metrics or sitemap_version_queries with a version id. Each review lists its priority_keyword_ids (the keywords Results reports that period\'s ranking on; change them with set_review_priority_keywords). Pass include ["keywords"] for keyword ids, ["versions"] for row counts per review, and url_prefix to look at one section of a big sitemap.',
     link,
   }
 }
