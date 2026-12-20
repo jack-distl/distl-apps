@@ -157,7 +157,7 @@ export function DetailSheet({ onClose, backLabel, title, actions, nav, children,
             </div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <div className={cn('mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8', className)}>
+            <div className={cn('mx-auto max-w-[96rem] px-4 py-6 sm:px-6 sm:py-8', className)}>
               {children}
             </div>
           </div>

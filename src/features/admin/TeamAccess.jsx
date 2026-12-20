@@ -138,7 +138,7 @@ export default function TeamAccess() {
   if (loading) return <div className="py-16 flex justify-center"><LoadingSpinner size="lg" /></div>
 
   return (
-    <div className="max-w-6xl">
+    <div className="max-w-[96rem]">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-charcoal flex items-center gap-2">
           <ShieldCheck className="w-6 h-6 text-coral" /> Team access

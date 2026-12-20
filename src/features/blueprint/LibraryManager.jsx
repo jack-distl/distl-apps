@@ -35,7 +35,7 @@ export default function LibraryManager() {
   const [tab, setTab] = useState('elements')
 
   return (
-    <div className="max-w-5xl">
+    <div className="max-w-[85rem]">
       <Link to="/clients" className="inline-flex items-center gap-1.5 text-sm text-ink-soft transition-colors hover:text-ink mb-4"><ArrowLeft size={16} /> Back to clients</Link>
       <div className="flex items-start justify-between gap-4 mb-2">
         <div>
