@@ -77,7 +77,7 @@ Building Australia's most unstoppable brands through the framework: **Differenti
 
 ### Typography
 
-- **Headings:** Clean sans-serif (Inter), often italicised for emphasis
+- **Font:** Poppins throughout, as in the client proposals (the Proposal Design System). Hierarchy comes from weight: big headings and headline numbers in ExtraLight (`font-extralight tracking-tight`), labels in Medium, body Regular
 - **Body:** System sans-serif stack
 - **Style:** Minimal, elegant, generous whitespace
 
@@ -92,7 +92,11 @@ Building Australia's most unstoppable brands through the framework: **Differenti
 
 ### Layout rule: overview first, detail on a click
 
-Every screen opens with the high-level picture and its detail closed: a panel shows a short summary (a few numbers, a bar, a line of names) and opens on a click, never remembered, so each visit starts closed (`components/Fold.jsx`). Whatever is shown is edited right where it is (`components/Inline.jsx`), not in an edit window or drawer. Internal views look like their client views, with the internal workings added. No capitals-lock labels: sentence case everywhere.
+Every screen opens with the high-level picture and its detail closed: a panel shows a short summary (a few numbers, a bar, a line of names) and opens on a click, never remembered, so each visit starts closed (`components/Fold.jsx`). Whatever is shown is edited right where it is (`components/Inline.jsx`), not in an edit window or drawer. Internal views look like their client views, with the internal workings added. No capitals-lock labels and no eyebrow over a heading: sentence case everywhere.
+
+### Proposal look
+
+Screens borrow the proposals' visual language so they don't read as plain text: one ExtraLight heading per panel, big rounded panels (`rounded-[2rem]`, tint cards `rounded-[1.75rem] bg-sage`), the focal number on an ink panel (the plan's hours), numbered things as light pink or coral numerals (01, 02), short coral dashes as bullet markers, hairline rules, no shadows. Tier tables draw as the proposals' tier cards (`components/Markdown.jsx`).
 
 ### Tone of Voice
 
@@ -176,7 +180,7 @@ Formerly the OKR Planner. **Kept in step with the WordPress build** (`DistlDev/d
 - Convert monthly retainer to hours ($180/hr); a period can override the client's retainer and reset back to it
 - Allocate hours across objectives and tasks; the summary line says what is left to plan, "Show workings" opens the retainer, buffers (ad hoc 10%, account management, offsite) and the AM / SEO split
 - Periods as pills (oldest to newest), sticky with the header above them: on every client screen the date pills are the floor of the sticky band. There is no per-period Shared with client switch; Client view shows every period (`is_published` is left in the tables, unused). A new period defaults to the three months after the latest; it can start blank or as a copy, and pull objectives from Future tasks. Deleting asks first. `?period=<id>` opens one (the client Overview links in this way)
-- Objectives: Working on it / Parked (with the reason the client sees), drag to reorder, a More menu (add a blank task, duplicate, save as a template, move to future tasks, delete), an add tile at the end of the grid
+- Objectives: Working on it / Parked (with the reason the client sees), Expand all / Collapse all on the right of the Objectives heading, drag to reorder, a More menu (add a blank task, duplicate, save as a template, move to future tasks, delete), an add tile at the end of the grid
 - Tasks: drag to reorder, internal notes behind a Note button
 - **Future tasks** tab: everything we might do for the client, grouped by template category. Search, collapse, drag between categories (which changes the category), pull into a period (moved, or kept as well), and send an objective back from a period with undo (`okr_future_objectives`, `okr_future_key_results`)
 - Objective templates for common SEO work (`/okr/templates`, in the sidebar); Add objective filters them by type with pills
@@ -237,6 +241,16 @@ Beta features `assistant`, `sprinkles` and `karts` (Team access). All hidden in 
 - **Pip** (`AssistantDock.jsx`, `Penguin.jsx`): a little penguin in a space suit, bottom right; click him to ask anything about the platform. He answers from live data and links or jumps straight to the page. Two brains: **his own scripts** (`lib/assistant/scripts.js`, tested by `pnpm test:assistant`) that match the question to a client, service and page and answer retainers, who's on a service, SEO hours over or left (same maths as the SEO plan's summary line), the period running now, the latest Search Console review, the Blueprint, process pages, client counts and jumps, then a fuzzy search; and **Claude** (`api/assistant/chat.js`, model `claude-opus-5-5`) once `ANTHROPIC_API_KEY` is set on Vercel, which reads the database through the person's own session and only the tables their switches open (`api/assistant/_lib/data.js`). With no key the API answers 503 `no_key` and the scripts take over. Both keep the Example client out unless it's switched on.
 - **Sprinkles** (`Sprinkles.jsx`): every click throws sprinkles that pool into mounds at the bottom of the screen until a reload. Pip offers them about a minute in (pulls an ice cream from behind his back), once a session, and about ten clicks in says to refresh to tidy them up. The ice cream cone switch only shows when Pip is switched off; otherwise they're turned on and off from Pip's offer or the line under his chat box.
 - **Bumper karts** (`KartMode.jsx`): opens on a rules card with chequered flags and a big Ok, I'm ready button, then a 3, 2, 1, Go countdown with beeps. You drive a glowing hover kart (hover pods, swept fins, twin thrusters; an original design) with the arrow keys and Pip jumps out of the corner into his own kart to hunt you, firing rockets that get more accurate every five seconds (aim level 1 to 10: leads you more, wobbles less, fires faster). Space fires yours back; a hit spins a kart round once, then it blinks and can't be hit for a second, and counts on the scoreboard. Your kart ploughs boxes out of the way and your rockets blast them; Pip's kart and rockets glide over everything. Boxes only get CSS transforms (nothing is clicked or saved); Esc or the X stops it and everything slides back. The controls show as key caps in the bar along the top and on the rules card. Pip's process answers end with a link to the process page. Pip offers it about two minutes in, in his driving helmet. Both also sit under the chat box as "I can also: Add sprinkles, Play bumper karts". The dock tucks away to a tab (remembered per browser).
+
+### Claude connector (`api/mcp.js`, `api/_lib/mcp/`)
+
+Beta feature `claude_connector`. The app as a remote MCP server, so the team can use it from Claude (claude.ai, desktop, mobile, Claude Code). Added once in Claude under Organization settings, Connectors, Add, Custom, with the URL `https://<app>/api/mcp`, Sign in now, Register automatically. Each person then connects with their app login.
+
+- **Sign-in:** Supabase Auth's OAuth 2.1 server (Authentication, OAuth Server: on, authorization path `/oauth/consent`, dynamic client registration on). `api/oauth-protected-resource.js` (served at `/.well-known/oauth-protected-resource`, vercel.json rewrites) points Claude at it; the consent page is `components/OAuthConsent.jsx`, outside the main layout. The token Claude gets is the person's own Supabase session, so every call runs as them and RLS applies
+- **Access follows Team view:** the person's own switches, else Everyone, admins everything (`loadAccess` from Pip's `api/assistant/_lib/data.js`). Tools only register for switches that are on; the server checks switches itself because most tables only check signed in. Example client out unless switched on
+- **Tools:** reads (`find_clients`, `get_client`, `get_seo_plan`, `get_future_tasks`, `get_blueprint`, `get_plan`, `get_sitemap`, `get_process`, `query`), then `propose_change` (saves nothing, returns before and after plus a change code signed with `MCP_CHANGE_SECRET`, else the service key, for two hours) and `apply_change` (only that person's codes, refuses if the fields moved since). Add and edit only: SEO objectives, tasks and period goal, Future tasks, Blueprint goal, items and team notes (status changes go in the journey log), plan goal, strategy, summary and items, and process sections for admins. No deletes, retainers, dates, media budgets, new clients or Monday push
+- **Know-how:** the server's `INSTRUCTIONS` (`api/_lib/mcp/server.js`) teach Claude how the app hangs together, the house rules on hours and wording, and workshop-first: read, talk it through, propose, wait for a yes, apply, link. No separate skill. Keep them in step when the app changes
+- Every save is logged in `assistant_changes` (migration 030) with the values it replaced. `pnpm test:mcp`
 
 ### Future App Ideas
 
@@ -347,6 +361,8 @@ wp_archive (table_name, rows jsonb)   -- every WordPress table as exported on th
 /processes            # Retainers and processes (/processes/:key for one page)
 /settings             # Settings: lists and wording
 /admin/access         # Team access: who sees which features (admins only)
+/oauth/consent        # Allow Claude (or another app) to connect as you
+/api/mcp              # The Claude connector (MCP server)
 ```
 
 `:client` is the client's name as a slug (`/okr/amped-digital`), the same as the WordPress build; an id still resolves, so old links keep working (`lib/clientRoutes.js`, `hooks/useClientRoute.js`).

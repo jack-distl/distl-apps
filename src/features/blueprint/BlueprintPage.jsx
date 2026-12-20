@@ -105,11 +105,11 @@ export default function BlueprintPage({ backTo = '/' }) {
     )
   }
   if (clientsLoading || !client || bp.loading) {
-    return <div className="max-w-7xl mx-auto flex items-center justify-center py-20 text-ink-soft"><Loader2 size={22} className="animate-spin text-pink mr-2" /> Loading the Blueprint…</div>
+    return <div className="max-w-[106rem] mx-auto flex items-center justify-center py-20 text-ink-soft"><Loader2 size={22} className="animate-spin text-pink mr-2" /> Loading the Blueprint…</div>
   }
   if (bp.error) {
     return (
-      <div className="max-w-7xl mx-auto text-center py-20">
+      <div className="max-w-[106rem] mx-auto text-center py-20">
         <p className="text-red-600 mb-4">{bp.error}</p>
         <button onClick={bp.refetch} className="text-pink font-medium">Try again</button>
       </div>
@@ -121,7 +121,7 @@ export default function BlueprintPage({ backTo = '/' }) {
   const history = bp.log.filter(l => l.kind !== 'note')
 
   return (
-    <div className={isClientView ? '' : 'max-w-[110rem] mx-auto'}>
+    <div className={isClientView ? '' : 'max-w-[146rem] mx-auto'}>
       {(bp.saveError || bp.unsavedLog > 0) && (
         <div className="mb-4 bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex items-center gap-2 print:hidden">
           <AlertTriangle size={16} className="text-red-600 shrink-0" />

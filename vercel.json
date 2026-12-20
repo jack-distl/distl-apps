@@ -6,6 +6,14 @@
   "framework": "vite",
   "rewrites": [
     {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "/api/oauth-protected-resource"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/:path*",
+      "destination": "/api/oauth-protected-resource"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
@@ -39,6 +47,9 @@
   ],
   "functions": {
     "api/assistant/chat.js": {
+      "maxDuration": 60
+    },
+    "api/mcp.js": {
       "maxDuration": 60
     }
   }

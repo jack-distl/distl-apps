@@ -195,14 +195,14 @@ export default function ServicePlanner({ appId }) {
   }
   if (loading || !client) {
     return (
-      <div className="max-w-7xl mx-auto flex items-center justify-center py-20 text-ink-soft">
+      <div className="max-w-[106rem] mx-auto flex items-center justify-center py-20 text-ink-soft">
         <Loader2 size={22} className="animate-spin text-pink mr-2" /> Loading {service.label} plans…
       </div>
     )
   }
   if (error) {
     return (
-      <div className="max-w-7xl mx-auto text-center py-20">
+      <div className="max-w-[106rem] mx-auto text-center py-20">
         <p className="text-red-700 mb-4">{error}</p>
         <button onClick={refetch} className="text-pink font-medium hover:text-pink-dark">Try again</button>
       </div>
@@ -213,7 +213,7 @@ export default function ServicePlanner({ appId }) {
   const clientPlan = isClientView ? (visiblePlans.find(p => p.id === clientPlanId) || visiblePlans.find(p => p.id === selectedId) || visiblePlans[0] || null) : null
 
   return (
-    <div className={isClientView ? '' : 'max-w-7xl mx-auto'}>
+    <div className={isClientView ? '' : 'max-w-[106rem] mx-auto'}>
       <ClientTabs client={client} />
 
       {saveError && (

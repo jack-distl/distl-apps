@@ -6,6 +6,7 @@ import {
   Trash2, Globe, FileText, Hash, CheckCircle, XCircle,
   AlertTriangle, Search, X, Loader2, Check, Circle, Pencil,
   BookmarkPlus, Upload, Link2, Flag, Undo2, MoreHorizontal, StickyNote,
+  ChevronsUpDown, ChevronsDownUp,
 } from 'lucide-react'
 import { UndoToast } from '../../components/UndoToast'
 import { ClientEditModal } from '../../components/ClientEditModal'
@@ -702,7 +703,7 @@ export default function OkrPlanner() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-[106rem] mx-auto">
         <div className="flex items-center gap-3 mb-6">
           <Link to={clientPath('clients', client)} className="text-ink-faint hover:text-ink-soft" aria-label={`Back to ${client.name}`}>
             <ArrowLeft size={20} />
@@ -721,7 +722,7 @@ export default function OkrPlanner() {
 
   if (error) {
     return (
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-[106rem] mx-auto">
         <div className="flex items-center gap-3 mb-6">
           <Link to={clientPath('clients', client)} className="text-ink-faint hover:text-ink-soft" aria-label={`Back to ${client.name}`}>
             <ArrowLeft size={20} />
@@ -744,7 +745,7 @@ export default function OkrPlanner() {
   // ─── Render ──────────────────────────────────────────────
 
   return (
-    <div className={isClientView ? '' : 'max-w-7xl mx-auto'}>
+    <div className={isClientView ? '' : 'max-w-[106rem] mx-auto'}>
 
       {/* Save Error Banner — sticky until dismissed or retried */}
       {saveError && (
@@ -1154,9 +1155,18 @@ export default function OkrPlanner() {
           {/* Objectives */}
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-base font-medium text-ink">Objectives</h2>
-            <div className="flex items-center gap-2">
-
-            </div>
+            {currentPeriod.objectives.length > 0 && (() => {
+              const allOpen = currentPeriod.objectives.every(o => openObjectives[o.id])
+              return (
+                <button
+                  type="button"
+                  onClick={() => setOpenObjectives(allOpen ? {} : Object.fromEntries(currentPeriod.objectives.map(o => [o.id, true])))}
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink-soft hover:text-ink"
+                >
+                  {allOpen ? <><ChevronsDownUp size={13} /> Collapse all</> : <><ChevronsUpDown size={13} /> Expand all</>}
+                </button>
+              )
+            })()}
           </div>
 
           {(

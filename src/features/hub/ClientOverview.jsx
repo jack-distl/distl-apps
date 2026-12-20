@@ -96,7 +96,7 @@ export default function ClientOverview() {
   const resultsHref = clientPath('clients', client, 'results')
 
   return (
-    <div className="w-full max-w-[1400px]">
+    <div className="w-full max-w-[1860px]">
       <ClientTabs client={client} />
 
       {/* Where they're at, and the current retainer */}

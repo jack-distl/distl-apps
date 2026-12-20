@@ -49,7 +49,7 @@ export default function ProcessesPage() {
   }
 
   return (
-    <div className="max-w-6xl">
+    <div className="max-w-[96rem]">
       <div className="mb-6 flex items-center gap-2 text-sm text-ink-soft">
         <BookOpen size={16} /> Retainers and processes
       </div>

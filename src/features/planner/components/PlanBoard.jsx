@@ -100,7 +100,7 @@ function MetricTile({ m, rollup, onUpdate }) {
         {m.isPrimary && <Star size={12} className="shrink-0 text-pink" fill="currentColor" />}
         <InlineText value={m.label} onChange={label => onUpdate({ label })} placeholder="Metric" className="text-sm text-ink-soft" />
       </div>
-      <div className="mt-1 text-3xl font-light text-ink">
+      <div className="mt-1 text-4xl font-extralight tracking-tight text-ink">
         <InlineNumber value={m.actual} onChange={actual => onUpdate({ actual })} {...affix} readOnly={!!rollup} ariaLabel={`${m.label} actual`} />
       </div>
       <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1 text-xs text-ink-faint">
@@ -286,7 +286,7 @@ function ItemCards({ kindConfig, plan, noun, presets, onChangeItems, onRemoveIte
   const groups = groupItems(items, kindConfig)
 
   const card = item => (
-    <SortableItem key={item.id} id={item.id} className={cn('group rounded-2xl border border-sage-line bg-white p-5', item.status === 'ended' && 'opacity-70')}>
+    <SortableItem key={item.id} id={item.id} className={cn('group rounded-[1.75rem] bg-sage p-6', item.status === 'ended' && 'opacity-70')}>
       {({ handle }) => (
         <ItemCard item={item} kindConfig={kindConfig} plan={plan} noun={noun} colour={colours[item.id]} presets={presets} handle={handle}
           onUpdate={patch => update(item.id, patch)} onRemove={() => onRemoveItem(item.id)} />
@@ -356,7 +356,7 @@ export function ResultsPanel({ service, plan, kindConfig, onChangeMetrics, onRem
       peek={
         <div className="space-y-6">
           {metrics.length > 0 ? (
-            <div className="grid grid-cols-1 divide-y divide-sage-line overflow-hidden rounded-2xl border border-sage-line sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+            <div className="grid grid-cols-1 divide-y divide-sage-line overflow-hidden rounded-[1.75rem] border border-sage-line sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
               {ordered.map(m => <MetricTile key={m.id} m={m} rollup={metricRollup(m, items)} onUpdate={patch => updateMetric(m.id, patch)} />)}
             </div>
           ) : (
@@ -429,11 +429,12 @@ export function NotesPanel({ service, log, onChange, onRemove }) {
       closeLabel="Hide notes"
       peek={
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {LOG_KINDS.map(kind => {
+          {LOG_KINDS.map((kind, k) => {
             const entries = notesFor(log, kind.id)
             return (
-              <div key={kind.id}>
-                <p className="text-sm font-medium text-ink">{kind.label} <span className="font-normal text-ink-faint">{entries.length || ''}</span></p>
+              <div key={kind.id} className="rounded-[1.75rem] bg-sage px-6 py-5">
+                <p className="text-2xl font-extralight tabular-nums text-pink">{String(k + 1).padStart(2, '0')}</p>
+                <p className="mt-1 text-sm font-medium text-ink">{kind.label}</p>
                 <p className="mt-1 line-clamp-2 text-sm text-ink-soft">{entries[entries.length - 1]?.body || <span className="text-ink-faint">{kind.prompt}</span>}</p>
               </div>
             )
@@ -445,7 +446,7 @@ export function NotesPanel({ service, log, onChange, onRemove }) {
         {LOG_KINDS.map(kind => {
           const entries = notesFor(log, kind.id)
           return (
-            <div key={kind.id} className="flex flex-col rounded-2xl bg-sage-light p-4 ring-1 ring-inset ring-sage-line">
+            <div key={kind.id} className="flex flex-col rounded-[1.75rem] bg-sage p-5">
               <p className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-ink">{kind.label}<Hint>{kind.prompt}</Hint></p>
               <div className="space-y-2">
                 {entries.map(e => {
