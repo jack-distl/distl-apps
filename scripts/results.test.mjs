@@ -65,7 +65,7 @@ let seo = r.buildSeoResults(sitemap, okr)
 check(seo.id === 'seo' && seo.kind === 'seo' && seo.periods.length === 2 && seo.periods.map(p => p.label).join('|') === 'Jan – Mar 2026|Apr – Jun 2026', 'each Sitemap review is a period, oldest first')
 const q2seo = seo.periods[1]
 check(q2seo.stats[0].label === 'Search clicks' && q2seo.stats[0].value === '230' && q2seo.stats[0].change.kind === 'up' && q2seo.stats[0].change.delta === 80, 'clicks with the change against the review before')
-check(q2seo.stats[2].label === 'Average Google ranking' && q2seo.stats[3].label === 'Pages improved' && q2seo.stats[3].value === 2, 'position and pages improved ride along')
+check(q2seo.stats[2].label === 'Priority keyword ranking' && q2seo.stats[2].sub === 'No priority keywords set' && q2seo.second === null && q2seo.priority.empty && q2seo.stats[3].label === 'Pages improved' && q2seo.stats[3].value === 2, 'position and pages improved ride along')
 check(q2seo.work.length === 1 && q2seo.work[0].text === 'Wills content' && q2seo.work[0].sub === '2 tasks' && q2seo.hours === 7 && q2seo.goal === 'Q2 goal', 'the SEO plan\'s delivered objectives are the work, with hours for the team')
 check(q2seo.pages.length === 2 && q2seo.pages[0].name === 'Wills' && q2seo.pages[0].isPriority && q2seo.pages[0].change.kind === 'up', 'the pages that moved, best first, flagged when priority')
 check(seo.periods[0].work.map(w => w.text).join() === 'Technical fixes', 'parked objectives are not work done')
@@ -77,6 +77,44 @@ check(seo.periods[0].work.length === 1 && seo.periods[1].work.length === 1, 'the
 seo = r.buildSeoResults(null, okr)
 check(seo.periods.length === 2 && seo.periods.every(p => !p.reviewed && p.stats.length === 0) && seo.latest.id === 'p2', 'with no Sitemap yet the SEO plan periods still tell the story, without numbers')
 check(r.buildSeoResults(null, []).periods.length === 0, 'nothing at all is empty')
+
+console.log('Priority keywords')
+{
+  const perf = await import('../src/lib/sitemap/perf.js')
+  // Twelve priority pages, one primary keyword each, plus a page nobody is working on
+  const kws = Array.from({ length: 13 }, (_, i) => ({ id: `pk${i}`, keyword: `keyword ${i}`, is_primary: true }))
+  const pages = kws.map((k, i) => ({ id: `pp${i}`, name: `Page ${i}`, url: `/page-${i}/`, sort_order: i, is_priority: i < 12, keywords: [k] }))
+  const pos = (base, shift = 0) => Object.fromEntries(kws.map((k, i) => [k.id, { keyword_id: k.id, position: base + i + (i < 8 ? -shift : i < 10 ? 0 : shift), is_priority: false }]))
+  const sm = { pages, versions: [
+    { id: 'r1', type: 'review', name: 'Jan – Mar 2026', period_start: '2026-01-01', period_end: '2026-03-01', sort_order: 1, keywordPositions: pos(10), pageMetrics: {} },
+    { id: 'r2', type: 'review', name: 'Apr – Jun 2026', period_start: '2026-04-01', period_end: '2026-06-01', sort_order: 2, keywordPositions: pos(10, 3), pageMetrics: {} },
+    { id: 'r3', type: 'review', name: 'Jul – Sep 2026', period_start: '2026-07-01', period_end: '2026-09-01', sort_order: 3, keywordPositions: pos(10, 4), pageMetrics: {} },
+  ] }
+  // The backfill: the default rule, oldest first
+  for (const v of perf.sortedVersions(sm)) for (const id of perf.defaultPriorityKeywordIds(sm, v)) v.keywordPositions[id].is_priority = true
+  check(perf.defaultPriorityKeywordIds(sm, sm.versions[0]).length === 12 && sm.versions.every(v => perf.priorityKeywordIds(v).size === 12), 'the default list is the primary keyword of the 12 priority pages, copied forward')
+  let res = r.buildSeoResults(sm, [])
+  const [q1, q2, q3] = res.periods
+  check(q1.priority.count === 12 && q1.priority.movement.startsWith('First review') && q1.priority.compared === 0, 'the first review shows positions only')
+  check(q2.priority.improved === 8 && q2.priority.held === 2 && q2.priority.dropped === 2 && q2.priority.compared === 12 && q2.priority.movement === '8 of 12 improved, average up 1.5 places', `movement since the last review: ${q2.priority.movement}`)
+  check(q2.second.label === "average ranking for the 12 priority keywords we're working on" && !/site/.test(q2.second.label), 'labelled as the priority list, never the site\'s average')
+  check(res.altSeries.length === 3 && res.altLowerIsBetter && res.altSeries[1].actual === Number(q2.priority.value), 'a second chart: average priority keyword ranking per period')
+  const q3before = JSON.stringify(q3.priority)
+
+  // Untick one keyword in Apr to Jun and tick the one nobody was watching
+  sm.versions[1].keywordPositions.pk11.is_priority = false
+  sm.versions[1].keywordPositions.pk12.is_priority = true
+  res = r.buildSeoResults(sm, [])
+  check(res.periods[1].priority.compared === 11 && res.periods[1].priority.newToList.map(k => k.keyword).join() === 'keyword 12' && res.periods[1].priority.newToList[0].position === 25, 'Apr to Jun: 11 movers plus 1 new to the list, with its position')
+  check(JSON.stringify(res.periods[0].priority) === JSON.stringify(q1.priority), 'Jan to Mar doesn\'t change')
+  check(res.periods[2].priority.count === 12 && res.periods[2].priority.newToList.map(k => k.keyword).join() === 'keyword 11', 'Jul to Sep keeps its own list; the keyword dropped in Apr to Jun counts as new to the list there')
+
+  // A keyword that drops out of the rankings is listed, not averaged
+  sm.versions[2].keywordPositions.pk0.position = null
+  const m = perf.priorityKeywordMovements(sm, sm.versions[2])
+  check(m.notRanking.map(k => k.keyword).join() === 'keyword 0' && m.compared === 10 && m.keywords.find(k => k.id === 'pk0').status === 'not_ranking' && m.avgPosition === Math.round(m.keywords.filter(k => k.position != null).reduce((a, k) => a + k.position, 0) / 11 * 10) / 10, 'not ranking is listed and stays out of the averages')
+  check(res.periods[1].stats[2].label === 'Priority keyword ranking' && res.periods[1].stats[2].change.kind === 'up', 'the ranking stat follows the priority list')
+}
 
 console.log('Everything')
 let all = r.buildClientResults({ sitemap, okrPeriods: okr, plansByService: { google_ads: [q3, q2], email: [] } })

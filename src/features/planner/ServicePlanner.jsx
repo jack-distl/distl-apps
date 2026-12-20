@@ -152,8 +152,13 @@ export default function ServicePlanner({ appId }) {
     let failure = null
     for (const file of files) {
       try {
-        const uploaded = await uploadPlanFile(current.id, file)
-        updatePlan(p => ({ attachments: [...(p.attachments || []), createAttachment(p, uploaded, file)] }))
+        const { uploaded, skipped } = await uploadPlanFile(current.id, file)
+        updatePlan(p => {
+          const list = [...(p.attachments || [])]
+          for (const u of uploaded) list.push(createAttachment({ ...p, attachments: list }, u, file))
+          return { attachments: list }
+        })
+        if (skipped) failure = failure || new Error(`Only the first ${uploaded.length} pages of ${file.name} were added`)
       } catch (err) {
         failure = failure || err
       }

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
-import { uploadAttachment, deleteAttachment } from '../lib/storage'
+import { uploadVisuals, deleteAttachment } from '../lib/storage'
 import { mockPlans } from '../lib/mockPlans'
 
 // ─── DB ↔ Frontend Conversion ─────────────────────────────────
@@ -125,7 +125,8 @@ async function persistPlan(clientId, plan) {
 }
 
 /** Upload an image or PDF for a plan. Throws with the reason when refused. */
-export const uploadPlanFile = (planId, file) => uploadAttachment(file, `plans/${planId}`)
+/** Upload one dropped file as small images: { uploaded: [...], skipped }. */
+export const uploadPlanFile = (planId, file) => uploadVisuals(file, `plans/${planId}`)
 
 /** Delete an uploaded file once nothing shows it any more. Quiet on failure. */
 export const deletePlanMedia = path => deleteAttachment(path)

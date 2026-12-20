@@ -2,6 +2,8 @@
 // Everything here is computed at render time from the version rows; change
 // values compare against the previous review version in sort order.
 
+import { buildHierarchy, visualParentOf } from './tree.js'
+
 export function positionBand(pos) {
   if (pos == null || !Number.isFinite(Number(pos))) return null
   const p = Number(pos)
@@ -253,4 +255,104 @@ export function keywordMovements(version, prev, pages) {
     }
   }
   return { improved, declined, held, ranked, compared }
+}
+
+// ─── Priority keywords ───────────────────────────────────────
+//
+// Each review keeps its own list of priority keywords: the flag on its
+// keyword position rows (sitemap_version_keyword_positions.is_priority,
+// migration 035). The list changes as the work does, so a period is judged
+// on the keywords we were watching that period, not today's list.
+
+/** The pages shown beneath a hub on the board, the hub included. */
+export function hubPages(sitemap, hub) {
+  const h = buildHierarchy(sitemap.pages || [])
+  const out = [hub]
+  const seen = new Set([hub.id])
+  ;(function walk(parent) {
+    for (const p of h.pages) {
+      if (seen.has(p.id) || visualParentOf(h, p) !== parent) continue
+      seen.add(p.id)
+      out.push(p)
+      walk(p)
+    }
+  })(hub)
+  return out
+}
+
+/** Every page flagged Priority, and every page under a priority hub. */
+export function priorityPageScope(sitemap) {
+  const pages = sitemap?.pages || []
+  const ids = new Set()
+  for (const hub of pages.filter(p => p.is_priority)) for (const p of hubPages(sitemap, hub)) ids.add(p.id)
+  return pages.filter(p => ids.has(p.id))
+}
+
+/** Keyword ids flagged priority on a review. */
+export function priorityKeywordIds(version) {
+  return new Set(Object.values(version?.keywordPositions || {}).filter(r => r.is_priority).map(r => r.keyword_id))
+}
+
+/**
+ * The list a review starts with: the previous review's list, or for the
+ * first review (or one after a review with no list) the primary keyword of
+ * every priority page and every page under a priority hub.
+ */
+export function defaultPriorityKeywordIds(sitemap, version) {
+  const known = new Set((sitemap?.pages || []).flatMap(p => (p.keywords || []).map(k => k.id)))
+  const prev = previousReview(sitemap, version)
+  const carried = [...priorityKeywordIds(prev)].filter(id => known.has(id))
+  if (carried.length) return carried
+  return priorityPageScope(sitemap).map(p => (p.keywords || []).find(k => k.is_primary)).filter(Boolean).map(k => k.id)
+}
+
+/**
+ * How a review's priority keywords moved since the review before.
+ *
+ * Each keyword on this review's list is one of:
+ *   moved         ranks in both reviews and was on the list last review: change = before minus now (positive is better)
+ *   new_to_list   wasn't on last review's list, so we weren't watching it then
+ *   new_ranking   ranks now, didn't last review
+ *   not_ranking   no position this review
+ *   first         the first review: positions only, nothing to compare with
+ * Only `moved` keywords count towards improved, held, dropped and the average change.
+ */
+export function priorityKeywordMovements(sitemap, version, prev = previousReview(sitemap, version)) {
+  const ids = priorityKeywordIds(version)
+  const prevIds = priorityKeywordIds(prev)
+  const keywords = []
+  for (const page of sitemap?.pages || []) {
+    for (const k of page.keywords || []) {
+      if (!ids.has(k.id)) continue
+      const position = keywordPosition(version, k.id)
+      const before = prev ? keywordPosition(prev, k.id) : null
+      let status
+      if (position == null) status = 'not_ranking'
+      else if (!prev) status = 'first'
+      else if (!prevIds.has(k.id)) status = 'new_to_list'
+      else if (before == null) status = 'new_ranking'
+      else status = 'moved'
+      const delta = status === 'moved' ? Math.round((before - position) * 10) / 10 : null
+      keywords.push({ id: k.id, keyword: k.keyword, pageId: page.id, pageName: page.name, isPrimary: !!k.is_primary, position, before, delta, status })
+    }
+  }
+  keywords.sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || String(a.keyword || '').localeCompare(String(b.keyword || '')))
+  const moved = keywords.filter(k => k.status === 'moved')
+  const ranked = keywords.filter(k => k.position != null)
+  const mean = arr => (arr.length ? Math.round((arr.reduce((a, b) => a + b, 0) / arr.length) * 10) / 10 : null)
+  return {
+    count: keywords.length,
+    hasPrevious: !!prev,
+    keywords,
+    avgPosition: mean(ranked.map(k => k.position)),
+    rankedCount: ranked.length,
+    compared: moved.length,
+    improved: moved.filter(k => k.delta > 0).length,
+    held: moved.filter(k => k.delta === 0).length,
+    dropped: moved.filter(k => k.delta < 0).length,
+    avgChange: mean(moved.map(k => k.delta)),
+    newToList: keywords.filter(k => k.status === 'new_to_list'),
+    newRanking: keywords.filter(k => k.status === 'new_ranking'),
+    notRanking: keywords.filter(k => k.status === 'not_ranking'),
+  }
 }

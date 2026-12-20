@@ -56,6 +56,7 @@ function filtered(table, params) {
     else if (op === 'in') { const set = new Set(val.slice(1, -1).split(',').map(decodeURIComponent)); rows = rows.filter(r => set.has(String(r[k]))) }
     else if (op === 'like') rows = rows.filter(r => String(r[k]).startsWith(val.replace(/\*$/, '')))
     else if (op === 'lt') rows = rows.filter(r => String(r[k]) < val)
+    else if (op === 'is') rows = rows.filter(r => String(!!r[k]) === val)
     else throw new Error(`fake db: no ${op}`)
   }
   return rows
@@ -92,6 +93,11 @@ function install({ canWrite = () => true } = {}) {
     if (table === 'sitemap_keywords' && fields.is_primary && T[table].some(k => k.id !== rowId && k.page_id === (fields.page_id || hit.page_id) && k.is_primary)) throw new Error('one primary per page')
     Object.assign(hit, fields)
     return [hit]
+  }
+  db.patch = async (path, fields) => {
+    const { table, params } = parse(path)
+    for (const r of filtered(table, params)) Object.assign(r, fields)
+    return []
   }
   db.delete = async path => {
     const { table, params } = parse(path)
@@ -330,6 +336,60 @@ await ok('a keyword moves to another page, and a primary there keeps its place u
 await ok('the planning version takes no numbers', async () => {
   const plan = T.sitemap_versions.find(v => v.type === 'plan')
   await assert.rejects(proposeChange({ action: 'import_sitemap_review_data', target: plan.id, fields: { kind: 'gsc_pages', source: 'x', rows: gscPages } }, ctxFor()), /planning version, not a review/)
+})
+
+// ─── Priority keywords per review ────────────────────────────
+
+await ok('a new review starts with the default priority list, then copies the last one', async () => {
+  const { pages } = seed()
+  install()
+  pages.seo.is_priority = true
+  const a = await run('add_sitemap_review', 'Distl', { period_start: '2026-01-01', period_end: '2026-03-01' })
+  const seoPerth = T.sitemap_keywords.find(k => k.keyword === 'seo perth')
+  const adsPerth = T.sitemap_keywords.find(k => k.keyword === 'google ads perth')
+  const flagged = vid => T.sitemap_version_keyword_positions.filter(r => r.version_id === vid && r.is_priority).map(r => r.keyword_id)
+  assert.deepEqual(flagged(a.applied.id), [seoPerth.id], 'first review: the primary keyword of each priority page')
+  assert.equal(a.applied.priority_keywords, 1)
+
+  // Rankings keep the list, and a row can tick another keyword on
+  const p = await proposeChange({ action: 'import_sitemap_review_data', target: a.applied.id, fields: { kind: 'rankings', source: 'Ahrefs', rows: [
+    { keyword: 'seo perth', position: 9 },
+    { keyword: 'google ads perth', position: 4, is_priority: true },
+  ] } }, ctxFor())
+  assert.equal(p.preview.priority_keywords, 2)
+  assert.deepEqual(p.preview.priority_added, ['google ads perth'])
+  await applyChange({ change: p.change }, ctxFor())
+  assert.deepEqual(flagged(a.applied.id).sort(), [seoPerth.id, adsPerth.id].sort())
+  assert.equal(T.sitemap_version_keyword_positions.find(r => r.version_id === a.applied.id && r.keyword_id === seoPerth.id).position, 9)
+
+  const b = await run('add_sitemap_review', 'Distl', { period_start: '2026-04-01', period_end: '2026-06-01' })
+  assert.deepEqual(flagged(b.applied.id).sort(), [seoPerth.id, adsPerth.id].sort(), 'later reviews copy the last list')
+
+  // A replace that leaves a priority keyword out keeps it on the list, not ranking
+  await run('import_sitemap_review_data', b.applied.id, { kind: 'rankings', source: 'Ahrefs', rows: [{ keyword: 'seo perth', position: 7 }] })
+  const ads = T.sitemap_version_keyword_positions.find(r => r.version_id === b.applied.id && r.keyword_id === adsPerth.id)
+  assert.equal(ads.is_priority, true)
+  assert.equal(ads.position, null)
+})
+
+await ok('set_review_priority_keywords changes one review, or carries forward', async () => {
+  const [a, b] = T.sitemap_versions.filter(v => v.type === 'review').sort((x, y) => x.period_start < y.period_start ? -1 : 1)
+  const flagged = vid => T.sitemap_version_keyword_positions.filter(r => r.version_id === vid && r.is_priority).map(r => T.sitemap_keywords.find(k => k.id === r.keyword_id).keyword).sort()
+  const p = await proposeChange({ action: 'set_review_priority_keywords', target: a.id, fields: { keywords: ['seo perth', 'seo agency perth'] } }, ctxFor())
+  assert.deepEqual(p.preview.reviews, [{ review: 'Jan – Mar 2026', added: ['seo agency perth'], dropped: ['google ads perth'] }])
+  await applyChange({ change: p.change }, ctxFor())
+  assert.deepEqual(flagged(a.id), ['seo agency perth', 'seo perth'])
+  assert.deepEqual(flagged(b.id), ['google ads perth', 'seo perth'], 'later reviews untouched without carry_forward')
+
+  await run('set_review_priority_keywords', a.id, { keywords: ['seo perth'], carry_forward: true })
+  assert.deepEqual(flagged(a.id), ['seo perth'])
+  assert.deepEqual(flagged(b.id), ['seo perth'], 'carry_forward gives later reviews the same list')
+  await assert.rejects(proposeChange({ action: 'set_review_priority_keywords', target: a.id, fields: { keywords: ['nope'] } }, ctxFor()), /aren't keywords on this sitemap: nope/)
+
+  const { getSitemap } = await import('../api/_lib/mcp/reads.js')
+  const got = await getSitemap({ client: 'Distl' }, ctxFor())
+  const seoPerth = T.sitemap_keywords.find(k => k.keyword === 'seo perth')
+  assert.deepEqual(got.sitemap.versions.filter(v => v.type === 'review').map(v => v.priority_keyword_ids), [[seoPerth.id], [seoPerth.id]])
 })
 
 console.log(`${passed} connector sitemap checks passed`)

@@ -66,14 +66,14 @@ export default function ClientView({
   const stats = review ? [
     { label: 'Search clicks', value: formatNumber(review.all.clicks), sub: <ChangeLine change={review.all.clicksChange} fallback="Search Console, whole site" />, tone: changeTone(review.all.clicksChange) },
     { label: 'Times seen on Google', value: formatNumber(review.all.impressions), sub: <ChangeLine change={review.all.impressionsChange} />, tone: changeTone(review.all.impressionsChange) },
-    { label: 'Average Google ranking', value: review.all.avgPosition ?? '—', sub: <ChangeLine change={review.all.avgPositionChange} fallback={`${review.all.rankedCount} keywords tracked`} />, tone: changeTone(review.all.avgPositionChange) },
+    review.all.avgPosition != null && { label: 'Average Google ranking', value: review.all.avgPosition, sub: <ChangeLine change={review.all.avgPositionChange} fallback={`${review.all.rankedCount} keywords tracked`} />, tone: changeTone(review.all.avgPositionChange) },
     { label: 'Pages improved', value: review.improved.length, sub: review.declined.length ? `${review.declined.length} declined` : 'none declined', tone: review.declined.length ? 'neutral' : 'good' },
-  ] : [
+  ].filter(Boolean) : [
     { label: 'Objectives', value: objectives.length, sub: parked.length ? `${actioned.length} being worked on · ${parked.length} parked` : 'all being worked on', tone: 'pink' },
     { label: 'Tasks', value: totalTasks, sub: `across ${objectives.length} objective${objectives.length === 1 ? '' : 's'}` },
-    { label: 'Pages covered', value: pagesCovered || '—', sub: pagesCovered ? 'pages the work is aimed at' : 'site-wide work' },
+    pagesCovered > 0 && { label: 'Pages covered', value: pagesCovered, sub: 'pages the work is aimed at' },
     { label: 'Months', value: months, sub: periodLabel },
-  ]
+  ].filter(Boolean)
 
   const pills = [...periods].sort((a, b) => periodOrder(a) - periodOrder(b)).map(p => ({ id: p.id, label: getPeriodLabel(p.startMonth, p.startYear, p.endMonth, p.endYear) }))
 
@@ -94,36 +94,38 @@ export default function ClientView({
         ) : null}
       />
 
+      {(review || objectives.length > 0) && (
       <ReportPage
         kicker="Key outcomes"
         title={review ? `What ${periodLabel} delivered` : 'The period at a glance'}
         intro={review ? `Search results for ${review.label}, against the review before it.` : null}
       >
         <ReportStats items={stats} />
-        {review && (
+        {review && (actioned.length > 0 || review.improved.length > 0) && (
           <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
-            <ReportList kicker="What we set out to do" items={actioned.map(o => o.title)} empty="No objectives were set for these months." />
-            <ReportList
+            {actioned.length > 0 && <ReportList kicker="What we set out to do" items={actioned.map(o => o.title)} />}
+            {review.improved.length > 0 && <ReportList
               kicker="Pages that gained the most"
               items={review.improved.slice(0, 5)}
-              empty="Nothing to compare against the previous review yet."
               renderItem={m => (
                 <span className="flex items-center justify-between gap-3">
                   <span className="truncate">{m.page.name}</span>
                   <span className="flex shrink-0 items-center gap-2"><PositionChip position={m.avgPosition} /><ChangeIndicator change={m.change} /></span>
                 </span>
               )}
-            />
+            />}
           </div>
         )}
       </ReportPage>
+      )}
 
+      {objectives.length > 0 && (
       <ReportPage
         kicker="Objectives and tasks"
-        title={objectives.length ? 'What we are working on' : 'Nothing planned yet'}
-        intro={objectives.length ? `${actioned.length} objective${actioned.length === 1 ? '' : 's'} and ${totalTasks} task${totalTasks === 1 ? '' : 's'} for ${periodLabel}.${parked.length ? ` ${parked.length} ${parked.length === 1 ? 'objective is' : 'objectives are'} parked for now.` : ''}` : 'The objectives for this period are being drafted.'}
+        title="What we are working on"
+        intro={`${actioned.length} objective${actioned.length === 1 ? '' : 's'} and ${totalTasks} task${totalTasks === 1 ? '' : 's'} for ${periodLabel}.${parked.length ? ` ${parked.length} ${parked.length === 1 ? 'objective is' : 'objectives are'} parked for now.` : ''}`}
       >
-        {objectives.length > 0 && (
+        {(
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {objectives.map(obj => {
               const scope = SCOPE_OPTIONS.find(s => s.id === obj.scope)
@@ -131,17 +133,16 @@ export default function ClientView({
               const names = linkedNames(obj)
               const detail = (obj.scopeDetail || '').trim()
               const where = [names.join(', '), detail].filter(Boolean).join(' · ')
+              const tasks = obj.keyResults.filter(kr => (kr.task || '').trim())
               return (
                 <div key={obj.id} className={cn('flex flex-col rounded-2xl border border-sage-line bg-white p-5', !isActioned && 'opacity-70')}>
                   <div className="flex flex-wrap items-center gap-1.5"><Tag tone="soft" size="xs">{scope?.label || obj.scope}</Tag>{!isActioned && <Tag tone="soft" size="xs">Parked</Tag>}</div>
                   <h3 className="mt-2.5 text-lg font-medium leading-snug text-ink">{obj.title}</h3>
                   {where && <p className="mt-1 text-sm text-pink">{where}</p>}
                   {!isActioned && obj.notActionedReason && <p className="mt-1.5 text-xs text-ink-faint">{obj.notActionedReason}</p>}
-                  {obj.keyResults.length === 0 ? (
-                    <p className="mt-4 text-sm text-ink-faint">Tasks to follow.</p>
-                  ) : (
+                  {tasks.length > 0 && (
                     <ul className="mt-4 divide-y divide-sage-line border-t border-sage-line">
-                      {obj.keyResults.map(kr => (
+                      {tasks.map(kr => (
                         <li key={kr.id} className="flex items-start gap-2.5 py-2.5">
                           <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-sage-line" aria-hidden="true" />
                           <div className="min-w-0">
@@ -158,6 +159,7 @@ export default function ClientView({
           </div>
         )}
       </ReportPage>
+      )}
 
       {review && moved.length > 0 && (
         <ReportPage

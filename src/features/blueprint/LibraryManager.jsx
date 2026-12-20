@@ -7,7 +7,6 @@ import { useBlueprintLibrary } from '../../hooks/useBlueprintLibrary'
 import { DOMAINS, STATUSES, statusLabel, serviceLine } from '../../lib/blueprint'
 import { LIBRARY as DEFAULT_LIBRARY } from '../../lib/blueprintLibrary'
 import { cn } from '../../lib/utils'
-import { LevelPicker } from './components/Bits'
 import { ServicePicker } from './components/ServicePicker'
 
 const TABS = [
@@ -187,14 +186,10 @@ function ElementRow({ element: el, handle, expanded, onToggle, onChange, onRetir
 
       {expanded && (
         <div className="border-t border-sage-line px-4 py-4 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="md:col-span-2">
+          <div>
+            <div>
               <label className={labelCls}>Services <Hint size={11}>The pink line under the item. A service with a plan (or SEO) makes the item ongoing work and links the board to that plan. Edit the list in Settings.</Hint></label>
               <ServicePicker value={el.service} onChange={v => onChange({ service: v })} />
-            </div>
-            <div>
-              <label className={labelCls}>Impact <Hint size={11}>Optional, for the team. The client never sees it.</Hint></label>
-              <LevelPicker value={el.impact} onChange={v => onChange({ impact: v })} />
             </div>
           </div>
 

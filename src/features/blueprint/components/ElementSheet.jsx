@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom'
 import { Trash2, ExternalLink, RotateCcw } from 'lucide-react'
-import { DetailSheet, Hint } from '@/components'
+import { DetailSheet } from '@/components'
 import { cn } from '@/lib/utils'
 import { domainById, plannerLinks } from '@/lib/blueprint'
 import { EditableText, FieldEditor } from '../../sitemap/components/Editable'
-import { StatusPicker, LevelPicker, NextMoveFlag, Linkified } from './Bits'
+import { StatusPicker, NextMoveFlag, Linkified } from './Bits'
 import { ServicePicker } from './ServicePicker'
 import { AttachmentsEditor } from './AttachmentsEditor'
 import { JourneyLog } from './JourneyLog'
@@ -104,11 +104,6 @@ export function ElementSheet({ element: el, attachments = [], log = [], library 
 
         {/* How we run it */}
         <div className="space-y-6">
-          <Card title="For the team" hint="Never shown to the client">
-            <div className="text-xs text-ink-soft mb-1 inline-flex items-center gap-1">Impact <Hint size={11}>Optional. How much this moves the client toward their goal, for the team's own ordering. The client never sees it.</Hint></div>
-            <LevelPicker value={el.impact} onChange={v => set({ impact: v }, { immediate: true })} disabled={readOnly} />
-          </Card>
-
           {(links.length > 0 || results.length > 0) && (
             <Card title="Zoom in" hint="The results so far, and the plan behind this item">
               <ServiceResultsSummary services={results} client={client} className="mb-4" />

@@ -19,6 +19,7 @@ import {
 import ClientView from './ClientView'
 import FutureTasks, { FutureTaskPicker, UNCATEGORISED } from './FutureTasks'
 import { PageLinkPicker } from './components/PageLinkPicker'
+import { SuggestedPages } from './components/SuggestedPages'
 import { fetchClientSitemapPages } from '../../hooks/useSitemapData'
 import { Hint, Stat, StatRow, AddTile, SortableList, SortableItem, DragHandle, DragPreview, PeriodPills, periodOrder, ClientToolbar, ExpectationField } from '../../components'
 import { useClientRoute } from '../../hooks'
@@ -1272,6 +1273,14 @@ export default function OkrPlanner() {
                                 onChange={e => updateObjective(currentPeriod.id, obj.id, { scopeDetail: e.target.value })}
                                 placeholder={obj.scope === 'specific-pages' ? 'e.g. homepage, product pages...' : 'e.g. branded keywords...'}
                                 className="w-full text-xs text-ink bg-sage-light border border-sage-line rounded-lg px-2.5 py-1 focus:outline-none focus:border-ink focus:ring-2 focus:ring-pink/30 placeholder:text-ink-faint"
+                              />
+                              <SuggestedPages
+                                pages={sitemapPages}
+                                text={obj.scopeDetail}
+                                linkedIds={obj.linkedPageIds || []}
+                                onLink={pids => updateObjective(currentPeriod.id, obj.id, {
+                                  linkedPageIds: [...(obj.linkedPageIds || []), ...pids],
+                                })}
                               />
                             </div>
                           )}

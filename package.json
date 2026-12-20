@@ -17,10 +17,12 @@
     "test:monday": "node scripts/plan-hours-monday.test.mjs",
     "test:overview": "node scripts/client-summary.test.mjs",
     "test:processes": "node scripts/processes.test.mjs",
-    "test": "pnpm test:sitemap && pnpm test:planner && pnpm test:blueprint && pnpm test:routes && pnpm test:results && pnpm test:example && pnpm test:monday && pnpm test:overview && pnpm test:processes && pnpm test:assistant && pnpm test:mcp && pnpm test:snapshot",
+    "test": "pnpm test:sitemap && pnpm test:planner && pnpm test:blueprint && pnpm test:routes && pnpm test:results && pnpm test:example && pnpm test:monday && pnpm test:overview && pnpm test:processes && pnpm test:assistant && pnpm test:mcp && pnpm test:snapshot && pnpm test:visuals && pnpm test:suggest",
     "test:assistant": "node scripts/assistant.test.mjs",
     "test:mcp": "node scripts/mcp.test.mjs && node scripts/mcp-sitemap.test.mjs",
-    "test:snapshot": "node scripts/client-snapshot.test.mjs"
+    "test:snapshot": "node scripts/client-snapshot.test.mjs",
+    "test:visuals": "node scripts/shrink-image.test.mjs",
+    "test:suggest": "node scripts/page-suggestions.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
@@ -43,6 +45,7 @@
     "fast-xml-parser": "^5.12.1",
     "framer-motion": "^12.34.5",
     "lucide-react": "^0.344.0",
+    "pdfjs-dist": "^5.7.284",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.30.6",

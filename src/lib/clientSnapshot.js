@@ -56,7 +56,7 @@ function axisLabel(label) {
   return m ? `${m[1]}–${m[2]} ${m[3].slice(2)}` : String(label || '')
 }
 
-/** The SEO results: search clicks each quarter as a trend, then times seen and ranking against the quarter before. */
+/** The SEO results: search clicks each quarter as a trend, then times seen and the priority keywords' ranking. */
 function seoResults(service) {
   const reviewed = (service?.periods || []).filter(p => p.reviewed)
   if (!reviewed.length) return null
@@ -70,8 +70,9 @@ function seoResults(service) {
   const figures = []
   const seen = stat(last, 'impressions')
   if (seen !== null) figures.push({ label: 'Times seen on Google', value: fmt(seen), sub: prev && stat(prev, 'impressions') !== null ? `${fmt(stat(prev, 'impressions'))} the quarter before` : '' })
-  const pos = stat(last, 'position')
-  if (pos !== null && pos > 0) figures.push({ label: 'Average Google ranking', value: pos.toFixed(1), sub: prev && stat(prev, 'position') ? `${stat(prev, 'position').toFixed(1)} the quarter before (lower is better)` : 'Lower is better' })
+  // Ranking on the period's own priority keywords, never the site's average
+  const pr = last.priority
+  if (pr && !pr.empty && pr.value != null) figures.push({ label: `Average ranking, ${pr.count === 1 ? 'our priority keyword' : `our ${pr.count} priority keywords`}`, value: Number(pr.value).toFixed(1), sub: pr.hasPrevious && pr.compared ? `${pr.movement} (lower is better)` : 'Lower is better' })
   return {
     label: last.label,
     trend: clicks === null ? null : {

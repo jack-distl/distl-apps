@@ -36,6 +36,7 @@ import { CopyTab } from './components/CopyTab'
 import { CopyImportModal } from './components/CopyImportModal'
 import { DynamicFieldsModal } from './components/DynamicFieldsModal'
 import { SourceStrip } from './components/SourceStrip'
+import { PriorityKeywords } from './components/PriorityKeywords'
 import { ImportModal } from './components/ImportModal'
 import { NewVersionModal } from './components/NewVersionModal'
 import { AddPageModal } from './components/AddPageModal'
@@ -440,6 +441,9 @@ export default function SitemapTool() {
                 onReplace={() => setVersionModal({ existing: version })}
                 onDeleteUpload={(uploadId) => data.deleteUpload(version.id, uploadId)}
               />
+              <div className="mt-2">
+                <PriorityKeywords sitemap={sitemap} version={version} onSave={(ids, opts) => data.setReviewPriorityKeywords(version.id, ids, opts)} />
+              </div>
             </div>
           )}
 

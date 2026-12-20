@@ -250,6 +250,13 @@ export default function AssistantDock() {
 
 // ─── The chat ─────────────────────────────────────────────────
 
+async function loadHelpDocs() {
+  const r = await apiFetch('/api/assistant/docs')
+  if (!r.ok) return []
+  const json = await r.json()
+  return Array.isArray(json?.docs) ? json.docs : []
+}
+
 function ChatPanel({ can, isAdmin, onClose, extras = [] }) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -260,7 +267,8 @@ function ChatPanel({ can, isAdmin, onClose, extras = [] }) {
   const inputRef = useRef(null)
   const canRef = useRef(can)
   canRef.current = can
-  const data = useMemo(() => (supabase ? makeData(supabase, { can: k => canRef.current(k) }) : null), [])
+  // Help docs come through the signed-in API (docs/pip), never the bundle
+  const data = useMemo(() => (supabase ? makeData(supabase, { can: k => canRef.current(k), loadDocs: loadHelpDocs }) : null), [])
   const useModel = useRef(session.get('distl.pip.mode') !== 'scripts')
 
   useEffect(() => { session.set(KEYS.chat, JSON.stringify(messages.slice(-40))) }, [messages])
