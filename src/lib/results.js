@@ -16,6 +16,15 @@
 //   page:     { id, name, position, change, isPriority } SEO only: the pages that moved
 //   metric:   { id, label, target, actual, unit, status, lowerIsBetter, isPrimary }
 //
+// Each period also says what we expected and how it landed against that
+// (lib/expectations.js), never whether it beat last quarter:
+//   aim, expectation, landed ('ahead' | 'expected' | 'short' | 'under' | null),
+//   headline: { value, label, expected } the one number, and what we expected of it
+//   second:   { value, label } one more number, or null
+//   doing:    [{ id, text, on }] the work itself (objectives, campaigns, flows)
+// and each service a `series` for its chart: [{ id, label, actual, expected }],
+// oldest first, with `seriesLabel` and `lowerIsBetter`.
+//
 // Periods run oldest first: the story reads top to bottom, and `latest` is
 // the last one. `clientView` keeps to the notes marked for the client;
 // every period shows either way. Nothing in here touches React or the DOM.
@@ -24,6 +33,7 @@ import { buildClientOverview, summariseOkrPeriods } from './clientOverview.js'
 import { SERVICES as PLAN_SERVICES, SERVICE_IDS as PLAN_SERVICE_IDS, planPeriodLabel, formatMetric, metricStatus, primaryMetric, logEntries, PLAN_RESULTS } from './servicePlanner.js'
 import { SERVICES, SEO_SERVICES, elementServices } from './blueprint.js'
 import { formatNumber } from './sitemap/tree.js'
+import { aimFor, landedFor, landedHeadline } from './expectations.js'
 
 const SEO_ID = 'seo'
 
@@ -62,6 +72,12 @@ export function buildSeoResults(sitemap, okrPeriods = []) {
       order: r.range ? r.range[0].getTime() : 0,
       reviewed: true,
       goal: r.okrPeriods.map(p => p.goal).filter(Boolean).join(' · ') || '',
+      aim: aimFor(r.okrPeriods[0]?.aim, true),
+      expectation: r.okrPeriods.map(p => p.expectation).filter(Boolean).join(' ') || '',
+      landed: null,
+      headline: { value: formatNumber(r.all.clicks), raw: r.all.clicks, label: 'clicks from Google', expected: null },
+      second: r.all.avgPosition != null ? { value: String(r.all.avgPosition), label: `average Google ranking, across ${r.all.rankedCount} tracked searches` } : null,
+      doing: r.okrPeriods.flatMap(p => (p.objectives || []).filter(o => o.isActioned !== false).map(o => ({ id: o.id, text: o.title, on: true }))),
       result: null,
       planPeriodId: r.okrPeriods[0]?.id || null,
       stats: [
@@ -91,6 +107,12 @@ export function buildSeoResults(sitemap, okrPeriods = []) {
       order: Date.UTC(p.startYear, p.startMonth - 1, 1),
       reviewed: false,
       goal: p.goal || '',
+      aim: aimFor(p.aim, true),
+      expectation: p.expectation || '',
+      landed: null,
+      headline: null,
+      second: null,
+      doing: (p.objectives || []).filter(o => o.isActioned !== false).map(o => ({ id: o.id, text: o.title, on: true })),
       result: null,
       planPeriodId: p.id,
       stats: [],
@@ -113,6 +135,9 @@ export function buildSeoResults(sitemap, okrPeriods = []) {
     label: 'SEO',
     kind: 'seo',
     periods: out,
+    series: out.filter(p => p.headline).map(p => ({ id: p.id, label: p.label, actual: p.headline.raw, expected: null })),
+    seriesLabel: 'Clicks from Google',
+    lowerIsBetter: false,
     latest: [...out].reverse().find(p => p.reviewed) || out[out.length - 1] || null,
     hasSitemap: overview.hasSitemap,
   }
@@ -142,12 +167,23 @@ export function buildPlanResults(serviceId, plans = [], { clientView = false } =
     const notes = kind => logEntries(p, kind, clientView).map(e => ({ id: e.id, text: e.body, sub: !clientView && e.isClient === false ? 'Team only' : null }))
     const structure = (p.items || []).length
     const kindLabel = service.itemKinds.length === 1 ? service.itemKinds[0].plural.toLowerCase() : 'items'
+    const has = v => v != null && v !== ''
+    const head = ordered[0] || null
+    const other = ordered[1] || null
+    const expectedText = m => (has(m.target) ? `${formatMetric(m.target, m.unit)}${m.lowerIsBetter ? ' or less' : ''}` : null)
+    const lower = s => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s)
     return {
       id: p.id,
       label: planPeriodLabel(p),
       order: Date.UTC(p.startYear, p.startMonth - 1, 1),
       reviewed: metrics.some(m => m.actual != null && m.actual !== ''),
       goal: p.goal || '',
+      aim: aimFor(p.aim, metrics.some(m => has(m.target))),
+      expectation: p.expectation || '',
+      landed: head ? landedFor(head) : null,
+      headline: head ? { value: has(head.actual) ? formatMetric(head.actual, head.unit) : '—', raw: has(head.actual) ? Number(head.actual) : null, label: lower(head.label), expected: expectedText(head) } : null,
+      second: other && has(other.actual) ? { value: formatMetric(other.actual, other.unit), label: `${lower(other.label)}${expectedText(other) ? `, expected ${expectedText(other)}` : ''}` } : null,
+      doing: (p.items || []).filter(it => it.status !== 'ended').map(it => ({ id: it.id, text: it.title, on: it.status === 'live' })),
       result: p.result && p.result !== 'pending' ? p.result : null,
       planPeriodId: p.id,
       summary: p.summary || '',
@@ -164,12 +200,19 @@ export function buildPlanResults(serviceId, plans = [], { clientView = false } =
       isPublished: !!p.isPublished,
     }
   })
+  const first = list.map(primaryMetric).find(Boolean)
   return {
     id: serviceId,
     label: service.label,
     kind: 'plan',
     noun: service.periodNoun,
     periods,
+    series: periods.filter(p => p.headline && p.headline.raw != null).map(p => {
+      const m = p.metrics[0]
+      return { id: p.id, label: p.label, actual: p.headline.raw, expected: m && m.target != null && m.target !== '' ? Number(m.target) : null, unit: m?.unit }
+    }),
+    seriesLabel: first ? first.label : '',
+    lowerIsBetter: !!first?.lowerIsBetter,
     // As for SEO: the last period with results in, so the glance shows
     // what happened rather than the targets of the quarter still running.
     latest: [...periods].reverse().find(p => p.reviewed) || periods[periods.length - 1] || null,
@@ -193,6 +236,7 @@ export function buildClientResults({ sitemap = null, okrPeriods = [], plansBySer
   const first = services.flatMap(s => s.periods).sort((a, b) => a.order - b.order)[0] || null
   return {
     services,
+    headline: landedHeadline(services.map(s => ({ label: s.label, landed: s.latest?.landed || null }))),
     byId: Object.fromEntries(services.map(s => [s.id, s])),
     since: first ? first.label : null,
     hasAny: services.length > 0,

@@ -3,7 +3,7 @@
 // commercials as a strip of boxes. Everything on show edits where it is.
 import { useState } from 'react'
 import { ChevronDown, ExternalLink } from 'lucide-react'
-import { Hint } from '../../../components'
+import { Hint, ExpectationField } from '../../../components'
 import { InlineArea, InlineNumber, InlineSelect, InlineField } from '../../../components/Inline'
 import { formatHours, formatCurrency } from '../../../lib/constants'
 import { planMonths } from '../../../lib/servicePlanner'
@@ -61,6 +61,7 @@ export function PlanOverview({ service, plan, hours, clientRetainer, client, onC
               ))}
             </div>
           )}
+          <ExpectationField className="mt-6 border-t border-sage-line pt-5" aim={plan.aim} expectation={plan.expectation} onChange={onChange} />
           <div className="mt-6 border-t border-sage-line pt-5">
             <Label hint="A few sentences the client reads under the goal. Strategy, not tasks.">How we are going about it</Label>
             <InlineArea value={plan.strategy} onChange={strategy => onChange({ strategy })} placeholder={service.strategyPlaceholder} ariaLabel={service.strategyLabel} className="text-base leading-relaxed text-ink-soft" />

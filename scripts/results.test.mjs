@@ -88,5 +88,18 @@ check(r.resultsForElement(all, { service: 'seo,ai_seo' }).map(s => s.id).join() 
 check(r.periodsLine(all.byId.google_ads) === '2 periods since Apr – Jun 2026' && r.periodsLine({ periods: [{ label: 'x' }] }) === '1 period · x' && r.periodsLine({ periods: [] }) === 'Nothing yet', 'the periods line')
 check(r.resultLabel('met') === 'Goal met' && r.resultLabel('missed') === 'Short of the goal' && r.resultLabel('pending') === 'In progress', 'results in the client\'s words')
 
+console.log('What we expected')
+const e = await import('../src/lib/expectations.js')
+const m = (target, actual, lowerIsBetter = false) => ({ target, actual, lowerIsBetter })
+check(e.landedFor(m(80, 77)) === 'short' && e.landedFor(m(80, 79)) === 'expected' && e.landedFor(m(55, 61)) === 'ahead' && e.landedFor(m(80, 50)) === 'under' && e.landedFor(m(80, null)) === null, 'landed reads the result against what we expected, not against last quarter')
+check(e.landedFor(m(150, 123, true)) === 'ahead' && e.landedFor(m(145, 152, true)) === 'short', 'a cost under what we expected lands ahead')
+check(e.aimFor('hold', true) === 'hold' && e.aimFor(null, true) === 'grow' && e.aimFor(null, false) === 'work' && e.aimFor('nonsense', false) === 'work', 'an unset aim reads as grow with targets, else doing the work')
+check(e.landedHeadline([{ label: 'SEO', landed: null }, { label: 'Google Ads', landed: 'short' }, { label: 'Email', landed: 'expected' }, { label: 'Paid social', landed: 'ahead' }]) === 'Two services landed where we expected, and Google Ads came in a little short', 'the headline counts what landed, and names what came in short')
+check(e.landedHeadline([{ label: 'Email', landed: 'expected' }, { label: 'Paid social', landed: 'ahead' }]) === 'Everything landed where we expected, and Paid social came in ahead' && e.landedHeadline([{ label: 'SEO', landed: null }]) === null, 'all landed, or nothing to judge')
+const held = r.buildPlanResults('google_ads', [{ ...q2, aim: 'hold', expectation: 'Hold at about 140.' }])
+const hp = held.periods[0]
+check(hp.aim === 'hold' && hp.expectation === 'Hold at about 140.' && hp.landed === 'ahead' && hp.headline.value === '163' && hp.headline.expected === '140' && hp.second.label === 'cost per lead, expected $85 or less', 'a plan period carries its aim, expectation, landed and the numbers against what we expected')
+check(hp.doing.length === 2 && hp.doing.every(d => d.on) && held.series.length === 1 && held.series[0].expected === 140 && held.seriesLabel === 'Leads', 'the work itself, and a series for the chart')
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed')
 process.exit(failures ? 1 : 0)

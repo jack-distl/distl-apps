@@ -651,6 +651,8 @@ function okrRows() {
       end_month: endMonth,
       end_year: y,
       goal,
+      aim: SEO_EXPECT[p]?.[0] ?? null,
+      expectation: SEO_EXPECT[p]?.[1] ?? '',
       is_published: shared,
       offsite_allowance_percent: 5,
       seo_retainer: null,
@@ -765,6 +767,41 @@ const EMAIL = {
   referral: { kind: 'campaign', title: 'Referral thank-you', description: 'A thank-you gift for past clients who refer a family.', detail: { segment: 'Past clients' } },
   display: { kind: 'campaign', title: 'Display home invitation', description: 'First look at the display home, before it opens to the public.', detail: { segment: 'Enquired in the last two years' } },
 }
+
+// What we expected from each period, as Results leads with it: the aim
+// (grow, hold, work) and a plain sentence for the client.
+const EXPECT = {
+  'google_ads:2025-4': ['work', 'A new account, so this quarter sets the baseline: what an enquiry from Google costs for custom homes and for knockdown rebuilds.'],
+  'google_ads:2025-7': ['grow', 'About 60 enquiries at $175 or less each, as the campaigns learn from the first quarter.'],
+  'google_ads:2025-10': ['grow', 'About 65 enquiries through the spring and summer peak, with the cost of each coming down to $160.'],
+  'google_ads:2026-1': ['grow', 'About 75 enquiries at $150 each, with knockdown rebuilds picking up after summer.'],
+  'google_ads:2026-4': ['hold', 'Hold at about 80 enquiries a quarter for around $145 each. The account is mature, so this quarter is about keeping it there, not pushing it higher.'],
+  'google_ads:2026-7': ['grow', 'About 85 enquiries at $145 each, and a waiting list for the display home opening.'],
+  'paid_social:2025-7': ['grow', 'A first test on Facebook and Instagram: about 40 enquiries at $190 or less each.'],
+  'paid_social:2025-10': ['grow', 'About 40 enquiries at $190 each, now from walkthrough videos instead of photos.'],
+  'paid_social:2026-1': ['grow', 'About 45 enquiries, with the cost of each coming down to $170.'],
+  'paid_social:2026-4': ['grow', 'Build on the walkthrough videos: about 55 enquiries, with the cost of each coming down under $150.'],
+  'paid_social:2026-7': ['grow', 'About 60 enquiries at $140 each, and 300 families registered for the display home opening.'],
+  'organic_social:2025-1': ['grow', 'Show the builds as they happen and grow Instagram to about 3,000 followers.'],
+  'organic_social:2025-7': ['grow', 'About 5,000 followers, with engagement staying above 5%.'],
+  'organic_social:2026-1': ['grow', 'Keep the following growing toward 7,500 with the advice series, and more people clicking through to the website.'],
+  'organic_social:2026-7': ['grow', '10,000 followers by Christmas, and the display home opening fully booked.'],
+  'email:2025-10': ['work', 'Get the welcome and not ready yet series running and send the first newsletter. A few consults is a good start for a new list.'],
+  'email:2026-1': ['work', 'Keep the monthly letter going and switch on the after the keys series. Around 6 referrals and consults would be a good quarter.'],
+  'email:2026-4': ['work', 'Send the three monthly letters, keep both series running, and launch the cost guide. Around 8 consults is a good quarter for a list this size.'],
+  'email:2026-7': ['work', 'Send the letters and the display home invitation, and fill the opening weekend from the list.'],
+}
+// The same for each SEO plan period, by its place in SEO_PERIODS.
+const SEO_EXPECT = [
+  ['work', 'Build the new website for search from day one, and measure where Saltbrook starts.'],
+  ['hold', 'Launch the new website without losing ground. Clicks holding steady through the move is a good result.'],
+  ['grow', 'More people finding Saltbrook for custom home builder searches, in Perth and the suburbs they build in most.'],
+  ['grow', 'More clicks from knockdown rebuild searches before summer.'],
+  ['grow', 'More clicks from the searches families make just before a build: costs, process and suburbs.'],
+  ['grow', 'More people finding Saltbrook on Google, and the first mentions in AI answers. Clicks keep building as the new pages settle in.'],
+  ['hold', 'Hold the top spots through spring, and get named in more AI answers.'],
+  ['work', 'Build the display home pages and plan the client portal. Clicks may sit still while the new pages are written.'],
+]
 
 const live = (it, status = 'live') => ({ ...it, status })
 // A campaign with this quarter's share of the budget: each paid plan's shares add up to 100.
@@ -1062,6 +1099,8 @@ function planRows() {
       end_year: y,
       tier: p.tier,
       goal: p.goal,
+      aim: EXPECT[key]?.[0] ?? null,
+      expectation: EXPECT[key]?.[1] ?? '',
       strategy: p.strategy,
       summary: p.summary,
       result: p.result,
