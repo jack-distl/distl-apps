@@ -2,7 +2,7 @@
 // Everything here is computed at render time from the version rows; change
 // values compare against the previous review version in sort order.
 
-import { buildHierarchy, visualParentOf } from './tree.js'
+import { buildHierarchy, visualParentOf, isHome } from './tree.js'
 
 export function positionBand(pos) {
   if (pos == null || !Number.isFinite(Number(pos))) return null
@@ -280,11 +280,18 @@ export function hubPages(sitemap, hub) {
   return out
 }
 
-/** Every page flagged Priority, and every page under a priority hub. */
+/**
+ * Every page flagged Priority, and every page under a priority hub. A
+ * priority Home page counts as itself only: every page sits under Home, so
+ * treating it as a hub would make the whole site the priority list.
+ */
 export function priorityPageScope(sitemap) {
   const pages = sitemap?.pages || []
   const ids = new Set()
-  for (const hub of pages.filter(p => p.is_priority)) for (const p of hubPages(sitemap, hub)) ids.add(p.id)
+  for (const hub of pages.filter(p => p.is_priority)) {
+    if (isHome(hub)) { ids.add(hub.id); continue }
+    for (const p of hubPages(sitemap, hub)) ids.add(p.id)
+  }
   return pages.filter(p => ids.has(p.id))
 }
 
