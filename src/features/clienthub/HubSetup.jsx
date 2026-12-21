@@ -5,6 +5,7 @@ import { LoadingSpinner } from '../../components'
 import { Fold } from '../../components/Fold'
 import { ClientTabs } from '../../components/ClientTabs'
 import { useClientRoute } from '../../hooks'
+import { useAccess } from '../../hooks/useAccess'
 import { supabase } from '../../lib/supabase'
 import { apiFetch } from '../../lib/apiFetch'
 import { clientPath } from '../../lib/clientRoutes'
@@ -18,39 +19,37 @@ import HubView from './HubView'
 const when = iso => (iso ? new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 
 function Connect({ clientId, hub, onSaved }) {
+  const { realIsAdmin: isAdmin } = useAccess()
   const [boards, setBoards] = useState(null)
   const [ready, setReady] = useState(true)
   const [error, setError] = useState('')
   useEffect(() => {
+    if (!isAdmin) { setBoards([]); return }
     apiFetch('/api/hub?op=boards').then(r => r.json()).then(j => { setReady(j.ready !== false); setBoards(j.boards || []) }).catch(() => setBoards([]))
-  }, [])
+  }, [isAdmin])
   const board = boards?.find(b => b.id === hub?.monday_board_id)
-  const save = async patch => {
+  const save = async (boardId, groupId) => {
     setError('')
-    const row = { client_id: clientId, ...patch, updated_at: new Date().toISOString() }
-    const { error: e } = await supabase.from('hub_clients').upsert(row, { onConflict: 'client_id' })
-    if (e) setError(e.message)
+    const r = await apiFetch('/api/hub?op=connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId, boardId, groupId }) })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) setError(j.error || 'Couldn’t save the board')
     else onSaved()
   }
-  const pickBoard = id => {
-    const b = boards.find(x => x.id === id)
-    save({ monday_board_id: b?.id || null, monday_board_name: b?.name || null, monday_group_id: null, monday_group_name: null })
-  }
-  const pickGroup = id => {
-    const g = board?.groups.find(x => x.id === id)
-    save({ monday_group_id: g?.id || null, monday_group_name: g?.name || null })
-  }
+  const pickBoard = id => save(id || null, null)
+  const pickGroup = id => save(hub?.monday_board_id, id || null)
   const select = 'rounded-2xl border border-sage-line bg-white px-3 py-2 text-sm'
   return (
     <div className="grid gap-3">
       {!ready && <p className="text-sm text-ink-soft">The hub's Monday account isn't connected yet (CLIPPY_MONDAY_TOKEN on Vercel). Once it is, its boards show here.</p>}
+      {isAdmin && ready && boards?.length === 0 && <p className="text-sm text-ink-soft">No boards in the Client hub workspace on Monday yet. Only boards in that workspace can be linked.</p>}
+      {!isAdmin && !hub?.monday_board_name && <p className="text-sm text-ink-soft">An admin links the client's Monday board.</p>}
       {hub?.monday_board_name && <p className="text-sm">Requests live on <span className="font-medium">{hub.monday_board_name}</span>{hub.monday_group_name ? <>, group <span className="font-medium">{hub.monday_group_name}</span></> : ''}.</p>}
       {boards === null ? <LoadingSpinner size="sm" /> : boards.length > 0 && (
         <div className="flex flex-wrap gap-3">
           <label className="grid gap-1 text-xs text-ink-soft">Board
             <select id="hub-board" className={select} value={hub?.monday_board_id || ''} onChange={e => pickBoard(e.target.value)}>
               <option value="">Pick a board</option>
-              {boards.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+              {boards.map(b => <option key={b.id} value={b.id} disabled={!!b.clientId && b.clientId !== clientId}>{b.name}{b.clientId && b.clientId !== clientId ? ' (another client’s)' : ''}</option>)}
             </select>
           </label>
           {board?.groups.length > 1 && (
@@ -63,6 +62,7 @@ function Connect({ clientId, hub, onSaved }) {
           )}
         </div>
       )}
+      <p className="text-xs text-ink-faint">Only boards in the Client hub workspace on Monday can be linked, one client each, and the hub checks that before every read and request.</p>
       <p className="text-xs text-ink-faint">The hub only shows a client updates that start with "Client:", and the ones they sent. Everything else on an item stays internal.</p>
       {error && <p className="text-sm text-red-600">{error}</p>}
     </div>
