@@ -45,5 +45,12 @@ check(body.includes('&lt;the&gt;') === false && body.includes('Jane &lt;Doe&gt;'
 check(hub.cleanRequest({ title: 'x'.repeat(300) }).title.length === 120, 'titles are kept short')
 check(hub.looksLikeEmail('a@b.co') && !hub.looksLikeEmail('nope'), 'email check')
 
+{
+  const pri = hub.requestFromItem({ id: 9, name: 'x', group: { title: '1. Open Requests' }, column_values: [{ type: 'status', text: 'High', column: { title: 'Priority' } }] })
+  check(pri.status.label === 'Booked in', 'a Priority column is not read as the status')
+  const res = hub.requestFromItem({ id: 9, name: 'x', group: { title: '2. Resolved' }, column_values: [{ type: 'status', text: 'High', column: { title: 'Priority' } }] })
+  check(res.status.label === 'Done', 'an item in a Resolved group is Done')
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nAll client hub checks passed')
