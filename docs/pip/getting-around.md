@@ -30,7 +30,7 @@ Every client screen has the same tab row: Overview, Blueprint, Results, SEO plan
 
 ## How do I get started with a new client
 Also: get started, empty client, no tabs, nothing there
-A client with nothing yet shows just Overview and Support, with Get started at the end of the tabs. It asks what we're doing: Planning a new site starts SEO Foundations on their Sitemap, Build out their Blueprint opens the Blueprint. That tab stays from then on.
+A client with nothing yet shows just Overview, with Get started at the end of the tabs. It asks what we're doing: Planning a new site starts SEO Foundations on their Sitemap, Build out their Blueprint opens the Blueprint. That tab stays from then on.
 
 ## What is Client view
 Also: client mode, present to client, what the client sees, presenting

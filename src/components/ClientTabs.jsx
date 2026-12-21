@@ -19,7 +19,7 @@ import { resetExample } from '../lib/exampleReset'
 
 /**
  * The row of tabs at the top of every client screen: Overview, Blueprint,
- * SEO plan, Sitemap, the plans that are running, Results, Support, each as
+ * SEO plan, Sitemap, the plans that are running, Results, each as
  * Team access allows and only once it has something in it. One click between
  * a client's tools. A client with nothing yet gets Get started. On the Example
  * every screen says so above the tabs, Client view included.

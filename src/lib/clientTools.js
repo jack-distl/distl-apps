@@ -83,8 +83,8 @@ export function hasAnyTool(sources = {}) {
  * internal tabs are left out, which is the row the client sees in the room.
  *
  * Blueprint, SEO plan, Sitemap and Results only show once they have
- * something in them (toolsWithContent), so a new client is Overview and
- * Support plus Get started. The tab of the page you're on always shows.
+ * something in them (toolsWithContent), so a new client is Overview
+ * plus Get started. The tab of the page you're on always shows.
  * With no `sources.tools` at all (older callers) every tab shows.
  */
 export function clientTabs(client, sources = {}, { clientView = false, can = () => true, pathname = null } = {}) {
