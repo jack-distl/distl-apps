@@ -34,6 +34,7 @@ import { clientPath } from '../../lib/clientRoutes'
 import { useClientRetainers } from '../../hooks/useClientRetainers'
 import { useOkrData } from '../../hooks/useOkrData'
 import { ProcessButton } from '../processes/ProcessButton'
+import { invalidateActiveServices } from '../../hooks/useActiveServices'
 import { useFutureTasks } from '../../hooks/useFutureTasks'
 import { useTemplates } from '../../contexts/TemplateContext'
 import { SCOPE_OPTIONS, TEMPLATE_CATEGORIES } from '../../lib/taskLibrary'
@@ -344,7 +345,7 @@ export default function OkrPlanner() {
     setPeriods(prev => [...prev, newPeriod])
     setSelectedPeriodId(newPeriod.id)
     setShowNewPeriodModal(false)
-    savePeriod(newPeriod).catch(err => console.error('Failed to save new period:', err))
+    savePeriod(newPeriod).then(invalidateActiveServices).catch(err => console.error('Failed to save new period:', err))
   }, [setPeriods, savePeriod, takeFutureObjectives])
 
   // `fields` are the new period's dates and goal, chosen in the modal.
@@ -376,7 +377,7 @@ export default function OkrPlanner() {
     setPeriods(prev => [...prev, newPeriod])
     setSelectedPeriodId(newPeriod.id)
     setShowNewPeriodModal(false)
-    savePeriod(newPeriod).catch(err => console.error('Failed to save duplicated period:', err))
+    savePeriod(newPeriod).then(invalidateActiveServices).catch(err => console.error('Failed to save duplicated period:', err))
   }, [periods, setPeriods, savePeriod, takeFutureObjectives])
 
   const deletePeriod = useCallback((periodId) => {
@@ -387,7 +388,7 @@ export default function OkrPlanner() {
       }
       return updated
     })
-    removePeriod(periodId).catch(err => console.error('Failed to delete period:', err))
+    removePeriod(periodId).then(invalidateActiveServices).catch(err => console.error('Failed to delete period:', err))
   }, [selectedPeriodId, setPeriods, removePeriod])
 
   // ─── Objective Handlers ──────────────────────────────────

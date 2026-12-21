@@ -251,5 +251,17 @@ check(ct.clientTabs({ id: 'p1', name: 'Pros', stage: 'prospect' }, sources, { cl
 const teamTabs = ct.clientTabs(acme, sources)
 check(ct.activeTab(teamTabs, '/paid-media/acme/google_ads') === 'google_ads' && ct.activeTab(teamTabs, '/clients/acme/results') === 'results' && ct.activeTab(teamTabs, '/clients/acme') === 'overview' && ct.activeTab(teamTabs, '/clients/acme/blueprint') === 'blueprint', 'the current tab follows the path, longest match first')
 
+
+console.log('Empty tabs and Get started')
+const none = { tools: { seo_plan: false, sitemap: false } }
+check(ct.clientTabs(acme, none).map(t => t.id).join() === 'overview,support', 'a client with nothing has just Overview and Support')
+check(!ct.hasAnyTool(none) && ct.hasAnyTool({ tools: null }) && ct.hasAnyTool({}), 'nothing yet offers Get started; not while loading, nor for older callers')
+check(ct.clientTabs(acme, { tools: null }).map(t => t.id).join() === 'overview,support', 'while loading only the fixed tabs show')
+check(ct.clientTabs(acme, none, { pathname: '/sitemap/acme' }).map(t => t.id).join() === 'overview,sitemap,support', 'the tab of the page you are on always shows')
+check(ct.clientTabs(acme, { tools: { sitemap: true } }).map(t => t.id).join() === 'overview,sitemap,results,support' && ct.hasAnyTool({ tools: { sitemap: true } }), 'a sitemap brings its tab and Results')
+check(ct.clientTabs(acme, { tools: {}, hasBoard: true, elements: 0, goal: '' }).every(t => t.id !== 'blueprint') && ct.clientTabs(acme, { tools: {}, hasBoard: true, elements: 0, goal: 'Grow' }).some(t => t.id === 'blueprint'), 'an empty Blueprint stays hidden; a goal shows it')
+check(ct.clientTabs(acme, { tools: {}, retainers: { seo: 1500 } }).map(t => t.id).join() === 'overview,okr,support', 'an SEO retainer shows the SEO plan, ready to plan')
+check(ct.clientTabs(acme, none, { clientView: true }).length === 0, 'the client sees nothing empty')
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed')
 process.exit(failures ? 1 : 0)
