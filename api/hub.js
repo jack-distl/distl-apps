@@ -12,18 +12,16 @@
 //   POST op=request   { title, details, page, urgency } adds an item to their board
 // Team ops (team session, Client hub switch on):
 //   GET  op=preview&client=<id>   the same as op=me, for that client
-//   GET  op=boards                admins: the boards in the Client hub workspace
-//   POST op=connect   { clientId, boardId, groupId } admins: link that client's board
+//   POST op=connect   { clientId, boardUrl, groupId } admins: link that client's board
 //   POST op=invite    { clientId, email, name } a hub login, emailed an invite
 //
-// Monday goes through the hub's own Monday account (CLIPPY_MONDAY_TOKEN), but
-// the app doesn't rely on that account only being on the right boards. Each
-// client has exactly one board, saved here by an admin; the client never
-// names a board. Before every read and write we check that board is still in
-// the Client hub workspace on Monday (CLIPPY_WORKSPACE_ID, else the workspace
-// named "Client hub"), and a board links to one client only (migration 037).
-// So a board outside that workspace is never touched, whatever else the
-// account is added to.
+// Each client's connection is one Monday board: an admin pastes its link on
+// the setup page and that board id is saved here (one client per board,
+// migration 037). Every Monday call below names that one board and nothing
+// else; a client never names a board, the server works it out from their
+// login. Monday has no per-board tokens, so the hub's account (help@distl,
+// CLIPPY_MONDAY_TOKEN) must be able to open the board, but the app never
+// reads, lists or writes any board other than the linked one.
 
 import { requireUser, requireAdmin, supabaseAdminHeaders, SUPABASE_URL } from './_lib/auth.js'
 import { loadAccess } from './assistant/_lib/data.js'
@@ -67,19 +65,20 @@ function monday() {
   return new MondayClient(token)
 }
 
-/** Is this Monday workspace the Client hub one? */
-const isHubWorkspace = ws => {
-  if (!ws) return false
-  const id = process.env.CLIPPY_WORKSPACE_ID
-  return id ? String(ws.id) === String(id) : /^client hub$/i.test(String(ws.name || '').trim())
+/** The linked board (id, name, groups), or null if Monday doesn't return that exact board. */
+async function hubBoard(m, boardId) {
+  if (!/^\d+$/.test(String(boardId || ''))) return null
+  const data = await m.query('query ($b: [ID!]) { boards(ids: $b) { id name state groups { id title } } }', { b: [String(boardId)] })
+  const b = data?.boards?.[0]
+  return b && String(b.id) === String(boardId) && b.state !== 'deleted' ? b : null
 }
 
-/** The board, only if it is in the Client hub workspace; else null. */
-async function hubBoard(m, boardId) {
-  if (!boardId) return null
-  const data = await m.query('query ($b: [ID!]) { boards(ids: $b) { id name workspace { id name } groups { id title } } }', { b: [String(boardId)] })
-  const b = data?.boards?.[0]
-  return b && String(b.id) === String(boardId) && isHubWorkspace(b.workspace) ? b : null
+/** The board id from a Monday board link (…/boards/123456…), or a bare id. */
+export function boardIdFromLink(link) {
+  const t = String(link || '').trim()
+  if (/^\d{5,}$/.test(t)) return t
+  const m = t.match(/^https:\/\/[a-z0-9-]+\.monday\.com\/boards\/(\d{5,})(?:[/?#]|$)/i)
+  return m ? m[1] : ''
 }
 
 const ITEM_FIELDS = `id name created_at updated_at state
@@ -162,23 +161,12 @@ export default async function handler(req, res) {
       return res.json({ ...data, mondayReady: !!process.env.CLIPPY_MONDAY_TOKEN })
     }
 
-    if (op === 'boards' && req.method === 'GET') {
-      if (!(await requireAdmin(req, res))) return
-      const m = monday()
-      if (!m) return res.json({ ready: false, boards: [] })
-      const data = await m.query('query { boards(limit: 200, state: active) { id name workspace { id name } groups { id title } } }')
-      const linked = await rows('hub_clients?select=client_id,monday_board_id')
-      const boards = (data?.boards || []).filter(b => isHubWorkspace(b.workspace)).map(b => ({
-        id: String(b.id), name: b.name, groups: (b.groups || []).map(g => ({ id: g.id, name: g.title })),
-        clientId: linked.find(l => String(l.monday_board_id) === String(b.id))?.client_id || null,
-      }))
-      return res.json({ ready: true, boards })
-    }
-
     if (op === 'connect' && req.method === 'POST') {
       if (!(await requireAdmin(req, res))) return
       const clientId = String(req.body?.clientId || '')
-      const boardId = req.body?.boardId ? String(req.body.boardId) : ''
+      const link = String(req.body?.boardUrl || '').trim()
+      const boardId = link ? boardIdFromLink(link) : ''
+      if (link && !boardId) return res.status(400).json({ error: 'Paste the board’s link from Monday, like https://distl.monday.com/boards/123456' })
       const groupId = req.body?.groupId ? String(req.body.groupId) : ''
       if (!UUID.test(clientId)) return res.status(400).json({ error: 'Which client?' })
       let row = { client_id: clientId, monday_board_id: null, monday_board_name: null, monday_group_id: null, monday_group_name: null, updated_at: new Date().toISOString() }
@@ -186,7 +174,7 @@ export default async function handler(req, res) {
         const m = monday()
         if (!m) return res.status(503).json({ error: 'The hub’s Monday account isn’t connected yet' })
         const b = await hubBoard(m, boardId)
-        if (!b) return res.status(400).json({ error: 'That board isn’t in the Client hub workspace on Monday' })
+        if (!b) return res.status(400).json({ error: 'The hub can’t open that board. Add help@distl to it on Monday, then try again' })
         const [taken] = await rows(`hub_clients?select=client_id&monday_board_id=eq.${encodeURIComponent(boardId)}&client_id=neq.${clientId}&limit=1`)
         if (taken) return res.status(409).json({ error: 'That board is already another client’s' })
         const g = groupId ? (b.groups || []).find(x => x.id === groupId) : null

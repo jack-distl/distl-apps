@@ -20,51 +20,33 @@ const when = iso => (iso ? new Date(iso).toLocaleDateString('en-AU', { day: 'num
 
 function Connect({ clientId, hub, onSaved }) {
   const { realIsAdmin: isAdmin } = useAccess()
-  const [boards, setBoards] = useState(null)
-  const [ready, setReady] = useState(true)
+  const [link, setLink] = useState('')
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  useEffect(() => {
-    if (!isAdmin) { setBoards([]); return }
-    apiFetch('/api/hub?op=boards').then(r => r.json()).then(j => { setReady(j.ready !== false); setBoards(j.boards || []) }).catch(() => setBoards([]))
-  }, [isAdmin])
-  const board = boards?.find(b => b.id === hub?.monday_board_id)
-  const save = async (boardId, groupId) => {
-    setError('')
-    const r = await apiFetch('/api/hub?op=connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId, boardId, groupId }) })
+  const save = async (boardUrl, groupId) => {
+    setError(''); setBusy(true)
+    const r = await apiFetch('/api/hub?op=connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId, boardUrl, groupId }) })
     const j = await r.json().catch(() => ({}))
+    setBusy(false)
     if (!r.ok) setError(j.error || 'Couldn’t save the board')
-    else onSaved()
+    else { setLink(''); onSaved() }
   }
-  const pickBoard = id => save(id || null, null)
-  const pickGroup = id => save(hub?.monday_board_id, id || null)
-  const select = 'rounded-2xl border border-sage-line bg-white px-3 py-2 text-sm'
+  const linked = hub?.monday_board_id
   return (
     <div className="grid gap-3">
-      {!ready && <p className="text-sm text-ink-soft">The hub's Monday account isn't connected yet (CLIPPY_MONDAY_TOKEN on Vercel). Once it is, its boards show here.</p>}
-      {isAdmin && ready && boards?.length === 0 && <p className="text-sm text-ink-soft">No boards in the Client hub workspace on Monday yet. Only boards in that workspace can be linked.</p>}
-      {!isAdmin && !hub?.monday_board_name && <p className="text-sm text-ink-soft">An admin links the client's Monday board.</p>}
-      {hub?.monday_board_name && <p className="text-sm">Requests live on <span className="font-medium">{hub.monday_board_name}</span>{hub.monday_group_name ? <>, group <span className="font-medium">{hub.monday_group_name}</span></> : ''}.</p>}
-      {boards === null ? <LoadingSpinner size="sm" /> : boards.length > 0 && (
-        <div className="flex flex-wrap gap-3">
-          <label className="grid gap-1 text-xs text-ink-soft">Board
-            <select id="hub-board" className={select} value={hub?.monday_board_id || ''} onChange={e => pickBoard(e.target.value)}>
-              <option value="">Pick a board</option>
-              {boards.map(b => <option key={b.id} value={b.id} disabled={!!b.clientId && b.clientId !== clientId}>{b.name}{b.clientId && b.clientId !== clientId ? ' (another client’s)' : ''}</option>)}
-            </select>
-          </label>
-          {board?.groups.length > 1 && (
-            <label className="grid gap-1 text-xs text-ink-soft">Group (optional)
-              <select id="hub-group" className={select} value={hub?.monday_group_id || ''} onChange={e => pickGroup(e.target.value)}>
-                <option value="">The whole board</option>
-                {board.groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
-            </label>
-          )}
-        </div>
-      )}
-      <p className="text-xs text-ink-faint">Only boards in the Client hub workspace on Monday can be linked, one client each, and the hub checks that before every read and request.</p>
-      <p className="text-xs text-ink-faint">The hub only shows a client updates that start with "Client:", and the ones they sent. Everything else on an item stays internal.</p>
+      {linked
+        ? <p className="text-sm">Connected to <span className="font-medium">{hub.monday_board_name || 'their board'}</span>{hub.monday_group_name ? <>, group <span className="font-medium">{hub.monday_group_name}</span></> : ''}. The hub only ever reads and writes this board.</p>
+        : <p className="text-sm text-ink-soft">Not connected yet. The client's connection is their Monday board: paste its link.</p>}
+      {isAdmin ? (
+        <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); if (link.trim()) save(link.trim(), null) }}>
+          <input id="hub-board-link" className="min-w-[18rem] flex-1 rounded-2xl border border-sage-line bg-white px-3 py-2 text-sm" placeholder="https://distl.monday.com/boards/…" value={link} onChange={e => setLink(e.target.value)} />
+          <button className="rounded-full bg-ink px-4 py-2 text-sm text-white disabled:opacity-50" disabled={busy || !link.trim()}>{linked ? 'Change board' : 'Connect'}</button>
+          {linked && <button type="button" className="rounded-full border border-sage-line px-4 py-2 text-sm" disabled={busy} onClick={() => save('', null)}>Disconnect</button>}
+        </form>
+      ) : !linked && <p className="text-sm text-ink-soft">An admin connects the client's board.</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
+      <p className="text-xs text-ink-faint">help@distl needs to be on the board so Monday lets the hub open it. The hub never touches any other board, and a board can only be one client's.</p>
+      <p className="text-xs text-ink-faint">The hub only shows a client updates that start with "Client:", and the ones they sent. Everything else on an item stays internal.</p>
     </div>
   )
 }

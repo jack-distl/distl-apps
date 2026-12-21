@@ -1,9 +1,9 @@
 -- Client hub lockdown (December 2026).
 --
--- Which Monday board is a client's is only set through api/hub.js (op=connect,
--- admins only, service key), which checks the board is in the Client hub
--- workspace on Monday. So the team reads hub_clients but can't write it
--- directly, and one board belongs to one client only.
+-- A client's connection is one Monday board, set only through api/hub.js
+-- (op=connect: admins only, service key, from the board's pasted link). So
+-- the team reads hub_clients but can't write it directly, and one board
+-- belongs to one client only.
 
 drop policy if exists "Team with client hub use hub clients" on hub_clients;
 drop policy if exists "Team with client hub read hub clients" on hub_clients;
