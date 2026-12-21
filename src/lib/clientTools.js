@@ -14,13 +14,13 @@ import { clientPath } from './clientRoutes.js'
 /** Planner service ids, in tab order: every service a Service Planner covers. */
 export const PLANNER_SERVICES = PLANNER_APPS.flatMap(a => a.services)
 
-export const TAB_LABELS = { overview: 'Overview', blueprint: 'Blueprint', okr: 'SEO plan', sitemap: 'Sitemap', results: 'Results' }
+export const TAB_LABELS = { overview: 'Overview', blueprint: 'Blueprint', okr: 'SEO plan', sitemap: 'Sitemap', results: 'Results', support: 'Support' }
 
 export const plannerTabLabel = id => SERVICES[id]?.label || id
 
 /** The Team access switch behind each tab. */
 export const TAB_FEATURES = {
-  blueprint: 'blueprint', okr: 'seo_plan', sitemap: 'sitemap', results: 'results',
+  blueprint: 'blueprint', okr: 'seo_plan', sitemap: 'sitemap', results: 'results', support: 'client_hub',
   google_ads: 'plan_google_ads', paid_social: 'plan_paid_social', organic_social: 'plan_organic_social', email: 'plan_email',
 }
 
@@ -46,10 +46,11 @@ export function clientPlanners({ active = [], retainers = {}, plans = {} } = {})
 /**
  * The tabs the client never gets: the Overview, which carries the retainers,
  * hours and internal notes (in Client view it hands over to the Blueprint).
+ * Support is the team's side of the client hub (board, users, preview).
  * The Sitemap shows in Client view too, read only, without its imports,
  * exports and versions.
  */
-export const INTERNAL_TABS = ['overview']
+export const INTERNAL_TABS = ['overview', 'support']
 
 /**
  * [{ id, label, href }] for a client. `sources` is what useActiveServices
@@ -69,6 +70,7 @@ export function clientTabs(client, sources = {}, { clientView = false, can = () 
     { id: 'sitemap', label: TAB_LABELS.sitemap, href: clientPath('sitemap', client) },
     ...clientPlanners(sources).map(id => ({ id, label: plannerTabLabel(id), href: plannerHref(id, client) })),
     { id: 'results', label: TAB_LABELS.results, href: clientPath('clients', client, 'results') },
+    { id: 'support', label: TAB_LABELS.support, href: clientPath('clients', client, 'support') },
   ].filter(allowed)
   return clientView ? tabs.filter(t => !INTERNAL_TABS.includes(t.id)) : tabs
 }

@@ -124,6 +124,7 @@ export default function App() {
                   <Route path="/clients/:clientRef" element={<ClientOverview />} />
                   <Route path="/clients/:clientRef/blueprint" element={<Gate feature="blueprint"><ClientPage /></Gate>} />
                   <Route path="/clients/:clientRef/snapshot" element={<Gate feature="snapshot"><ClientSnapshot /></Gate>} />
+                  <Route path="/clients/:clientRef/support" element={<Gate feature="client_hub"><HubSetup /></Gate>} />
                   <Route path="/clients/:clientRef/hub" element={<Gate feature="client_hub"><HubSetup /></Gate>} />
                   <Route path="/clients/:clientRef/results" element={<Gate feature="results"><ClientPage results /></Gate>} />
                   {/* The SEO plan is reached from a client: the Clients list, then its tab */}
