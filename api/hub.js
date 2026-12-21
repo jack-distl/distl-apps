@@ -1,0 +1,185 @@
+// /api/hub?op=… — the client hub (/hub) and its setup page for the team.
+//
+// Client logins live in their own Supabase project (the hub project), never
+// in the team's: there any signed in person reads every table. A client
+// call carries the hub session; we check it with the hub project, find the
+// one client that email belongs to (hub_logins, read with the team
+// project's service key) and return only that client's requests from their
+// Monday board. Nothing else in the app is reachable from here.
+//
+// Client ops (hub session):
+//   GET  op=me        the client's name and requests
+//   POST op=request   { title, details, page, urgency } adds an item to their board
+// Team ops (team session, Client hub switch on):
+//   GET  op=preview&client=<id>   the same as op=me, for that client
+//   GET  op=boards                the boards the hub's Monday account can see
+//   POST op=invite    { clientId, email, name } a hub login, emailed an invite
+//
+// Monday goes through the hub's own Monday account (HUB_MONDAY_TOKEN), which
+// only joins the boards linked to a hub, so its token can't reach the rest.
+
+import { requireUser, supabaseAdminHeaders, SUPABASE_URL } from './_lib/auth.js'
+import { loadAccess } from './assistant/_lib/data.js'
+import { MondayClient } from './monday/_lib/monday-client.js'
+import { requestFromItem, sortRequests, cleanRequest, requestUpdateBody, looksLikeEmail } from '../src/lib/clientHub.js'
+
+const HUB_URL = process.env.HUB_SUPABASE_URL || process.env.VITE_HUB_SUPABASE_URL
+const HUB_ANON = process.env.HUB_SUPABASE_ANON_KEY || process.env.VITE_HUB_SUPABASE_ANON_KEY
+const HUB_SERVICE = process.env.HUB_SUPABASE_SERVICE_ROLE_KEY
+const UUID = /^[0-9a-f-]{36}$/i
+
+const db = (path, init = {}) => fetch(`${SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { ...supabaseAdminHeaders(), ...(init.headers || {}) } })
+const rows = async (path) => { const r = await db(path); return r.ok ? r.json() : [] }
+
+/** The hub login behind the request, or null after a 401/403. */
+async function requireHubLogin(req, res) {
+  const header = req.headers?.authorization || ''
+  const token = header.startsWith('Bearer ') ? header.slice(7) : ''
+  if (!token || !HUB_URL || !HUB_ANON) { res.status(401).json({ error: 'Sign in to use this' }); return null }
+  const r = await fetch(`${HUB_URL}/auth/v1/user`, { headers: { apikey: HUB_ANON, Authorization: `Bearer ${token}` } })
+  if (!r.ok) { res.status(401).json({ error: 'Your session has expired, sign in again' }); return null }
+  const user = await r.json()
+  const email = String(user.email || '').toLowerCase()
+  const [login] = email ? await rows(`hub_logins?select=id,client_id,email,name,sign_in_count&email=ilike.${encodeURIComponent(email)}&disabled_at=is.null&limit=1`) : []
+  if (!login) { res.status(403).json({ error: 'not_set_up' }); return null }
+  return login
+}
+
+/** The team member, with the Client hub switch on, or null after a 401/403. */
+async function requireTeam(req, res) {
+  const user = await requireUser(req, res)
+  if (!user) return null
+  const access = await loadAccess(user)
+  if (!access.can('client_hub')) { res.status(403).json({ error: 'Client hub is switched off for you' }); return null }
+  return user
+}
+
+function monday() {
+  if (!process.env.HUB_MONDAY_TOKEN) return null
+  return new MondayClient(process.env.HUB_MONDAY_TOKEN)
+}
+
+const ITEM_FIELDS = `id name created_at updated_at state
+  column_values(types: [status]) { id type text }
+  updates(limit: 25) { id body text_body created_at creator { id } }`
+
+/** The client's requests from their board (or one group of it). */
+async function readRequests(hub) {
+  const m = monday()
+  if (!m || !hub?.monday_board_id) return { connected: false, requests: [] }
+  const me = await m.query('query { me { id } }')
+  const hubUserId = me?.me?.id
+  const page = `items_page(limit: 100) { items { ${ITEM_FIELDS} } }`
+  let items = []
+  if (hub.monday_group_id) {
+    const data = await m.query(`query ($b: [ID!], $g: [String]) { boards(ids: $b) { groups(ids: $g) { ${page} } } }`, { b: [hub.monday_board_id], g: [hub.monday_group_id] })
+    items = data?.boards?.[0]?.groups?.[0]?.items_page?.items || []
+  } else {
+    const data = await m.query(`query ($b: [ID!]) { boards(ids: $b) { ${page} } }`, { b: [hub.monday_board_id] })
+    items = data?.boards?.[0]?.items_page?.items || []
+  }
+  const requests = sortRequests(items.filter(i => !i.state || i.state === 'active').map(i => requestFromItem(i, hubUserId)))
+  return { connected: true, requests }
+}
+
+async function clientPayload(clientId) {
+  const [[client], [hub]] = await Promise.all([
+    rows(`clients?select=id,name&id=eq.${clientId}&limit=1`),
+    rows(`hub_clients?select=*&client_id=eq.${clientId}&limit=1`),
+  ])
+  if (!client) return null
+  const { connected, requests } = await readRequests(hub)
+  return { client: { name: client.name }, connected, requests }
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
+  res.setHeader('X-Robots-Tag', 'noindex')
+  const op = String(req.query?.op || '')
+  try {
+    if (op === 'me' && req.method === 'GET') {
+      const login = await requireHubLogin(req, res)
+      if (!login) return
+      db(`hub_logins?id=eq.${login.id}`, {
+        method: 'PATCH', headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ last_sign_in_at: new Date().toISOString(), sign_in_count: (login.sign_in_count || 0) + 1 }),
+      }).catch(() => {})
+      const data = await clientPayload(login.client_id)
+      if (!data) return res.status(403).json({ error: 'not_set_up' })
+      return res.json({ ...data, login: { email: login.email, name: login.name || '' } })
+    }
+
+    if (op === 'request' && req.method === 'POST') {
+      const login = await requireHubLogin(req, res)
+      if (!login) return
+      const clean = cleanRequest(req.body || {})
+      if (clean.error) return res.status(400).json({ error: clean.error })
+      const [hub] = await rows(`hub_clients?select=*&client_id=eq.${login.client_id}&limit=1`)
+      const m = monday()
+      if (!m || !hub?.monday_board_id) return res.status(503).json({ error: 'Requests aren’t switched on yet. Email your account manager for now.' })
+      const vars = { b: hub.monday_board_id, name: clean.title }
+      const data = hub.monday_group_id
+        ? await m.query('mutation ($b: ID!, $g: String, $name: String!) { create_item(board_id: $b, group_id: $g, item_name: $name) { id } }', { ...vars, g: hub.monday_group_id })
+        : await m.query('mutation ($b: ID!, $name: String!) { create_item(board_id: $b, item_name: $name) { id } }', vars)
+      const itemId = data?.create_item?.id
+      if (itemId) {
+        await m.query('mutation ($i: ID!, $body: String!) { create_update(item_id: $i, body: $body) { id } }', { i: itemId, body: requestUpdateBody(clean, login.name || login.email) })
+      }
+      return res.json({ ok: true, id: itemId })
+    }
+
+    if (op === 'preview' && req.method === 'GET') {
+      if (!(await requireTeam(req, res))) return
+      const clientId = String(req.query?.client || '')
+      if (!UUID.test(clientId)) return res.status(400).json({ error: 'Which client?' })
+      const data = await clientPayload(clientId)
+      if (!data) return res.status(404).json({ error: 'Client not found' })
+      return res.json({ ...data, mondayReady: !!process.env.HUB_MONDAY_TOKEN })
+    }
+
+    if (op === 'boards' && req.method === 'GET') {
+      if (!(await requireTeam(req, res))) return
+      const m = monday()
+      if (!m) return res.json({ ready: false, boards: [] })
+      const data = await m.query('query { boards(limit: 200, state: active) { id name groups { id title } } }')
+      const boards = (data?.boards || []).map(b => ({ id: String(b.id), name: b.name, groups: (b.groups || []).map(g => ({ id: g.id, name: g.title })) }))
+      return res.json({ ready: true, boards })
+    }
+
+    if (op === 'invite' && req.method === 'POST') {
+      const user = await requireTeam(req, res)
+      if (!user) return
+      const clientId = String(req.body?.clientId || '')
+      const email = String(req.body?.email || '').trim().toLowerCase()
+      const name = String(req.body?.name || '').trim().slice(0, 120)
+      if (!UUID.test(clientId)) return res.status(400).json({ error: 'Which client?' })
+      if (!looksLikeEmail(email)) return res.status(400).json({ error: 'That email doesn’t look right' })
+      const [taken] = await rows(`hub_logins?select=client_id&email=ilike.${encodeURIComponent(email)}&limit=1`)
+      if (taken && taken.client_id !== clientId) return res.status(409).json({ error: 'That email already has a hub login for another client' })
+      if (!taken) {
+        const r = await db('hub_logins', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ client_id: clientId, email, name: name || null, invited_by: user.email }) })
+        if (!r.ok) return res.status(500).json({ error: 'Couldn’t save the login' })
+      }
+      // The emailed invite: a sign-in link to /hub from the hub project
+      let emailed = false
+      if (HUB_URL && HUB_SERVICE) {
+        const origin = req.headers.origin || `https://${req.headers.host}`
+        const r = await fetch(`${HUB_URL}/auth/v1/invite?redirect_to=${encodeURIComponent(`${origin}/hub`)}`, {
+          method: 'POST',
+          headers: { apikey: HUB_SERVICE, Authorization: `Bearer ${HUB_SERVICE}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, data: name ? { name } : {} }),
+        })
+        const body = await r.json().catch(() => ({}))
+        const msg = body.msg || body.message || body.error_description || ''
+        emailed = r.ok
+        if (!r.ok && /already been registered|already registered|exists/i.test(msg)) emailed = false
+      }
+      return res.json({ ok: true, emailed })
+    }
+
+    return res.status(404).json({ error: 'Unknown request' })
+  } catch (err) {
+    console.error('Hub error:', err)
+    return res.status(500).json({ error: 'Something went wrong. Try again in a minute.' })
+  }
+}
