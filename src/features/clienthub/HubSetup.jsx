@@ -11,6 +11,7 @@ import { apiFetch } from '../../lib/apiFetch'
 import { clientPath } from '../../lib/clientRoutes'
 import { HUB_PATH, looksLikeEmail } from '../../lib/clientHub'
 import HubView from './HubView'
+import WfmHours, { useWfmStatus, wfmSummary } from './WfmHours'
 
 // The client hub, for the team (/clients/:client/hub): which Monday board
 // the client's requests live on, who can sign in, and the hub exactly as
@@ -100,6 +101,7 @@ export default function HubSetup() {
   const [hub, setHub] = useState(null)
   const [logins, setLogins] = useState([])
   const [preview, setPreview] = useState({ loading: true, data: null, error: '' })
+  const [wfm, reloadWfm] = useWfmStatus()
 
   const loadRows = useCallback(async () => {
     if (!clientId || !supabase) return
@@ -141,6 +143,9 @@ export default function HubSetup() {
         <div className="mt-5 grid gap-3">
           <Fold title="Monday board" summary={hub?.monday_board_name ? `${hub.monday_board_name}${hub.monday_group_name ? `, ${hub.monday_group_name}` : ''}` : 'Not picked yet'}>
             <Connect clientId={clientId} hub={hub} onSaved={saved} />
+          </Fold>
+          <Fold title="WorkflowMax hours" summary={wfmSummary(wfm, hub)} defaultOpen={new URLSearchParams(window.location.search).has('wfm')}>
+            <WfmHours client={client} clientId={clientId} hub={hub} status={wfm} reload={() => { reloadWfm(); loadPreview() }} onLinked={() => { loadRows(); reloadWfm(); loadPreview() }} />
           </Fold>
           <Fold title="Logins" summary={logins.length ? `${live} of ${logins.length} on` : 'Nobody yet'}>
             <Logins clientId={clientId} logins={logins} onChange={loadRows} />

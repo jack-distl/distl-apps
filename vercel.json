@@ -6,6 +6,10 @@
   "framework": "vite",
   "rewrites": [
     {
+      "source": "/api/wfm/callback",
+      "destination": "/api/wfm?op=callback"
+    },
+    {
       "source": "/.well-known/oauth-protected-resource",
       "destination": "/api/oauth-protected-resource"
     },
@@ -55,6 +59,15 @@
     },
     "api/assistant/docs.js": {
       "includeFiles": "docs/pip/**"
+    },
+    "api/wfm.js": {
+      "maxDuration": 60
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/wfm?op=sync",
+      "schedule": "0 21 * * *"
+    }
+  ]
 }

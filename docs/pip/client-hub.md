@@ -16,3 +16,13 @@ Client hub on the client's Overview header opens the setup. Pick the Monday boar
 Page: /clients/:client/hub
 Also: client updates, internal updates, status
 The item's name, a plain status (Booked in, In progress, Waiting on you, Done) and only two kinds of update: what they sent, and team updates that start with "Client:". Every other update on the item stays internal.
+
+## How do hours left work in the client hub
+Page: /clients/:client/hub
+Also: workflowmax, wfm, support block, hours remaining, top up, block of hours
+The hub's Dashboard shows a client the hours left across their open support blocks in WorkflowMax, a bar of what's used and a Top up button that opens an email to help@distl.com.au. A block is a WorkflowMax job with "block" in its name; its tasks' estimated time is the block and their actual time is what's used. It syncs once a day, around 5am. On the client's hub setup page, WorkflowMax hours shows the connection and last sync, and an admin picks which WorkflowMax client they are. With no link or no open block, the client sees nothing about hours.
+
+## How do I connect WorkflowMax
+Page: /clients/:client/hub
+Also: connect wfm, reconnect workflowmax, sync now
+An admin opens any client's hub setup, WorkflowMax hours, and clicks Connect WorkflowMax, then signs in to WorkflowMax and approves it. That's once for every client. Sync now pulls the blocks straight away. If WorkflowMax ever stops accepting the sign-in, the panel says so and Connect again fixes it; the hub keeps the last hours until then.

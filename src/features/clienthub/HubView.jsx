@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { URGENCY, dashboard } from '../../lib/clientHub'
+import { hoursLabel, topUpMailto } from '../../lib/wfmHours'
 
 // The client hub as the client sees it: Dashboard and Requests, in the
 // proposals' look like the client snapshot. Draws what api/hub.js returns
@@ -53,6 +54,30 @@ function RequestDetail({ r, onBack }) {
           ))}
         </ul>
       )}
+    </section>
+  )
+}
+
+/** Hours left in their block (WorkflowMax, synced daily) and a Top up email to help@. */
+function HoursPanel({ hours, clientName, fromName }) {
+  const usedUp = hours.leftHours <= 0
+  return (
+    <section className="rounded-[2rem] bg-white p-6 sm:p-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm text-[#464646]">{usedUp ? 'Your block of hours' : 'Hours left in your block'}</p>
+          <p className="mt-2 text-6xl font-extralight leading-none tracking-tight">{usedUp ? 'All used' : hours.leftHours}</p>
+        </div>
+        <a href={topUpMailto(clientName, hours, fromName)} className="inline-flex items-center gap-2 rounded-full bg-[#1B1B1B] px-6 py-3 text-sm font-medium text-white hover:bg-[#333]"><Plus size={16} /> Top up</a>
+      </div>
+      <div className="mt-5 h-2.5 overflow-hidden rounded-full bg-[#F4F4F4]" aria-hidden="true">
+        <div className={`h-full rounded-full ${usedUp ? 'bg-[#FF7D7F]' : 'bg-[#1B1B1B]'}`} style={{ width: `${Math.round(hours.usedShare * 100)}%` }} />
+      </div>
+      <p className="mt-2 text-sm text-[#464646]">
+        {hoursLabel(hours.usedHours)} used of {hoursLabel(hours.blockHours)}
+        {hours.overHours > 0 ? `, ${hoursLabel(hours.overHours)} over` : ''}
+        {hours.asOf ? `. As of ${day(hours.asOf)}` : ''}
+      </p>
     </section>
   )
 }
@@ -151,6 +176,7 @@ export default function HubView({ data, onCreate, onSignOut, onRefresh }) {
                 <button type="button" onClick={ask} className="inline-flex items-center gap-2 rounded-full bg-[#FF7D7F] px-6 py-3 text-sm font-medium text-white hover:bg-[#f0666a]"><Plus size={16} /> I need help</button>
               )}
             </section>
+            {data.hours && <HoursPanel hours={data.hours} clientName={data.client?.name} fromName={data.login?.name} />}
             {data.connected ? (
               <div className="grid items-start gap-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
                 <section className="rounded-[2rem] bg-[#1B1B1B] p-6 text-white sm:p-8">
@@ -166,7 +192,7 @@ export default function HubView({ data, onCreate, onSignOut, onRefresh }) {
                   </section>
                 )}
               </div>
-            ) : (
+            ) : !data.hours && (
               <section className="rounded-[2rem] bg-white p-6 sm:p-8">
                 <p className="max-w-xl leading-relaxed">We're still setting up your hub. For now, email your account manager and we'll take it from there.</p>
               </section>

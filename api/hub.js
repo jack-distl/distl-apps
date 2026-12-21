@@ -8,7 +8,7 @@
 // Monday board. Nothing else in the app is reachable from here.
 //
 // Client ops (hub session):
-//   GET  op=me        the client's name and requests
+//   GET  op=me        the client's name, requests and hours left in their block
 //   POST op=request   { title, details, page, urgency } adds an item to their board
 // Team ops (team session, Client hub switch on):
 //   GET  op=preview&client=<id>   the same as op=me, for that client
@@ -27,6 +27,7 @@ import { requireUser, requireAdmin, supabaseAdminHeaders, SUPABASE_URL } from '.
 import { loadAccess } from './assistant/_lib/data.js'
 import { MondayClient } from './monday/_lib/monday-client.js'
 import { requestFromItem, sortRequests, cleanRequest, requestUpdateBody, looksLikeEmail } from '../src/lib/clientHub.js'
+import { hoursSummary } from '../src/lib/wfmHours.js'
 
 const HUB_URL = process.env.HUB_SUPABASE_URL || process.env.VITE_HUB_SUPABASE_URL
 const HUB_ANON = process.env.HUB_SUPABASE_ANON_KEY || process.env.VITE_HUB_SUPABASE_ANON_KEY
@@ -105,14 +106,21 @@ async function readRequests(hub) {
   return { connected: true, requests }
 }
 
+/** Hours left across the client's open WorkflowMax blocks (daily sync, api/wfm.js), or null. */
+async function readHours(hub) {
+  if (!hub?.wfm_client_uuid || !UUID.test(hub.wfm_client_uuid)) return null
+  const blocks = await rows(`wfm_blocks?select=block_minutes,used_minutes,synced_at&client_uuid=eq.${hub.wfm_client_uuid}`)
+  return hoursSummary(blocks)
+}
+
 async function clientPayload(clientId) {
   const [[client], [hub]] = await Promise.all([
     rows(`clients?select=id,name&id=eq.${clientId}&limit=1`),
     rows(`hub_clients?select=*&client_id=eq.${clientId}&limit=1`),
   ])
   if (!client) return null
-  const { connected, requests } = await readRequests(hub)
-  return { client: { name: client.name }, connected, requests }
+  const [{ connected, requests }, hours] = await Promise.all([readRequests(hub), readHours(hub)])
+  return { client: { name: client.name }, connected, requests, hours }
 }
 
 export default async function handler(req, res) {
