@@ -17,7 +17,37 @@ import WfmHours, { useWfmStatus, wfmSummary } from './WfmHours'
 
 const when = iso => (iso ? new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 
-function Connect({ clientId, hub, onSaved }) {
+function Website({ clientId, hub, site, onSaved }) {
+  const { realIsAdmin: isAdmin } = useAccess()
+  const [value, setValue] = useState(hub?.website || '')
+  const [state, setState] = useState({ busy: false, error: '', saved: false })
+  useEffect(() => { setValue(hub?.website || '') }, [hub?.website])
+  const save = async e => {
+    e.preventDefault()
+    setState({ busy: true, error: '', saved: false })
+    const r = await apiFetch('/api/hub?op=connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId, website: value }) })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) return setState({ busy: false, error: j.error || 'Couldn’t save the website', saved: false })
+    setValue(j.website || '')
+    setState({ busy: false, error: '', saved: true })
+    onSaved()
+  }
+  if (!isAdmin) return site ? <p className="text-sm">Website: <span className="font-medium">{site}</span></p> : null
+  return (
+    <form onSubmit={save} className="grid max-w-xl gap-2">
+      <label className="grid gap-1.5 text-sm font-medium">Their website
+        <div className="flex flex-wrap gap-2">
+          <input id="hub-website" className="min-w-[16rem] flex-1 rounded-2xl border border-sage-line bg-white px-3 py-2 text-sm font-normal" placeholder={site || 'acme.com.au'} value={value} onChange={e => { setValue(e.target.value); setState(s => ({ ...s, saved: false })) }} />
+          <button type="submit" disabled={state.busy} className="rounded-full border border-sage-line px-4 py-2 text-sm hover:border-ink disabled:opacity-60">{state.saved ? 'Saved' : 'Save'}</button>
+        </div>
+      </label>
+      <p className="text-xs text-ink-soft">{!hub?.website && site ? `Using ${site} from their sitemap. ` : ''}Clients then type just the end of a page's address.</p>
+      {state.error && <p className="text-sm text-red-600">{state.error}</p>}
+    </form>
+  )
+}
+
+function Connect({ clientId, hub, canAdd, onSaved }) {
   const { realIsAdmin: isAdmin } = useAccess()
   const [q, setQ] = useState('')
   const [found, setFound] = useState(null)
@@ -50,6 +80,7 @@ function Connect({ clientId, hub, onSaved }) {
         ? <p className="text-sm">Connected to <span className="font-medium">{hub.monday_board_name || 'their board'}</span>. The hub only ever reads and writes this board.</p>
         : <p className="text-sm text-ink-soft">Not connected yet. Find the client's ticket board on Monday.</p>}
       {!ready && <p className="text-sm text-ink-soft">The hub's Monday account isn't connected yet (CLIPPY_MONDAY_TOKEN on Vercel).</p>}
+      {linked && canAdd === false && <p className="rounded-2xl bg-pink-50 px-4 py-3 text-sm">This board only lets owners add items, so requests won't land. On Monday, make help@distl (Clippy) an owner of the board.</p>}
       {isAdmin ? (
         <div className="grid max-w-xl gap-2">
           <div className="flex flex-wrap gap-2">
@@ -197,9 +228,14 @@ export default function HubSetup() {
           cards={[
             {
               id: 'board', title: 'Monday board',
-              ok: !!hub?.monday_board_id,
-              value: hub?.monday_board_id ? (hub.monday_board_name || 'Connected') : 'Not connected',
-              body: <Connect clientId={clientId} hub={hub} onSaved={saved} />,
+              ok: !!hub?.monday_board_id && preview.data?.canAdd !== false,
+              value: hub?.monday_board_id ? (preview.data?.canAdd === false ? 'Can’t add requests yet' : (hub.monday_board_name || 'Connected')) : 'Not connected',
+              body: (
+                <div className="grid gap-6">
+                  <Connect clientId={clientId} hub={hub} canAdd={preview.data?.canAdd} onSaved={saved} />
+                  <Website clientId={clientId} hub={hub} site={preview.data?.client?.site} onSaved={saved} />
+                </div>
+              ),
             },
             {
               id: 'wfm', title: 'WorkflowMax hours',

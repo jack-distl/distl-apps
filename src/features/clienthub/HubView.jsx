@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { ArrowLeft, Plus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, ImagePlus, Plus, X } from 'lucide-react'
+import { shrinkImage } from '../../lib/shrinkImage'
 import { URGENCY, dashboard } from '../../lib/clientHub'
 import { hoursLabel, topUpMailto } from '../../lib/wfmHours'
 
@@ -83,8 +84,70 @@ function HoursPanel({ hours, clientName, fromName }) {
   )
 }
 
-function NewRequest({ onCreate, onDone, onCancel }) {
+const MAX_SHOTS = 5
+// Kept under Vercel's 4.5 MB request limit once base64 adds its third
+const MAX_TOTAL = 3 * 1024 * 1024
+
+const toBase64 = file => new Promise((resolve, reject) => {
+  const r = new FileReader()
+  r.onload = () => resolve(String(r.result).split(',')[1] || '')
+  r.onerror = reject
+  r.readAsDataURL(file)
+})
+
+function Screenshots({ shots, setShots, setError }) {
+  const input = useRef(null)
+  const add = async files => {
+    const images = [...files].filter(f => f.type?.startsWith('image/'))
+    if (!images.length) return
+    setError('')
+    const room = MAX_SHOTS - shots.length
+    if (images.length > room) setError(`Up to ${MAX_SHOTS} screenshots`)
+    const small = await Promise.all(images.slice(0, Math.max(0, room)).map(f => shrinkImage(f).catch(() => f)))
+    let total = shots.reduce((n, s) => n + s.file.size, 0)
+    const keep = []
+    for (const file of small) {
+      if (total + file.size > MAX_TOTAL) { setError('That’s too much to send in one go. Try fewer screenshots.'); break }
+      total += file.size
+      keep.push({ id: `${Date.now()}-${Math.random()}`, file, url: URL.createObjectURL(file) })
+    }
+    setShots(list => [...list, ...keep])
+  }
+  // Paste a screenshot straight into the form
+  useEffect(() => {
+    const onPaste = e => { const files = e.clipboardData?.files; if (files?.length) add(files) }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  })
+  const remove = id => setShots(list => list.filter(s => { if (s.id === id) URL.revokeObjectURL(s.url); return s.id !== id }))
+  return (
+    <div className="grid gap-2">
+      <span className="text-sm font-medium">Screenshots</span>
+      <div
+        onDragOver={e => e.preventDefault()}
+        onDrop={e => { e.preventDefault(); add(e.dataTransfer.files) }}
+        className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-sage-line p-3"
+      >
+        {shots.map(s => (
+          <div key={s.id} className="relative">
+            <img src={s.url} alt={s.file.name} className="h-20 w-28 rounded-xl object-cover" />
+            <button type="button" onClick={() => remove(s.id)} aria-label={`Remove ${s.file.name}`} className="absolute -right-2 -top-2 rounded-full bg-ink p-1 text-white"><X size={12} /></button>
+          </div>
+        ))}
+        {shots.length < MAX_SHOTS && (
+          <button type="button" onClick={() => input.current?.click()} className="flex items-center gap-2 rounded-full px-3 py-2 text-sm text-ink-soft hover:text-ink">
+            <ImagePlus size={16} /> {shots.length ? 'Add another' : 'Add, drop or paste screenshots'}
+          </button>
+        )}
+        <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={e => { add(e.target.files); e.target.value = '' }} />
+      </div>
+    </div>
+  )
+}
+
+function NewRequest({ site, onCreate, onDone, onCancel }) {
   const [form, setForm] = useState({ title: '', details: '', page: '', urgency: 'whenever' })
+  const [shots, setShots] = useState([])
   const [state, setState] = useState({ sending: false, error: '' })
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }))
   const submit = async e => {
@@ -92,7 +155,8 @@ function NewRequest({ onCreate, onDone, onCancel }) {
     if (!onCreate) return
     setState({ sending: true, error: '' })
     try {
-      await onCreate(form)
+      const screenshots = await Promise.all(shots.map(async s => ({ name: s.file.name, type: s.file.type, data: await toBase64(s.file) })))
+      await onCreate({ ...form, screenshots })
       onDone()
     } catch (err) {
       setState({ sending: false, error: err.message || 'That didn’t send. Try again.' })
@@ -110,8 +174,16 @@ function NewRequest({ onCreate, onDone, onCancel }) {
           <textarea id="hub-details" rows={5} value={form.details} onChange={set('details')} className={field} />
         </label>
         <label className="grid gap-1.5 text-sm font-medium">Which page, if it's on the website
-          <input id="hub-page" value={form.page} onChange={set('page')} placeholder="yourwebsite.com.au/about" className={field} />
+          {site ? (
+            <div className="flex items-center rounded-2xl border border-sage-line bg-white focus-within:border-pink">
+              <span className="shrink-0 pl-4 text-base font-normal text-ink-soft">{site}/</span>
+              <input id="hub-page" value={form.page} onChange={set('page')} placeholder="about" className="w-full min-w-0 rounded-r-2xl bg-transparent py-3 pr-4 text-base focus:outline-none" />
+            </div>
+          ) : (
+            <input id="hub-page" value={form.page} onChange={set('page')} placeholder="yourwebsite.com.au/about" className={field} />
+          )}
         </label>
+        <Screenshots shots={shots} setShots={setShots} setError={error => setState(s => ({ ...s, error }))} />
         <fieldset className="grid gap-2">
           <legend className="mb-1.5 text-sm font-medium">How soon</legend>
           <div className="flex flex-wrap gap-2">
@@ -211,7 +283,7 @@ export default function HubView({ data, onCreate, onSignOut, onRefresh, embedded
         )}
 
         {tab === 'requests' && (
-          asking ? <NewRequest onCreate={onCreate} onDone={done} onCancel={() => setAsking(false)} />
+          asking ? <NewRequest site={data?.client?.site} onCreate={onCreate} onDone={done} onCancel={() => setAsking(false)} />
             : open ? <RequestDetail r={open} onBack={() => setOpen(null)} />
               : (
                 <section className="rounded-[2rem] bg-white p-6 sm:p-8">

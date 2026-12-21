@@ -109,10 +109,29 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
  * A new request, checked: { title, details, page, urgency } or { error }.
  * Everything a client types is kept short and becomes plain text on Monday.
  */
-export function cleanRequest(input = {}) {
+/** A website as a bare host: "https://www.acme.com.au/" → "www.acme.com.au". */
+export function siteHost(site) {
+  const t = String(site || '').trim().replace(/^https?:\/\//i, '').replace(/[/?#].*$/, '').toLowerCase()
+  return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(t) ? t : ''
+}
+
+/** The page asked about: a path on their site, or a full address they pasted. */
+export function pageUrl(page, site) {
+  const p = String(page || '').trim()
+  if (!p) return ''
+  if (/^https?:\/\//i.test(p)) return p.slice(0, 300)
+  const host = siteHost(site)
+  // They typed the whole address anyway (acme.com.au/about): keep just the path
+  const bare = host.replace(/^www\./, '')
+  const typed = p.toLowerCase().replace(/^www\./, '')
+  const path = (bare && (typed === bare || typed.startsWith(`${bare}/`)) ? p.replace(/^(www\.)?[^/]+/i, '') : p).replace(/^\/+/, '')
+  return host ? `https://${host}/${path}`.slice(0, 300) : p.slice(0, 300)
+}
+
+export function cleanRequest(input = {}, site = '') {
   const title = String(input.title || '').replace(/\s+/g, ' ').trim().slice(0, 120)
   const details = String(input.details || '').trim().slice(0, 4000)
-  const page = String(input.page || '').trim().slice(0, 300)
+  const page = pageUrl(input.page, site)
   const urgency = URGENCY.some(u => u.id === input.urgency) ? input.urgency : 'whenever'
   if (!title) return { error: 'Give it a short title' }
   return { title, details, page, urgency }
@@ -125,6 +144,7 @@ export function requestUpdateBody(req, from = '') {
     `<p><strong>New request from the client hub</strong>${from ? ` (${esc(from)})` : ''}</p>`,
     urgency ? `<p>How soon: ${esc(urgency)}</p>` : '',
     req.page ? `<p>Page: ${esc(req.page)}</p>` : '',
+    req.screenshots ? `<p>Screenshots: ${req.screenshots}, in the files</p>` : '',
     req.details ? `<p>${esc(req.details).replace(/\n/g, '<br>')}</p>` : '',
   ]
   return lines.filter(Boolean).join('')

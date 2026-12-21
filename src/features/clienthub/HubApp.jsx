@@ -86,8 +86,13 @@ export default function HubApp() {
     document.head.appendChild(robots)
     document.title = 'Client hub · Distl'
     if (!hubSupabase) { setSession(null); return () => robots.remove() }
-    hubSupabase.auth.getSession().then(({ data }) => setSession(data.session || null))
-    const { data: { subscription } } = hubSupabase.auth.onAuthStateChange((_e, s) => setSession(s || null))
+    // Once the sign-in in the address is read, drop it from the address bar and history
+    const tidyUrl = () => {
+      const { pathname, search, hash } = window.location
+      if (/access_token|refresh_token|error_description/.test(hash) || /[?&]code=/.test(search)) window.history.replaceState(null, '', pathname)
+    }
+    hubSupabase.auth.getSession().then(({ data }) => { setSession(data.session || null); tidyUrl() })
+    const { data: { subscription } } = hubSupabase.auth.onAuthStateChange((_e, s) => { setSession(s || null); tidyUrl() })
     return () => { subscription.unsubscribe(); robots.remove() }
   }, [])
 

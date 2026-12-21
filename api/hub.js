@@ -28,7 +28,7 @@
 import { requireUser, requireAdmin, supabaseAdminHeaders, SUPABASE_URL } from './_lib/auth.js'
 import { loadAccess } from './assistant/_lib/data.js'
 import { MondayClient } from './monday/_lib/monday-client.js'
-import { requestFromItem, sortRequests, cleanRequest, requestUpdateBody, looksLikeEmail } from '../src/lib/clientHub.js'
+import { requestFromItem, sortRequests, cleanRequest, requestUpdateBody, looksLikeEmail, siteHost } from '../src/lib/clientHub.js'
 import { hoursSummary } from '../src/lib/wfmHours.js'
 
 const HUB_URL = process.env.HUB_SUPABASE_URL || process.env.VITE_HUB_SUPABASE_URL
@@ -71,9 +71,12 @@ function monday() {
 /** The linked board (id, name, groups), or null if Monday doesn't return that exact board. */
 async function hubBoard(m, boardId) {
   if (!/^\d+$/.test(String(boardId || ''))) return null
-  const data = await m.query('query ($b: [ID!]) { boards(ids: $b) { id name state groups { id title } } }', { b: [String(boardId)] })
+  const data = await m.query('query ($b: [ID!]) { me { id } boards(ids: $b) { id name state permissions owners { id } groups { id title } } }', { b: [String(boardId)] })
   const b = data?.boards?.[0]
-  return b && String(b.id) === String(boardId) && b.state !== 'deleted' ? b : null
+  if (!b || String(b.id) !== String(boardId) || b.state === 'deleted') return null
+  // Boards set to owners or assignees only refuse new items from anyone else
+  const owner = (b.owners || []).some(o => String(o.id) === String(data?.me?.id))
+  return { ...b, canAdd: owner || b.permissions === 'everyone' || b.permissions === 'collaborators' }
 }
 
 /** The board id from a Monday board link (…/boards/123456…), or a bare id. */
@@ -93,7 +96,8 @@ const ITEM_FIELDS = `id name created_at updated_at state
 async function readRequests(hub) {
   const m = monday()
   if (!m || !hub?.monday_board_id) return { connected: false, requests: [] }
-  if (!(await hubBoard(m, hub.monday_board_id))) return { connected: false, requests: [] }
+  const board = await hubBoard(m, hub.monday_board_id)
+  if (!board) return { connected: false, requests: [] }
   const me = await m.query('query { me { id } }')
   const hubUserId = me?.me?.id
   const page = `items_page(limit: 100) { items { ${ITEM_FIELDS} } }`
@@ -106,7 +110,7 @@ async function readRequests(hub) {
     items = data?.boards?.[0]?.items_page?.items || []
   }
   const requests = sortRequests(items.filter(i => !i.state || i.state === 'active').map(i => requestFromItem(i, hubUserId)))
-  return { connected: true, requests }
+  return { connected: true, requests, canAdd: board.canAdd }
 }
 
 /** Hours left across the client's open WorkflowMax blocks (daily sync, api/wfm.js), or null. */
@@ -116,14 +120,49 @@ async function readHours(hub) {
   return hoursSummary(blocks)
 }
 
+/** The client's website: the hub's own setting, else their sitemap's domain. */
+async function clientSite(clientId, hub) {
+  if (siteHost(hub?.website)) return siteHost(hub.website)
+  const [sm] = await rows(`sitemaps?select=domain&client_id=eq.${clientId}&limit=1`)
+  return siteHost(sm?.domain)
+}
+
 async function clientPayload(clientId) {
   const [[client], [hub]] = await Promise.all([
     rows(`clients?select=id,name&id=eq.${clientId}&limit=1`),
     rows(`hub_clients?select=*&client_id=eq.${clientId}&limit=1`),
   ])
   if (!client) return null
-  const [{ connected, requests }, hours] = await Promise.all([readRequests(hub), readHours(hub)])
-  return { client: { name: client.name }, connected, requests, hours }
+  const [{ connected, requests, canAdd }, hours, site] = await Promise.all([readRequests(hub), readHours(hub), clientSite(clientId, hub)])
+  return { client: { name: client.name, site }, connected, requests, hours, canAdd }
+}
+
+// Screenshots: up to 5 images, already shrunk in the browser, sent as base64
+const MAX_SHOTS = 5
+const MAX_SHOT_BYTES = 1.5 * 1024 * 1024
+const SHOT_TYPES = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif' }
+function cleanShots(list) {
+  return (Array.isArray(list) ? list : []).slice(0, MAX_SHOTS).map((f, i) => {
+    const ext = SHOT_TYPES[f?.type]
+    const bytes = ext && typeof f.data === 'string' ? Buffer.from(f.data, 'base64') : null
+    if (!bytes || !bytes.length || bytes.length > MAX_SHOT_BYTES) return null
+    const base = String(f.name || `screenshot-${i + 1}`).replace(/\.[^.]*$/, '').replace(/[^\w .-]+/g, '').trim().slice(0, 60) || `screenshot-${i + 1}`
+    return { name: `${base}.${ext}`, type: f.type, bytes }
+  }).filter(Boolean)
+}
+
+/** One file onto the item's files column (or the update if the board has none). */
+async function uploadShot(token, { itemId, columnId, updateId }, shot) {
+  const query = columnId
+    ? `mutation ($file: File!) { add_file_to_column(item_id: ${Number(itemId)}, column_id: ${JSON.stringify(columnId)}, file: $file) { id } }`
+    : `mutation ($file: File!) { add_file_to_update(update_id: ${Number(updateId)}, file: $file) { id } }`
+  const form = new FormData()
+  form.append('query', query)
+  form.append('map', JSON.stringify({ image: 'variables.file' }))
+  form.append('image', new Blob([shot.bytes], { type: shot.type }), shot.name)
+  const r = await fetch('https://api.monday.com/v2/file', { method: 'POST', headers: { Authorization: token, 'API-Version': '2026-07' }, body: form })
+  const j = await r.json().catch(() => ({}))
+  return r.ok && !j.errors
 }
 
 export default async function handler(req, res) {
@@ -146,21 +185,37 @@ export default async function handler(req, res) {
     if (op === 'request' && req.method === 'POST') {
       const login = await requireHubLogin(req, res)
       if (!login) return
-      const clean = cleanRequest(req.body || {})
-      if (clean.error) return res.status(400).json({ error: clean.error })
       const [hub] = await rows(`hub_clients?select=*&client_id=eq.${login.client_id}&limit=1`)
+      const clean = cleanRequest(req.body || {}, await clientSite(login.client_id, hub))
+      if (clean.error) return res.status(400).json({ error: clean.error })
+      const shots = cleanShots(req.body?.screenshots)
       const m = monday()
       const board = m && hub?.monday_board_id ? await hubBoard(m, hub.monday_board_id) : null
       if (!board || (hub.monday_group_id && !board.groups?.some(g => g.id === hub.monday_group_id))) return res.status(503).json({ error: 'Requests aren’t switched on yet. Email your account manager for now.' })
       const vars = { b: hub.monday_board_id, name: clean.title }
-      const data = hub.monday_group_id
-        ? await m.query('mutation ($b: ID!, $g: String, $name: String!) { create_item(board_id: $b, group_id: $g, item_name: $name) { id } }', { ...vars, g: hub.monday_group_id })
-        : await m.query('mutation ($b: ID!, $name: String!) { create_item(board_id: $b, item_name: $name) { id } }', vars)
-      const itemId = data?.create_item?.id
-      if (itemId) {
-        await m.query('mutation ($i: ID!, $body: String!) { create_update(item_id: $i, body: $body) { id } }', { i: itemId, body: requestUpdateBody(clean, login.name || login.email) })
+      let data
+      try {
+        data = hub.monday_group_id
+          ? await m.query('mutation ($b: ID!, $g: String, $name: String!) { create_item(board_id: $b, group_id: $g, item_name: $name) { id } }', { ...vars, g: hub.monday_group_id })
+          : await m.query('mutation ($b: ID!, $name: String!) { create_item(board_id: $b, item_name: $name) { id } }', vars)
+      } catch (err) {
+        // Usually the board only lets owners or assigned people add items, and help@distl isn't an owner
+        console.error('Hub request not created:', err.message)
+        return res.status(503).json({ error: 'That didn’t reach Distl. Email your account manager for now, we’re fixing it.' })
       }
-      return res.json({ ok: true, id: itemId })
+      const itemId = data?.create_item?.id
+      let attached = 0
+      if (itemId) {
+        const up = await m.query('mutation ($i: ID!, $body: String!) { create_update(item_id: $i, body: $body) { id } }', { i: itemId, body: requestUpdateBody({ ...clean, screenshots: shots.length }, login.name || login.email) })
+        if (shots.length) {
+          const cols = await m.query('query ($b: [ID!]) { boards(ids: $b) { columns(types: [file]) { id } } }', { b: [hub.monday_board_id] })
+          const columnId = cols?.boards?.[0]?.columns?.[0]?.id || null
+          for (const shot of shots) {
+            if (await uploadShot(process.env.CLIPPY_MONDAY_TOKEN, { itemId, columnId, updateId: up?.create_update?.id }, shot).catch(() => false)) attached++
+          }
+        }
+      }
+      return res.json({ ok: true, id: itemId, attached })
     }
 
     if (op === 'preview' && req.method === 'GET') {
@@ -200,6 +255,14 @@ export default async function handler(req, res) {
       if ((link || req.body?.boardId) && !/^\d+$/.test(boardId)) return res.status(400).json({ error: 'Paste the board’s link from Monday, like https://distl.monday.com/boards/123456' })
       const groupId = req.body?.groupId ? String(req.body.groupId) : ''
       if (!UUID.test(clientId)) return res.status(400).json({ error: 'Which client?' })
+      if ('website' in (req.body || {})) {
+        const website = siteHost(req.body.website)
+        if (req.body.website && !website) return res.status(400).json({ error: 'That website doesn’t look right, try like acme.com.au' })
+        const r = await db(`hub_clients?on_conflict=client_id`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ client_id: clientId, website: website || null, updated_at: new Date().toISOString() }) })
+        if (!r.ok) return res.status(500).json({ error: 'Couldn’t save the website' })
+        return res.json({ ok: true, website })
+      }
+      let canAdd = null
       let row = { client_id: clientId, monday_board_id: null, monday_board_name: null, monday_group_id: null, monday_group_name: null, updated_at: new Date().toISOString() }
       if (boardId) {
         const m = monday()
@@ -211,10 +274,11 @@ export default async function handler(req, res) {
         const g = groupId ? (b.groups || []).find(x => x.id === groupId) : null
         if (groupId && !g) return res.status(400).json({ error: 'That group isn’t on the board' })
         row = { ...row, monday_board_id: String(b.id), monday_board_name: b.name, monday_group_id: g?.id || null, monday_group_name: g?.title || null }
+        canAdd = b.canAdd
       }
       const r = await db('hub_clients?on_conflict=client_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row) })
       if (!r.ok) return res.status(500).json({ error: 'Couldn’t save the board' })
-      return res.json({ ok: true })
+      return res.json({ ok: true, canAdd })
     }
 
     if (op === 'invite' && req.method === 'POST') {

@@ -26,3 +26,7 @@ The hub's Dashboard shows a client the hours left across their open support bloc
 Page: /clients/:client/hub
 Also: connect wfm, reconnect workflowmax, sync now
 An admin opens any client's hub setup, WorkflowMax hours, and clicks Connect WorkflowMax, then signs in to WorkflowMax and approves it. That's once for every client. Sync now pulls the blocks straight away. If WorkflowMax ever stops accepting the sign-in, the panel says so and Connect again fixes it; the hub keeps the last hours until then.
+
+## How do clients send a page or screenshots with a request
+Page: /clients
+Add the client's website on the Monday board card in the Support tab (or it uses the sitemap's domain). The client then only types the end of the address, like "about", and the request carries the full link. They can add up to five screenshots (pick, drop or paste); they're shrunk before sending and land in the item's Files column on Monday. If requests don't land, make help@distl an owner of the board on Monday.

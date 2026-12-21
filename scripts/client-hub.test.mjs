@@ -52,5 +52,16 @@ check(hub.looksLikeEmail('a@b.co') && !hub.looksLikeEmail('nope'), 'email check'
   check(res.status.label === 'Done', 'an item in a Resolved group is Done')
 }
 
+{
+  check(hub.siteHost('https://www.Acme.com.au/about?x=1') === 'www.acme.com.au' && hub.siteHost('nope') === '', 'a website becomes a bare host')
+  check(hub.pageUrl('about', 'acme.com.au') === 'https://acme.com.au/about', 'a slug becomes the full address')
+  check(hub.pageUrl('/about/team', 'https://acme.com.au/') === 'https://acme.com.au/about/team', 'a leading slash is fine')
+  check(hub.pageUrl('acme.com.au/about', 'acme.com.au') === 'https://acme.com.au/about', 'typing the site again is not doubled')
+  check(hub.pageUrl('https://other.com/x', 'acme.com.au') === 'https://other.com/x', 'a full address is kept')
+  check(hub.pageUrl('about', '') === 'about', 'no website: kept as typed')
+  check(hub.cleanRequest({ title: 't', page: 'contact' }, 'acme.com.au').page === 'https://acme.com.au/contact', 'the request carries the full page address')
+  check(hub.requestUpdateBody({ title: 't', details: '', page: '', urgency: 'whenever', screenshots: 2 }, 'Jo').includes('Screenshots: 2'), 'the update says screenshots are in the files')
+}
+
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nAll client hub checks passed')
