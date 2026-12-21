@@ -87,7 +87,7 @@ function ClientList({ pathname, onClose, collapsed }) {
   const examples = useMemo(() => (can('example_client') ? clients.filter(isExample).sort(byName) : []), [clients, can])
   const active = useMemo(() => clients.filter(c => c.is_active && !isExample(c)).sort(byName), [clients])
   const prospects = useMemo(() => (can('blueprint') ? clients.filter(c => clientStage(c) === 'prospect' && !isExample(c)).sort(byName) : []), [clients, can])
-  const tabsFor = c => clientTabs(c, forClient(c.id), { can })
+  const tabsFor = c => clientTabs(c, forClient(c.id), { can, pathname })
   // Auto-expand the client whose page is open
   const currentRef = pathname.match(CLIENT_PATH)?.[1] || null
   const currentId = findClientByRef(clients, currentRef)?.id || null

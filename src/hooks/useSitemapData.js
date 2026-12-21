@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { invalidateActiveServices } from './useActiveServices'
 import { fetchAllRows, fetchAllIn } from '../lib/fetchAll'
 import { generateId } from '../lib/constants'
 import { buildSampleSitemap } from '../lib/sitemap/sampleData.js'
@@ -216,6 +217,7 @@ export function useSitemapData(clientId) {
     await runWrite(() => supabase.from('sitemaps').insert({ id, client_id: clientId, review_cadence: 'quarterly', is_foundations: foundations, menus: sm.menus }))
     await runWrite(() => supabase.from('sitemap_page_templates').insert(templates.map(({ id: tid, sitemap_id, code, name, description, blocks, sort_order }) => ({ id: tid, sitemap_id, code, name, description, blocks, sort_order }))))
     await runWrite(() => supabase.from('sitemap_versions').insert({ id: plan.id, sitemap_id: id, name: plan.name, type: 'plan', sort_order: 0 }))
+    invalidateActiveServices() // the Sitemap tab shows from here on
     return sm
   }, [clientId, runWrite])
 
@@ -228,6 +230,7 @@ export function useSitemapData(clientId) {
     setSitemap(null)
     if (!supabase) return
     await runWrite(() => supabase.from('sitemaps').delete().eq('id', id))
+    invalidateActiveServices()
   }, [sitemap, runWrite])
 
   const updateSitemap = useCallback((fields) => {
