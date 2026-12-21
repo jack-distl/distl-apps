@@ -43,7 +43,7 @@ function Connect({ clientId, hub, onSaved }) {
   const select = 'rounded-2xl border border-sage-line bg-white px-3 py-2 text-sm'
   return (
     <div className="grid gap-3">
-      {!ready && <p className="text-sm text-ink-soft">The hub's Monday account isn't connected yet (HUB_MONDAY_TOKEN on Vercel). Once it is, its boards show here.</p>}
+      {!ready && <p className="text-sm text-ink-soft">The hub's Monday account isn't connected yet (CLIPPY_MONDAY_TOKEN on Vercel). Once it is, its boards show here.</p>}
       {hub?.monday_board_name && <p className="text-sm">Requests live on <span className="font-medium">{hub.monday_board_name}</span>{hub.monday_group_name ? <>, group <span className="font-medium">{hub.monday_group_name}</span></> : ''}.</p>}
       {boards === null ? <LoadingSpinner size="sm" /> : boards.length > 0 && (
         <div className="flex flex-wrap gap-3">

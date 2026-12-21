@@ -15,7 +15,7 @@
 //   GET  op=boards                the boards the hub's Monday account can see
 //   POST op=invite    { clientId, email, name } a hub login, emailed an invite
 //
-// Monday goes through the hub's own Monday account (HUB_MONDAY_TOKEN), which
+// Monday goes through the hub's own Monday account (CLIPPY_MONDAY_TOKEN), which
 // only joins the boards linked to a hub, so its token can't reach the rest.
 
 import { requireUser, supabaseAdminHeaders, SUPABASE_URL } from './_lib/auth.js'
@@ -55,8 +55,9 @@ async function requireTeam(req, res) {
 }
 
 function monday() {
-  if (!process.env.HUB_MONDAY_TOKEN) return null
-  return new MondayClient(process.env.HUB_MONDAY_TOKEN)
+  const token = process.env.CLIPPY_MONDAY_TOKEN
+  if (!token) return null
+  return new MondayClient(token)
 }
 
 const ITEM_FIELDS = `id name created_at updated_at state
@@ -134,7 +135,7 @@ export default async function handler(req, res) {
       if (!UUID.test(clientId)) return res.status(400).json({ error: 'Which client?' })
       const data = await clientPayload(clientId)
       if (!data) return res.status(404).json({ error: 'Client not found' })
-      return res.json({ ...data, mondayReady: !!process.env.HUB_MONDAY_TOKEN })
+      return res.json({ ...data, mondayReady: !!process.env.CLIPPY_MONDAY_TOKEN })
     }
 
     if (op === 'boards' && req.method === 'GET') {
