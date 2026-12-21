@@ -10,9 +10,9 @@ import HubView from './HubView'
 
 function Shell({ children }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F4F4F4] px-5 py-12 font-sans text-[#1B1B1B]">
+    <div className="flex min-h-screen items-center justify-center bg-cream px-5 py-12 font-sans text-ink">
       <div className="w-full max-w-md rounded-[2rem] bg-white p-8">
-        <p className="text-[26px] font-semibold tracking-tight">distl<span className="text-[#FF7D7F]">.</span></p>
+        <img src="/logos/distl-type-coral.svg" alt="Distl" className="h-7 w-auto" />
         {children}
       </div>
     </div>
@@ -53,19 +53,19 @@ function SignIn() {
   return (
     <Shell>
       <h1 className="mt-8 text-4xl font-extralight tracking-tight">Your client hub</h1>
-      <p className="mt-2 text-[#464646]">Your requests with Distl, all in one place.</p>
-      <button type="button" onClick={google} className="mt-8 flex w-full items-center justify-center gap-3 rounded-full border border-[#E2E3E4] px-5 py-3 text-sm font-medium hover:border-[#1B1B1B]">
+      <p className="mt-2 text-ink-soft">Your requests with Distl, all in one place.</p>
+      <button type="button" onClick={google} className="mt-8 flex w-full items-center justify-center gap-3 rounded-full border border-sage-line px-5 py-3 text-sm font-medium hover:border-ink">
         <GoogleMark /> Sign in with Google
       </button>
-      <div className="my-6 flex items-center gap-3 text-xs text-[#464646]"><span className="h-px flex-1 bg-[#E2E3E4]" />or<span className="h-px flex-1 bg-[#E2E3E4]" /></div>
+      <div className="my-6 flex items-center gap-3 text-xs text-ink-soft"><span className="h-px flex-1 bg-sage-line" />or<span className="h-px flex-1 bg-sage-line" /></div>
       {state.sent ? (
-        <p className="rounded-2xl bg-[#FFF0F6] px-4 py-3 text-sm leading-relaxed">If that email has a hub, a sign-in link is on its way. Open it on this device.</p>
+        <p className="rounded-2xl bg-pink-50 px-4 py-3 text-sm leading-relaxed">If that email has a hub, a sign-in link is on its way. Open it on this device.</p>
       ) : (
         <form onSubmit={link} className="grid gap-3">
           <label className="grid gap-1.5 text-sm font-medium">Email
-            <input id="hub-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full rounded-2xl border border-[#E2E3E4] px-4 py-3 text-base focus:border-[#FF7D7F] focus:outline-none" />
+            <input id="hub-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full rounded-2xl border border-sage-line px-4 py-3 text-base focus:border-pink focus:outline-none" />
           </label>
-          <button type="submit" disabled={state.sending} className="rounded-full bg-[#FF7D7F] px-5 py-3 text-sm font-medium text-white hover:bg-[#f0666a] disabled:opacity-60">
+          <button type="submit" disabled={state.sending} className="rounded-full bg-pink px-5 py-3 text-sm font-medium text-white hover:bg-pink-dark disabled:opacity-60">
             {state.sending ? 'Sending…' : 'Email me a sign-in link'}
           </button>
         </form>
@@ -107,19 +107,19 @@ export default function HubApp() {
     if (!r.ok) throw new Error(j.error || 'That didn’t send. Try again.')
   }
 
-  if (session === undefined) return <div className="min-h-screen bg-[#F4F4F4]" />
-  if (!hubSupabase) return <Shell><p className="mt-6 text-[#464646]">The client hub isn't switched on yet.</p></Shell>
+  if (session === undefined) return <div className="min-h-screen bg-cream" />
+  if (!hubSupabase) return <Shell><p className="mt-6 text-ink-soft">The client hub isn't switched on yet.</p></Shell>
   if (!session) return <SignIn />
   if (state.error === 'not_set_up') {
     return (
       <Shell>
         <h1 className="mt-8 text-3xl font-extralight tracking-tight">This account isn't set up for a hub</h1>
-        <p className="mt-2 text-[#464646]">You're signed in as {session.user?.email}. Ask your Distl account manager to add this email, or sign in with the one they invited.</p>
-        <button type="button" onClick={signOut} className="mt-6 rounded-full border border-[#E2E3E4] px-5 py-2.5 text-sm font-medium hover:border-[#1B1B1B]">Sign out</button>
+        <p className="mt-2 text-ink-soft">You're signed in as {session.user?.email}. Ask your Distl account manager to add this email, or sign in with the one they invited.</p>
+        <button type="button" onClick={signOut} className="mt-6 rounded-full border border-sage-line px-5 py-2.5 text-sm font-medium hover:border-ink">Sign out</button>
       </Shell>
     )
   }
-  if (state.loading) return <div className="min-h-screen bg-[#F4F4F4]" />
-  if (!state.data) return <Shell><p className="mt-6 text-[#464646]">{state.error}</p><button type="button" onClick={load} className="mt-4 text-sm font-medium text-[#FF7D7F]">Try again</button></Shell>
+  if (state.loading) return <div className="min-h-screen bg-cream" />
+  if (!state.data) return <Shell><p className="mt-6 text-ink-soft">{state.error}</p><button type="button" onClick={load} className="mt-4 text-sm font-medium text-pink">Try again</button></Shell>
   return <HubView data={state.data} onCreate={create} onSignOut={signOut} onRefresh={() => setTimeout(load, 1500)} />
 }

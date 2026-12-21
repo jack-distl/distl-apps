@@ -4,16 +4,17 @@ import { URGENCY, dashboard } from '../../lib/clientHub'
 import { hoursLabel, topUpMailto } from '../../lib/wfmHours'
 
 // The client hub as the client sees it: Dashboard and Requests, in the
-// proposals' look like the client snapshot. Draws what api/hub.js returns
+// app's own look (logo, tabs, coral and cream). `embedded` draws it inside
+// the app, on the Support tab in Client view, without its own header. Draws what api/hub.js returns
 // and nothing else, so /hub and the team's preview are the same screen.
 // Anything empty is hidden. With no onCreate (the team's preview) the new
 // request form shows but can't send.
 
 const TONE = {
-  done: 'bg-[#E3F1E6] text-[#1D4A2B]',
-  progress: 'bg-[#FFD0E6] text-[#1B1B1B]',
-  waiting: 'bg-[#FF7D7F] text-white',
-  booked: 'bg-[#E2E3E4] text-[#1B1B1B]',
+  done: 'bg-emerald-50 text-emerald-800',
+  progress: 'bg-pink-soft text-ink',
+  waiting: 'bg-pink text-white',
+  booked: 'bg-sage text-ink',
 }
 const day = iso => (iso ? new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : '')
 
@@ -24,10 +25,10 @@ function Pill({ status }) {
 function RequestRow({ r, onOpen }) {
   return (
     <li>
-      <button type="button" onClick={() => onOpen(r)} className="flex w-full items-center justify-between gap-4 border-t border-[#E2E3E4] py-3 text-left hover:text-[#FF7D7F]">
+      <button type="button" onClick={() => onOpen(r)} className="flex w-full items-center justify-between gap-4 border-t border-sage-line py-3 text-left hover:text-pink">
         <span className="min-w-0">
           <span className="block truncate font-medium">{r.name}</span>
-          <span className="text-xs text-[#464646]">{day(r.createdAt)}</span>
+          <span className="text-xs text-ink-soft">{day(r.createdAt)}</span>
         </span>
         <Pill status={r.status} />
       </button>
@@ -38,17 +39,17 @@ function RequestRow({ r, onOpen }) {
 function RequestDetail({ r, onBack }) {
   return (
     <section className="rounded-[2rem] bg-white p-6 sm:p-8">
-      <button type="button" onClick={onBack} className="mb-4 inline-flex items-center gap-1.5 text-sm text-[#464646] hover:text-[#FF7D7F]"><ArrowLeft size={14} /> All requests</button>
+      <button type="button" onClick={onBack} className="mb-4 inline-flex items-center gap-1.5 text-sm text-ink-soft hover:text-pink"><ArrowLeft size={14} /> All requests</button>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h2 className="text-3xl font-extralight tracking-tight">{r.name}</h2>
         <Pill status={r.status} />
       </div>
-      {r.createdAt && <p className="mt-1 text-sm text-[#464646]">Asked {day(r.createdAt)}</p>}
+      {r.createdAt && <p className="mt-1 text-sm text-ink-soft">Asked {day(r.createdAt)}</p>}
       {r.updates.length > 0 && (
         <ul className="mt-6 grid gap-3">
           {r.updates.map((u, i) => (
-            <li key={i} className={`rounded-[1.5rem] p-4 ${u.from === 'You' ? 'bg-[#F4F4F4]' : 'bg-[#FFF0F6]'}`}>
-              <p className="mb-1 text-xs font-medium text-[#464646]">{u.from}{u.at ? `, ${day(u.at)}` : ''}</p>
+            <li key={i} className={`rounded-[1.5rem] p-4 ${u.from === 'You' ? 'bg-sage' : 'bg-pink-50'}`}>
+              <p className="mb-1 text-xs font-medium text-ink-soft">{u.from}{u.at ? `, ${day(u.at)}` : ''}</p>
               <p className="whitespace-pre-line leading-relaxed">{u.text}</p>
             </li>
           ))}
@@ -65,15 +66,15 @@ function HoursPanel({ hours, clientName, fromName }) {
     <section className="rounded-[2rem] bg-white p-6 sm:p-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-[#464646]">{usedUp ? 'Your block of hours' : 'Hours left in your block'}</p>
+          <p className="text-sm text-ink-soft">{usedUp ? 'Your block of hours' : 'Hours left in your block'}</p>
           <p className="mt-2 text-6xl font-extralight leading-none tracking-tight">{usedUp ? 'All used' : hours.leftHours}</p>
         </div>
-        <a href={topUpMailto(clientName, hours, fromName)} className="inline-flex items-center gap-2 rounded-full bg-[#1B1B1B] px-6 py-3 text-sm font-medium text-white hover:bg-[#333]"><Plus size={16} /> Top up</a>
+        <a href={topUpMailto(clientName, hours, fromName)} className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 text-sm font-medium text-white hover:bg-black"><Plus size={16} /> Top up</a>
       </div>
-      <div className="mt-5 h-2.5 overflow-hidden rounded-full bg-[#F4F4F4]" aria-hidden="true">
-        <div className={`h-full rounded-full ${usedUp ? 'bg-[#FF7D7F]' : 'bg-[#1B1B1B]'}`} style={{ width: `${Math.round(hours.usedShare * 100)}%` }} />
+      <div className="mt-5 h-2.5 overflow-hidden rounded-full bg-sage" aria-hidden="true">
+        <div className={`h-full rounded-full ${usedUp ? 'bg-pink' : 'bg-ink'}`} style={{ width: `${Math.round(hours.usedShare * 100)}%` }} />
       </div>
-      <p className="mt-2 text-sm text-[#464646]">
+      <p className="mt-2 text-sm text-ink-soft">
         {hoursLabel(hours.usedHours)} used of {hoursLabel(hours.blockHours)}
         {hours.overHours > 0 ? `, ${hoursLabel(hours.overHours)} over` : ''}
         {hours.asOf ? `. As of ${day(hours.asOf)}` : ''}
@@ -97,7 +98,7 @@ function NewRequest({ onCreate, onDone, onCancel }) {
       setState({ sending: false, error: err.message || 'That didn’t send. Try again.' })
     }
   }
-  const field = 'w-full rounded-2xl border border-[#E2E3E4] bg-white px-4 py-3 text-base focus:border-[#FF7D7F] focus:outline-none'
+  const field = 'w-full rounded-2xl border border-sage-line bg-white px-4 py-3 text-base focus:border-pink focus:outline-none'
   return (
     <form onSubmit={submit} className="rounded-[2rem] bg-white p-6 sm:p-8">
       <h2 className="text-3xl font-extralight tracking-tight">What do you need?</h2>
@@ -115,7 +116,7 @@ function NewRequest({ onCreate, onDone, onCancel }) {
           <legend className="mb-1.5 text-sm font-medium">How soon</legend>
           <div className="flex flex-wrap gap-2">
             {URGENCY.map(u => (
-              <label key={u.id} className={`cursor-pointer rounded-full border px-4 py-2 text-sm ${form.urgency === u.id ? 'border-[#1B1B1B] bg-[#1B1B1B] text-white' : 'border-[#E2E3E4]'}`}>
+              <label key={u.id} className={`cursor-pointer rounded-full border px-4 py-2 text-sm ${form.urgency === u.id ? 'border-ink bg-ink text-white' : 'border-sage-line'}`}>
                 <input type="radio" name="hub-urgency" value={u.id} checked={form.urgency === u.id} onChange={set('urgency')} className="sr-only" />
                 {u.label}
               </label>
@@ -125,17 +126,17 @@ function NewRequest({ onCreate, onDone, onCancel }) {
       </div>
       {state.error && <p className="mt-4 text-sm text-red-600">{state.error}</p>}
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={!onCreate || state.sending} className="rounded-full bg-[#FF7D7F] px-6 py-3 text-sm font-medium text-white hover:bg-[#f0666a] disabled:opacity-60">
+        <button type="submit" disabled={!onCreate || state.sending} className="rounded-full bg-pink px-6 py-3 text-sm font-medium text-white hover:bg-pink-dark disabled:opacity-60">
           {state.sending ? 'Sending…' : 'Send it to Distl'}
         </button>
-        <button type="button" onClick={onCancel} className="text-sm text-[#464646] hover:text-[#1B1B1B]">Cancel</button>
-        {!onCreate && <span className="text-sm text-[#464646]">Preview only: the client sends from here.</span>}
+        <button type="button" onClick={onCancel} className="text-sm text-ink-soft hover:text-ink">Cancel</button>
+        {!onCreate && <span className="text-sm text-ink-soft">Preview only: the client sends from here.</span>}
       </div>
     </form>
   )
 }
 
-export default function HubView({ data, onCreate, onSignOut, onRefresh }) {
+export default function HubView({ data, onCreate, onSignOut, onRefresh, embedded = false }) {
   const [tab, setTab] = useState('dashboard')
   const [open, setOpen] = useState(null)
   const [asking, setAsking] = useState(false)
@@ -150,45 +151,54 @@ export default function HubView({ data, onCreate, onSignOut, onRefresh }) {
 
   const tabs = [{ id: 'dashboard', label: 'Dashboard' }, ...(data.connected ? [{ id: 'requests', label: 'Requests' }] : [])]
 
-  return (
-    <div className="min-h-screen bg-[#F4F4F4] font-sans text-[#1B1B1B]">
-      <header className="border-b border-[#E2E3E4] bg-white">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
-          <span className="text-[26px] font-semibold tracking-tight">distl<span className="text-[#FF7D7F]">.</span></span>
-          <nav className="flex gap-1.5">
-            {tabs.map(t => (
-              <button key={t.id} type="button" onClick={() => show(t.id)} className={`rounded-full px-4 py-2 text-sm ${tab === t.id ? 'bg-[#1B1B1B] text-white' : 'hover:bg-[#F4F4F4]'}`}>{t.label}</button>
-            ))}
-          </nav>
-          <span className="ml-auto flex items-center gap-4 text-sm text-[#464646]">
-            {data.client?.name}
-            {onSignOut && <button type="button" onClick={onSignOut} className="hover:text-[#FF7D7F]">Sign out</button>}
-          </span>
-        </div>
-      </header>
+  const nav = (
+    <nav className="flex flex-wrap items-end gap-x-6 gap-y-2">
+      {tabs.map(t => (
+        <button key={t.id} type="button" onClick={() => show(t.id)} aria-current={tab === t.id ? 'page' : undefined}
+          className={`-mb-px border-b-2 pb-2.5 text-sm transition-colors ${tab === t.id ? 'border-pink font-medium text-ink' : 'border-transparent text-ink-soft hover:text-ink'}`}>{t.label}</button>
+      ))}
+    </nav>
+  )
 
-      <main className="mx-auto grid max-w-5xl gap-5 px-5 py-8">
+  return (
+    <div className={embedded ? 'text-ink' : 'min-h-screen bg-cream text-ink'}>
+      {embedded ? (
+        <div className="border-b border-sage-line">{nav}</div>
+      ) : (
+        <header className="border-b border-sage-line bg-white">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-end gap-x-8 gap-y-3 px-5 pt-4">
+            <img src="/logos/distl-type-coral.svg" alt="Distl" className="mb-3 h-6 w-auto" />
+            {nav}
+            <span className="mb-3 ml-auto flex items-center gap-4 text-sm text-ink-soft">
+              {data.client?.name}
+              {onSignOut && <button type="button" onClick={onSignOut} className="hover:text-pink">Sign out</button>}
+            </span>
+          </div>
+        </header>
+      )}
+
+      <main className={embedded ? 'grid gap-5 py-6' : 'mx-auto grid max-w-5xl gap-5 px-5 py-8'}>
         {tab === 'dashboard' && (
           <>
             <section className="flex flex-wrap items-end justify-between gap-4">
               <h1 className="text-4xl font-extralight tracking-tight sm:text-5xl">{firstName ? `Hi ${firstName}` : `Hi ${data.client?.name || ''}`}</h1>
               {data.connected && (
-                <button type="button" onClick={ask} className="inline-flex items-center gap-2 rounded-full bg-[#FF7D7F] px-6 py-3 text-sm font-medium text-white hover:bg-[#f0666a]"><Plus size={16} /> I need help</button>
+                <button type="button" onClick={ask} className="inline-flex items-center gap-2 rounded-full bg-pink px-6 py-3 text-sm font-medium text-white hover:bg-pink-dark"><Plus size={16} /> I need help</button>
               )}
             </section>
             {data.hours && <HoursPanel hours={data.hours} clientName={data.client?.name} fromName={data.login?.name} />}
             {data.connected ? (
               <div className="grid items-start gap-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-                <section className="rounded-[2rem] bg-[#1B1B1B] p-6 text-white sm:p-8">
+                <section className="rounded-[2rem] bg-ink p-6 text-white sm:p-8">
                   <p className="text-sm opacity-75">Open requests</p>
                   <p className="mt-2 text-7xl font-extralight leading-none tracking-tight">{summary.open}</p>
-                  {summary.waiting > 0 && <p className="mt-4 text-sm"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-[#FF7D7F]" />{summary.waiting} waiting on you</p>}
+                  {summary.waiting > 0 && <p className="mt-4 text-sm"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-pink" />{summary.waiting} waiting on you</p>}
                 </section>
                 {summary.recent.length > 0 && (
                   <section className="rounded-[2rem] bg-white p-6 sm:p-8">
                     <h2 className="mb-2 text-2xl font-extralight tracking-tight">Your latest requests</h2>
                     <ul>{summary.recent.map(r => <RequestRow key={r.id} r={r} onOpen={x => { setTab('requests'); setOpen(x) }} />)}</ul>
-                    <button type="button" onClick={() => show('requests')} className="mt-3 text-sm font-medium text-[#FF7D7F]">All requests</button>
+                    <button type="button" onClick={() => show('requests')} className="mt-3 text-sm font-medium text-pink">All requests</button>
                   </section>
                 )}
               </div>
@@ -207,12 +217,12 @@ export default function HubView({ data, onCreate, onSignOut, onRefresh }) {
                 <section className="rounded-[2rem] bg-white p-6 sm:p-8">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-3xl font-extralight tracking-tight">Requests</h1>
-                    <button type="button" onClick={ask} className="inline-flex items-center gap-2 rounded-full bg-[#FF7D7F] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#f0666a]"><Plus size={16} /> New request</button>
+                    <button type="button" onClick={ask} className="inline-flex items-center gap-2 rounded-full bg-pink px-5 py-2.5 text-sm font-medium text-white hover:bg-pink-dark"><Plus size={16} /> New request</button>
                   </div>
-                  {sent && <p className="mb-2 rounded-2xl bg-[#FFF0F6] px-4 py-3 text-sm">Got it, thanks. It's with the team and will show here in a moment.</p>}
+                  {sent && <p className="mb-2 rounded-2xl bg-pink-50 px-4 py-3 text-sm">Got it, thanks. It's with the team and will show here in a moment.</p>}
                   {requests.length > 0
                     ? <ul>{requests.map(r => <RequestRow key={r.id} r={r} onOpen={setOpen} />)}</ul>
-                    : <p className="text-[#464646]">Nothing yet. Anything you need, send it through here.</p>}
+                    : <p className="text-ink-soft">Nothing yet. Anything you need, send it through here.</p>}
                 </section>
               )
         )}

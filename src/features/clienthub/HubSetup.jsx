@@ -5,6 +5,7 @@ import { Fold } from '../../components/Fold'
 import { ClientTabs } from '../../components/ClientTabs'
 import { useClientRoute } from '../../hooks'
 import { useAccess } from '../../hooks/useAccess'
+import { useClientView } from '../../hooks/useClientView'
 import { supabase } from '../../lib/supabase'
 import { apiFetch } from '../../lib/apiFetch'
 import { HUB_PATH, looksLikeEmail } from '../../lib/clientHub'
@@ -125,6 +126,7 @@ function Logins({ clientId, logins, onChange }) {
 
 export default function HubSetup() {
   const { client, clientId, clientsLoading } = useClientRoute()
+  const { clientView } = useClientView()
   const [hub, setHub] = useState(null)
   const [logins, setLogins] = useState([])
   const [preview, setPreview] = useState({ loading: true, data: null, error: '' })
@@ -155,35 +157,37 @@ export default function HubSetup() {
   const live = logins.filter(l => !l.disabled_at).length
   const saved = () => { loadRows(); loadPreview() }
 
+  // Client view shows the hub exactly as the client sees it; team view is
+  // the setup: board, hours, users
+  const clientSees = preview.loading ? <div className="flex justify-center py-16"><LoadingSpinner /></div>
+    : preview.data ? <HubView data={preview.data} embedded />
+      : <p className="py-6 text-sm text-red-600">{preview.error}</p>
+
   return (
     <div className="w-full max-w-[1860px]">
       <ClientTabs client={client} />
+      {clientView ? clientSees : (
       <section className="mb-6 rounded-[2rem] border border-sage-line bg-white p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl">
-            <h1 className="text-3xl font-extralight tracking-tight text-ink">Support</h1>
-            <p className="mt-1 text-sm text-ink-soft">Where {client.name} signs in to see their requests and send new ones, instead of a Monday link. The team keeps working in Monday.</p>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-2xl">
+              <h1 className="text-3xl font-extralight tracking-tight text-ink">Support</h1>
+              <p className="mt-1 text-sm text-ink-soft">Where {client.name} signs in to see their requests and send new ones, instead of a Monday link. The team keeps working in Monday.</p>
+            </div>
+            <a href={HUB_PATH} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-pink hover:text-pink-dark"><ExternalLink size={14} /> Open the hub</a>
           </div>
-          <a href={HUB_PATH} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-pink hover:text-pink-dark"><ExternalLink size={14} /> Open the hub</a>
-        </div>
-        <div className="mt-5 grid gap-3">
-          <Fold title="Monday board" summary={hub?.monday_board_name ? `${hub.monday_board_name}${hub.monday_group_name ? `, ${hub.monday_group_name}` : ''}` : 'Not picked yet'}>
-            <Connect clientId={clientId} hub={hub} onSaved={saved} />
-          </Fold>
-          <Fold title="WorkflowMax hours" summary={wfmSummary(wfm, hub)} defaultOpen={new URLSearchParams(window.location.search).has('wfm')}>
-            <WfmHours client={client} clientId={clientId} hub={hub} status={wfm} reload={() => { reloadWfm(); loadPreview() }} onLinked={() => { loadRows(); reloadWfm(); loadPreview() }} />
-          </Fold>
-          <Fold title="Users" summary={logins.length ? `${live} of ${logins.length} on` : 'Nobody yet'}>
-            <Logins clientId={clientId} logins={logins} onChange={loadRows} />
-          </Fold>
-        </div>
-      </section>
-      <h2 className="mb-3 text-xl font-extralight tracking-tight text-ink">What {client.name} sees</h2>
-      <div className="overflow-hidden rounded-[2rem] border border-sage-line">
-        {preview.loading ? <div className="flex justify-center py-16"><LoadingSpinner /></div>
-          : preview.data ? <HubView data={preview.data} />
-            : <p className="p-6 text-sm text-red-600">{preview.error}</p>}
-      </div>
+          <div className="mt-5 grid gap-3">
+            <Fold title="Monday board" summary={hub?.monday_board_name ? `${hub.monday_board_name}${hub.monday_group_name ? `, ${hub.monday_group_name}` : ''}` : 'Not picked yet'}>
+              <Connect clientId={clientId} hub={hub} onSaved={saved} />
+            </Fold>
+            <Fold title="WorkflowMax hours" summary={wfmSummary(wfm, hub)} defaultOpen={new URLSearchParams(window.location.search).has('wfm')}>
+              <WfmHours client={client} clientId={clientId} hub={hub} status={wfm} reload={() => { reloadWfm(); loadPreview() }} onLinked={() => { loadRows(); reloadWfm(); loadPreview() }} />
+            </Fold>
+            <Fold title="Users" summary={logins.length ? `${live} of ${logins.length} on` : 'Nobody yet'}>
+              <Logins clientId={clientId} logins={logins} onChange={loadRows} />
+            </Fold>
+          </div>
+        </section>
+      )}
     </div>
   )
 }
