@@ -15,6 +15,19 @@ export function AuthCallback() {
       return
     }
 
+    // A refused sign-in comes back with an error in the address. The database
+    // only lets in new distl.com.au logins, so say that rather than "expired".
+    const params = new URLSearchParams(window.location.search + '&' + window.location.hash.substring(1))
+    const urlError = params.get('error_description') || params.get('error')
+    if (urlError) {
+      setError(/database error|signups? not allowed|not allowed/i.test(urlError)
+        ? 'Only distl.com.au accounts can sign in here. Pick your Distl Google account and try again.'
+        : `Sign-in didn’t work: ${urlError}`)
+      return
+    }
+
+    const goHome = () => navigate('/', { replace: true })
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_IN' && session) {
         const hashParams = new URLSearchParams(window.location.hash.substring(1))
@@ -25,13 +38,20 @@ export function AuthCallback() {
         if (isInvite) {
           navigate('/auth/set-password', { replace: true })
         } else {
-          navigate('/', { replace: true })
+          goHome()
         }
       }
 
       if (event === 'PASSWORD_RECOVERY') {
         navigate('/auth/set-password', { replace: true })
       }
+    })
+
+    // Google sign-in can finish before this page listens: a session already
+    // there (and no invite) means we're in
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      const isInvite = /type=invite|type=recovery/.test(window.location.hash + window.location.search)
+      if (session && !isInvite) goHome()
     })
 
     const timeout = setTimeout(() => {
