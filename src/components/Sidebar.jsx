@@ -14,10 +14,10 @@ import { clientTabs, activeTab } from '../lib/clientTools'
 import { clientStage, isExample, EXAMPLE_LABEL, EXAMPLE_LINE } from '../lib/blueprint'
 
 const navItems = [
-  { label: 'Sitemap Tool', href: '/sitemap', icon: Map, feature: 'sitemap' },
+  { label: 'SEO Foundations', href: '/sitemap', icon: Map, feature: 'sitemap' },
   // The SEO plan lives on each client (Clients, then its tab); its shared
   // objective templates are edited here.
-  { label: 'Objective templates', href: '/okr/templates', icon: LayoutTemplate, feature: 'objective_templates' },
+  { label: 'OKR templates', href: '/okr/templates', icon: LayoutTemplate, feature: 'objective_templates' },
   { label: 'Blueprint library', href: '/blueprint/library', icon: Compass, feature: 'blueprint_library' },
   { label: 'Retainers and processes', href: '/processes', icon: BookOpen, feature: 'processes' },
   { label: 'Settings', href: '/settings', icon: SlidersHorizontal, feature: 'settings' },
