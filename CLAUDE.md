@@ -237,6 +237,17 @@ Everything the WordPress build (`DistlDev/distl-app-wp`) had now lives here, its
 - **Onboarding checklists** (`features/hub/ClientChecklists.jsx`, `lib/checklists.js`, `hooks/useClientChecklists.js`): on the client Overview. Adding a client asks for the name, then which services they're starting on (optional), then a retainer box for each service picked (paid and organic social share the one social media retainer); nothing presumes SEO. The services go on the Blueprint as running and an onboarding checklist starts with the Every client onboarding steps plus each service's Set-up steps. Adding a service from the + on the tabs starts a short one (Adding a service plus that service's Set-up). Or Start a checklist on the Overview. The items are the numbered steps of those sections, copied into the checklist when it starts (`client_checklists`, so a later page edit doesn't change one under way); ticks keep who and when, and each section has Tick all / Untick all. Items draw their **bold** and [links](…) as on the process page, so a link shows as its words, not the URL. Each checklist shows as lines of stages, one per service (`checklistLines`): each service's Set-up is split into stages by its `###` headings (Brief, Strategy and so on), a line fills as steps are ticked, Next up under each line ticks the next step in one click, and a stage opens its steps. In Client view the Blueprint shows any onboarding still under way as "Getting you started" (`ClientOnboardingLines`): the same lines with plain stage names, a We're here marker, what they get at the end of the stage and what we need from them, from `CLIENT_STAGES` in `lib/checklists.js` (keyed by the stage headings; no steps, names or tools). Feature `onboarding`
 - **Tests**: `pnpm test` runs the sitemap tests plus the Blueprint, plans, routes, Results, Example, plan hours / Monday and processes checks (`scripts/*.test.mjs`)
 
+### Client hub (`src/features/clienthub/`, `lib/clientHub.js`, `api/hub.js`)
+
+Beta feature `client_hub`. A login for clients at `/hub`, so they stop getting Monday board links (from Jack and Tom, Dec 2026; spec https://claude.ai/artifact/FDLSUnLNAXXYDgD4unTnBG). Step one: Dashboard and Requests. Hours (WorkflowMax), help docs (SharePoint), Raise a job and the paperclip mascot come later.
+
+- **Client logins live in their own Supabase project** (`distl-client-hub`, `clkgkiznkabepdllrvku`, `lib/hubSupabase.js`, storage key `distl-hub-auth`), never the team's: here any signed in person reads every table. Sign in with Google or an emailed link (`shouldCreateUser: false`). The team client ignores sign-in links on `/hub` and the hub client only reads them there (`detectSessionInUrl`). `/hub` draws outside the team login and layout (`HubApp.jsx`), noindex
+- `api/hub.js` checks the hub session with the hub project, finds the one client the email belongs to (`hub_logins`, read with the service key) and returns only that client's name and requests. Ops: `me`, `request` for the client; `preview`, `boards`, `invite` for the team (Client hub switch, `loadAccess`)
+- Monday goes through the hub's own Monday account (`HUB_MONDAY_TOKEN`), a member of the hub boards only. Requests are the items on the client's board (or one group, `hub_clients`); a new request is a new item plus an update. A client sees each item's name, a plain status (Booked in, In progress, Waiting on you, Done) and only the updates the hub posted for them or team updates starting with "Client:" (`clientUpdate`); everything else stays internal. `pnpm test:hub`
+- Team side: Client hub on the Overview header opens `/clients/:client/hub` (`HubSetup.jsx`): Monday board, Logins (add, turn off; `api/hub?op=invite` emails a hub-project invite) and the hub exactly as the client sees it (`HubView.jsx`, shared with `/hub`)
+- Client view is the gate for anything the hub later shows from the app: only what Client view shows, read only
+- Env: `VITE_HUB_SUPABASE_URL`, `VITE_HUB_SUPABASE_ANON_KEY` (public), `HUB_SUPABASE_SERVICE_ROLE_KEY` (invites), `HUB_MONDAY_TOKEN`. Tables `hub_clients`, `hub_logins` (migration 036)
+
 ### Client snapshot (`src/features/snapshot/`, `lib/clientSnapshot.js`)
 
 Beta feature `snapshot`. One page a client opens from a link with no login: their goal, the monthly investment split by service, the journey so far (when each service started, then what's next), one panel per service with the plan running now beside its latest results, and Coming up next. In the proposals' look (Poppins, ExtraLight numbers, tint panels, ink panel for the money, pink numerals, coral dashes).
@@ -329,6 +340,7 @@ platform_settings (setting_key, value jsonb)   -- Settings lists; admins write
 process_pages (key, title, sections jsonb, updated_by_name)   -- Retainers and processes edits (migration 029); admins write
 client_checklists (client_id, kind onboarding|service, services, groups jsonb, ticks jsonb, started_by, completed_at)   -- migration 029
 client_snapshots (token unique, client_id, data jsonb, created_by, revoked_at, open_count, last_opened_at)   -- snapshot links (migration 032)
+hub_clients (client_id, monday_board_id, monday_group_id, ...), hub_logins (client_id, email unique, name, disabled_at, last_sign_in_at)   -- client hub (migration 036)
 wp_archive (table_name, rows jsonb)   -- every WordPress table as exported on the move (migration 028), no policies: service role only
 ```
 
@@ -379,6 +391,8 @@ wp_archive (table_name, rows jsonb)   -- every WordPress table as exported on th
 /admin/access         # Team access: who sees which features (admins only)
 /clients/:client/snapshot  # Client snapshot: preview and links
 /s/:token             # A client snapshot link (no login)
+/hub                  # The client hub: a client's own login (separate Supabase project)
+/clients/:client/hub  # Client hub setup and preview
 /oauth/consent        # Allow Claude (or another app) to connect as you
 /api/mcp              # The Claude connector (MCP server)
 ```
