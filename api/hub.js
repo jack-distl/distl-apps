@@ -12,7 +12,8 @@
 //   POST op=request   { title, details, page, urgency } adds an item to their board
 // Team ops (team session, Client hub switch on):
 //   GET  op=preview&client=<id>   the same as op=me, for that client
-//   POST op=connect   { clientId, boardUrl, groupId } admins: link that client's board
+//   GET  op=boards&q=…            admins: boards whose name matches, to pick one
+//   POST op=connect   { clientId, boardId | boardUrl, groupId } admins: link that client's board
 //   POST op=invite    { clientId, email, name } a hub login, emailed an invite
 //
 // Each client's connection is one Monday board: an admin pastes its link on
@@ -20,8 +21,9 @@
 // migration 037). Every Monday call below names that one board and nothing
 // else; a client never names a board, the server works it out from their
 // login. Monday has no per-board tokens, so the hub's account (help@distl,
-// CLIPPY_MONDAY_TOKEN) must be able to open the board, but the app never
-// reads, lists or writes any board other than the linked one.
+// CLIPPY_MONDAY_TOKEN) must be able to open the board. Admins search boards
+// by name to pick one (names only); after that the hub reads and writes
+// the linked board and nothing else.
 
 import { requireUser, requireAdmin, supabaseAdminHeaders, SUPABASE_URL } from './_lib/auth.js'
 import { loadAccess } from './assistant/_lib/data.js'
@@ -169,12 +171,32 @@ export default async function handler(req, res) {
       return res.json({ ...data, mondayReady: !!process.env.CLIPPY_MONDAY_TOKEN })
     }
 
+    if (op === 'boards' && req.method === 'GET') {
+      if (!(await requireAdmin(req, res))) return
+      const m = monday()
+      if (!m) return res.json({ ready: false, boards: [] })
+      const q = String(req.query?.q || '').trim().toLowerCase().slice(0, 80)
+      const fromLink = boardIdFromLink(q)
+      if (q.length < 2 && !fromLink) return res.json({ ready: true, boards: [] })
+      const data = fromLink
+        ? await m.query('query ($b: [ID!]) { boards(ids: $b) { id name } }', { b: [fromLink] })
+        : await m.query('query { boards(limit: 500, state: active, order_by: used_at) { id name } }')
+      const words = q.split(/\s+/).filter(Boolean)
+      const linked = await rows('hub_clients?select=client_id,monday_board_id')
+      const boards = (data?.boards || [])
+        .filter(b => fromLink || words.every(w => b.name.toLowerCase().includes(w)))
+        .filter(b => !/^subitems of /i.test(b.name))
+        .slice(0, 12)
+        .map(b => ({ id: String(b.id), name: b.name, clientId: linked.find(l => String(l.monday_board_id) === String(b.id))?.client_id || null }))
+      return res.json({ ready: true, boards })
+    }
+
     if (op === 'connect' && req.method === 'POST') {
       if (!(await requireAdmin(req, res))) return
       const clientId = String(req.body?.clientId || '')
       const link = String(req.body?.boardUrl || '').trim()
-      const boardId = link ? boardIdFromLink(link) : ''
-      if (link && !boardId) return res.status(400).json({ error: 'Paste the board’s link from Monday, like https://distl.monday.com/boards/123456' })
+      const boardId = req.body?.boardId ? String(req.body.boardId) : link ? boardIdFromLink(link) : ''
+      if ((link || req.body?.boardId) && !/^\d+$/.test(boardId)) return res.status(400).json({ error: 'Paste the board’s link from Monday, like https://distl.monday.com/boards/123456' })
       const groupId = req.body?.groupId ? String(req.body.groupId) : ''
       if (!UUID.test(clientId)) return res.status(400).json({ error: 'Which client?' })
       let row = { client_id: clientId, monday_board_id: null, monday_board_name: null, monday_group_id: null, monday_group_name: null, updated_at: new Date().toISOString() }

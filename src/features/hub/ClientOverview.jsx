@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Flag, LifeBuoy, Link2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Flag, Link2 } from 'lucide-react'
 import { LoadingSpinner, Hint, Stat, Tag } from '../../components'
 import { useClientRoute, useClientRetainers } from '../../hooks'
 import { useClientResults } from '../../hooks/useClientResults'
@@ -108,11 +108,6 @@ export default function ClientOverview() {
             {can('snapshot') && (
               <Link to={clientPath('clients', client, 'snapshot')} className="inline-flex items-center gap-1.5 rounded-full border border-sage-line px-3 py-1 text-xs font-medium text-ink-soft hover:border-pink hover:text-pink">
                 <Link2 size={13} /> Client snapshot
-              </Link>
-            )}
-            {can('client_hub') && (
-              <Link to={clientPath('clients', client, 'hub')} className="inline-flex items-center gap-1.5 rounded-full border border-sage-line px-3 py-1 text-xs font-medium text-ink-soft hover:border-pink hover:text-pink">
-                <LifeBuoy size={13} /> Client hub
               </Link>
             )}
           </div>

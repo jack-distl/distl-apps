@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, ExternalLink, UserPlus } from 'lucide-react'
+import { ExternalLink, UserPlus } from 'lucide-react'
 import { LoadingSpinner } from '../../components'
 import { Fold } from '../../components/Fold'
 import { ClientTabs } from '../../components/ClientTabs'
@@ -8,12 +7,11 @@ import { useClientRoute } from '../../hooks'
 import { useAccess } from '../../hooks/useAccess'
 import { supabase } from '../../lib/supabase'
 import { apiFetch } from '../../lib/apiFetch'
-import { clientPath } from '../../lib/clientRoutes'
 import { HUB_PATH, looksLikeEmail } from '../../lib/clientHub'
 import HubView from './HubView'
 import WfmHours, { useWfmStatus, wfmSummary } from './WfmHours'
 
-// The client hub, for the team (/clients/:client/hub): which Monday board
+// The client hub, for the team (the Support tab, /clients/:client/support): which Monday board
 // the client's requests live on, who can sign in, and the hub exactly as
 // the client sees it. Set up once, then forget about it.
 
@@ -21,33 +19,62 @@ const when = iso => (iso ? new Date(iso).toLocaleDateString('en-AU', { day: 'num
 
 function Connect({ clientId, hub, onSaved }) {
   const { realIsAdmin: isAdmin } = useAccess()
-  const [link, setLink] = useState('')
+  const [q, setQ] = useState('')
+  const [found, setFound] = useState(null)
+  const [ready, setReady] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const save = async (boardUrl, groupId) => {
+  useEffect(() => {
+    const term = q.trim()
+    if (!isAdmin || term.length < 2) { setFound(null); return }
+    const t = setTimeout(async () => {
+      const r = await apiFetch(`/api/hub?op=boards&q=${encodeURIComponent(term)}`)
+      const j = await r.json().catch(() => ({}))
+      setReady(j.ready !== false)
+      setFound(j.boards || [])
+    }, 300)
+    return () => clearTimeout(t)
+  }, [q, isAdmin])
+  const save = async boardId => {
     setError(''); setBusy(true)
-    const r = await apiFetch('/api/hub?op=connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId, boardUrl, groupId }) })
+    const r = await apiFetch('/api/hub?op=connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId, boardId }) })
     const j = await r.json().catch(() => ({}))
     setBusy(false)
     if (!r.ok) setError(j.error || 'Couldn’t save the board')
-    else { setLink(''); onSaved() }
+    else { setQ(''); setFound(null); onSaved() }
   }
   const linked = hub?.monday_board_id
   return (
     <div className="grid gap-3">
       {linked
-        ? <p className="text-sm">Connected to <span className="font-medium">{hub.monday_board_name || 'their board'}</span>{hub.monday_group_name ? <>, group <span className="font-medium">{hub.monday_group_name}</span></> : ''}. The hub only ever reads and writes this board.</p>
-        : <p className="text-sm text-ink-soft">Not connected yet. The client's connection is their Monday board: paste its link.</p>}
+        ? <p className="text-sm">Connected to <span className="font-medium">{hub.monday_board_name || 'their board'}</span>. The hub only ever reads and writes this board.</p>
+        : <p className="text-sm text-ink-soft">Not connected yet. Find the client's ticket board on Monday.</p>}
+      {!ready && <p className="text-sm text-ink-soft">The hub's Monday account isn't connected yet (CLIPPY_MONDAY_TOKEN on Vercel).</p>}
       {isAdmin ? (
-        <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); if (link.trim()) save(link.trim(), null) }}>
-          <input id="hub-board-link" className="min-w-[18rem] flex-1 rounded-2xl border border-sage-line bg-white px-3 py-2 text-sm" placeholder="https://distl.monday.com/boards/…" value={link} onChange={e => setLink(e.target.value)} />
-          <button className="rounded-full bg-ink px-4 py-2 text-sm text-white disabled:opacity-50" disabled={busy || !link.trim()}>{linked ? 'Change board' : 'Connect'}</button>
-          {linked && <button type="button" className="rounded-full border border-sage-line px-4 py-2 text-sm" disabled={busy} onClick={() => save('', null)}>Disconnect</button>}
-        </form>
+        <div className="grid max-w-xl gap-2">
+          <div className="flex flex-wrap gap-2">
+            <input id="hub-board-search" className="min-w-[16rem] flex-1 rounded-2xl border border-sage-line bg-white px-3 py-2 text-sm" placeholder={linked ? 'Search for a different board' : 'Search Monday boards'} value={q} onChange={e => setQ(e.target.value)} />
+            {linked && <button type="button" className="rounded-full border border-sage-line px-4 py-2 text-sm" disabled={busy} onClick={() => save('')}>Disconnect</button>}
+          </div>
+          {found && (found.length === 0
+            ? <p className="text-sm text-ink-soft">No boards match. help@distl has to be on the board for the hub to find it.</p>
+            : <ul className="divide-y divide-sage-line rounded-2xl border border-sage-line bg-white">
+                {found.map(b => {
+                  const other = b.clientId && b.clientId !== clientId
+                  return (
+                    <li key={b.id}>
+                      <button type="button" disabled={busy || other || b.id === linked} onClick={() => save(b.id)} className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-sage disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent">
+                        <span>{b.name}</span>
+                        <span className="text-xs text-ink-faint">{b.id === linked ? 'Connected' : other ? 'Another client’s' : 'Connect'}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>)}
+        </div>
       ) : !linked && <p className="text-sm text-ink-soft">An admin connects the client's board.</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <p className="text-xs text-ink-faint">help@distl needs to be on the board so Monday lets the hub open it. The hub never touches any other board, and a board can only be one client's.</p>
-      <p className="text-xs text-ink-faint">The hub only shows a client updates that start with "Client:", and the ones they sent. Everything else on an item stays internal.</p>
+      <p className="text-xs text-ink-faint">A board can only be one client's. The hub only shows a client updates that start with "Client:", and the ones they sent; everything else on an item stays internal.</p>
     </div>
   )
 }
@@ -88,7 +115,7 @@ function Logins({ clientId, logins, onChange }) {
       <form onSubmit={invite} className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-xs text-ink-soft">Email<input id="hub-invite-email" type="email" className={input} value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} /></label>
         <label className="grid gap-1 text-xs text-ink-soft">Name<input id="hub-invite-name" className={input} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></label>
-        <button type="submit" disabled={state.busy} className="inline-flex items-center gap-2 rounded-full bg-pink px-4 py-2 text-sm font-medium text-white hover:bg-pink-dark disabled:opacity-60"><UserPlus size={15} /> {state.busy ? 'Adding…' : 'Add a login'}</button>
+        <button type="submit" disabled={state.busy} className="inline-flex items-center gap-2 rounded-full bg-pink px-4 py-2 text-sm font-medium text-white hover:bg-pink-dark disabled:opacity-60"><UserPlus size={15} /> {state.busy ? 'Adding…' : 'Add a user'}</button>
       </form>
       {state.note && <p className="text-sm text-ink-soft">{state.note}</p>}
       {state.error && <p className="text-sm text-red-600">{state.error}</p>}
@@ -132,13 +159,12 @@ export default function HubSetup() {
     <div className="w-full max-w-[1860px]">
       <ClientTabs client={client} />
       <section className="mb-6 rounded-[2rem] border border-sage-line bg-white p-6">
-        <Link to={clientPath('clients', client)} className="mb-2 inline-flex items-center gap-1.5 text-sm text-ink-soft hover:text-pink"><ArrowLeft size={14} /> Overview</Link>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
-            <h1 className="text-3xl font-extralight tracking-tight text-ink">Client hub</h1>
+            <h1 className="text-3xl font-extralight tracking-tight text-ink">Support</h1>
             <p className="mt-1 text-sm text-ink-soft">Where {client.name} signs in to see their requests and send new ones, instead of a Monday link. The team keeps working in Monday.</p>
           </div>
-          <a href={HUB_PATH} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-pink hover:text-pink-dark"><ExternalLink size={14} /> Open /hub</a>
+          <a href={HUB_PATH} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-pink hover:text-pink-dark"><ExternalLink size={14} /> Open the hub</a>
         </div>
         <div className="mt-5 grid gap-3">
           <Fold title="Monday board" summary={hub?.monday_board_name ? `${hub.monday_board_name}${hub.monday_group_name ? `, ${hub.monday_group_name}` : ''}` : 'Not picked yet'}>
@@ -147,7 +173,7 @@ export default function HubSetup() {
           <Fold title="WorkflowMax hours" summary={wfmSummary(wfm, hub)} defaultOpen={new URLSearchParams(window.location.search).has('wfm')}>
             <WfmHours client={client} clientId={clientId} hub={hub} status={wfm} reload={() => { reloadWfm(); loadPreview() }} onLinked={() => { loadRows(); reloadWfm(); loadPreview() }} />
           </Fold>
-          <Fold title="Logins" summary={logins.length ? `${live} of ${logins.length} on` : 'Nobody yet'}>
+          <Fold title="Users" summary={logins.length ? `${live} of ${logins.length} on` : 'Nobody yet'}>
             <Logins clientId={clientId} logins={logins} onChange={loadRows} />
           </Fold>
         </div>
