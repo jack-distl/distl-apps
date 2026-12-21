@@ -9,7 +9,7 @@
 //
 // Client ops (hub session):
 //   GET  op=me        the client's name, requests and hours left in their block
-//   POST op=request   { title, details, page, urgency } adds an item to their board
+//   POST op=request   { title, details, page, urgency, screenshots } adds an item to their board (urgency is the Priority label)
 // Team ops (team session, Client hub switch on):
 //   GET  op=preview&client=<id>   the same as op=me, for that client
 //   GET  op=boards&q=…            admins: boards whose name matches, to pick one
@@ -28,7 +28,7 @@
 import { requireUser, requireAdmin, supabaseAdminHeaders, SUPABASE_URL } from './_lib/auth.js'
 import { loadAccess } from './assistant/_lib/data.js'
 import { MondayClient } from './monday/_lib/monday-client.js'
-import { requestFromItem, sortRequests, cleanRequest, requestUpdateBody, looksLikeEmail, siteHost } from '../src/lib/clientHub.js'
+import { requestFromItem, sortRequests, cleanRequest, requestUpdateBody, looksLikeEmail, siteHost, priorityValue } from '../src/lib/clientHub.js'
 import { hoursSummary } from '../src/lib/wfmHours.js'
 
 const HUB_URL = process.env.HUB_SUPABASE_URL || process.env.VITE_HUB_SUPABASE_URL
@@ -140,7 +140,8 @@ async function clientPayload(clientId) {
 // Screenshots: up to 5 images, already shrunk in the browser, sent as base64
 const MAX_SHOTS = 5
 const MAX_SHOT_BYTES = 1.5 * 1024 * 1024
-const SHOT_TYPES = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif' }
+// HEIC too: Mac and iPhone screenshots can be HEIC, which Chrome can't shrink, so they come as they are
+const SHOT_TYPES = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/heic': 'heic', 'image/heif': 'heif' }
 function cleanShots(list) {
   return (Array.isArray(list) ? list : []).slice(0, MAX_SHOTS).map((f, i) => {
     const ext = SHOT_TYPES[f?.type]
@@ -158,10 +159,11 @@ async function uploadShot(token, { itemId, columnId, updateId }, shot) {
     : `mutation ($file: File!) { add_file_to_update(update_id: ${Number(updateId)}, file: $file) { id } }`
   const form = new FormData()
   form.append('query', query)
-  form.append('map', JSON.stringify({ image: 'variables.file' }))
-  form.append('image', new Blob([shot.bytes], { type: shot.type }), shot.name)
+  // Monday's documented form: the file under variables[file]
+  form.append('variables[file]', new Blob([shot.bytes], { type: shot.type }), shot.name)
   const r = await fetch('https://api.monday.com/v2/file', { method: 'POST', headers: { Authorization: token, 'API-Version': '2026-07' }, body: form })
   const j = await r.json().catch(() => ({}))
+  if (!r.ok || j.errors) console.error('Hub screenshot refused:', r.status, JSON.stringify(j.errors || j.error_message || '').slice(0, 300))
   return r.ok && !j.errors
 }
 
@@ -192,12 +194,15 @@ export default async function handler(req, res) {
       const m = monday()
       const board = m && hub?.monday_board_id ? await hubBoard(m, hub.monday_board_id) : null
       if (!board || (hub.monday_group_id && !board.groups?.some(g => g.id === hub.monday_group_id))) return res.status(503).json({ error: 'Requests aren’t switched on yet. Email your account manager for now.' })
-      const vars = { b: hub.monday_board_id, name: clean.title }
+      const cols = await m.query('query ($b: [ID!]) { boards(ids: $b) { columns(types: [status, file]) { id title type settings_str } } }', { b: [hub.monday_board_id] }).catch(() => null)
+      const columns = cols?.boards?.[0]?.columns || []
+      const priority = priorityValue(columns, clean.urgency)
+      const vars = { b: hub.monday_board_id, name: clean.title, cv: JSON.stringify(priority ? { [priority.columnId]: { label: priority.label } } : {}) }
       let data
       try {
         data = hub.monday_group_id
-          ? await m.query('mutation ($b: ID!, $g: String, $name: String!) { create_item(board_id: $b, group_id: $g, item_name: $name) { id } }', { ...vars, g: hub.monday_group_id })
-          : await m.query('mutation ($b: ID!, $name: String!) { create_item(board_id: $b, item_name: $name) { id } }', vars)
+          ? await m.query('mutation ($b: ID!, $g: String, $name: String!, $cv: JSON) { create_item(board_id: $b, group_id: $g, item_name: $name, column_values: $cv, create_labels_if_missing: false) { id } }', { ...vars, g: hub.monday_group_id })
+          : await m.query('mutation ($b: ID!, $name: String!, $cv: JSON) { create_item(board_id: $b, item_name: $name, column_values: $cv, create_labels_if_missing: false) { id } }', vars)
       } catch (err) {
         // Usually the board only lets owners or assigned people add items, and help@distl isn't an owner
         console.error('Hub request not created:', err.message)
@@ -208,14 +213,16 @@ export default async function handler(req, res) {
       if (itemId) {
         const up = await m.query('mutation ($i: ID!, $body: String!) { create_update(item_id: $i, body: $body) { id } }', { i: itemId, body: requestUpdateBody({ ...clean, screenshots: shots.length }, login.name || login.email) })
         if (shots.length) {
-          const cols = await m.query('query ($b: [ID!]) { boards(ids: $b) { columns(types: [file]) { id } } }', { b: [hub.monday_board_id] })
-          const columnId = cols?.boards?.[0]?.columns?.[0]?.id || null
+          const columnId = columns.find(c => c.type === 'file')?.id || null
           for (const shot of shots) {
-            if (await uploadShot(process.env.CLIPPY_MONDAY_TOKEN, { itemId, columnId, updateId: up?.create_update?.id }, shot).catch(() => false)) attached++
+            const ok = await uploadShot(process.env.CLIPPY_MONDAY_TOKEN, { itemId, columnId, updateId: up?.create_update?.id }, shot).catch(err => { console.error('Hub screenshot failed:', err.message); return false })
+            if (ok) attached++
           }
         }
       }
-      return res.json({ ok: true, id: itemId, attached })
+      const sent = Array.isArray(req.body?.screenshots) ? req.body.screenshots.length : 0
+      if (sent !== attached) console.error(`Hub screenshots: ${attached} of ${sent} attached`)
+      return res.json({ ok: true, id: itemId, attached, sent })
     }
 
     if (op === 'preview' && req.method === 'GET') {

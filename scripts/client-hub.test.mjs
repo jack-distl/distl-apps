@@ -39,9 +39,9 @@ check(d.open === 2 && d.waiting === 1 && d.recent.length === 3, 'dashboard count
 console.log('A new request')
 check(hub.cleanRequest({ title: '  ' }).error, 'needs a title')
 const r = hub.cleanRequest({ title: 'Fix <the> form', details: 'On mobile\nit breaks', urgency: 'nope' })
-check(r.urgency === 'whenever', 'unknown urgency falls back')
-const body = hub.requestUpdateBody({ ...r, page: '/contact', urgency: 'today' }, 'Jane <Doe>')
-check(body.includes('&lt;the&gt;') === false && body.includes('Jane &lt;Doe&gt;') && body.includes('Page: /contact') && body.includes('On mobile<br>it breaks') && body.includes('Today'), 'the update is escaped, with page, urgency and line breaks')
+check(r.urgency === 'medium', 'unknown priority falls back to Medium')
+const body = hub.requestUpdateBody({ ...r, page: '/contact', urgency: 'urgent' }, 'Jane <Doe>')
+check(body.includes('&lt;the&gt;') === false && body.includes('Jane &lt;Doe&gt;') && body.includes('Page: /contact') && body.includes('On mobile<br>it breaks') && body.includes('Priority: Urgent'), 'the update is escaped, with page, urgency and line breaks')
 check(hub.cleanRequest({ title: 'x'.repeat(300) }).title.length === 120, 'titles are kept short')
 check(hub.looksLikeEmail('a@b.co') && !hub.looksLikeEmail('nope'), 'email check')
 
@@ -60,7 +60,18 @@ check(hub.looksLikeEmail('a@b.co') && !hub.looksLikeEmail('nope'), 'email check'
   check(hub.pageUrl('https://other.com/x', 'acme.com.au') === 'https://other.com/x', 'a full address is kept')
   check(hub.pageUrl('about', '') === 'about', 'no website: kept as typed')
   check(hub.cleanRequest({ title: 't', page: 'contact' }, 'acme.com.au').page === 'https://acme.com.au/contact', 'the request carries the full page address')
-  check(hub.requestUpdateBody({ title: 't', details: '', page: '', urgency: 'whenever', screenshots: 2 }, 'Jo').includes('Screenshots: 2'), 'the update says screenshots are in the files')
+  check(hub.requestUpdateBody({ title: 't', details: '', page: '', urgency: 'low', screenshots: 2 }, 'Jo').includes('Screenshots: 2'), 'the update says screenshots are in the files')
+}
+
+{
+  const cols = [
+    { id: 'dd', type: 'dropdown', title: 'Priority', settings_str: '{}' },
+    { id: 'status', type: 'status', title: 'Priority', settings_str: JSON.stringify({ labels: { 0: 'Low', 1: 'Medium', 2: 'High', 3: 'Urgent', 5: 'New Request' } }) },
+  ]
+  const v = hub.priorityValue(cols, 'high')
+  check(v?.columnId === 'status' && v.label === 'High', 'priority lands on the Priority status column')
+  check(hub.priorityValue([{ id: 's', type: 'status', title: 'Stage', settings_str: '{"labels":{"0":"High"}}' }], 'high') === null, 'only a Priority column is set')
+  check(hub.priorityValue(cols, 'nope') === null, 'an unknown priority sets nothing')
 }
 
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
