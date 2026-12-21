@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ImagePlus, Plus, X } from 'lucide-react'
 import { shrinkImage } from '../../lib/shrinkImage'
-import { URGENCY, dashboard } from '../../lib/clientHub'
+import { DEFAULT_URGENCY, URGENCY, dashboard } from '../../lib/clientHub'
 import { hoursLabel, topUpMailto } from '../../lib/wfmHours'
 
 // The client hub as the client sees it: Dashboard and Requests, in the
@@ -98,9 +98,11 @@ const toBase64 = file => new Promise((resolve, reject) => {
 function Screenshots({ shots, setShots, setError }) {
   const input = useRef(null)
   const add = async files => {
-    const images = [...files].filter(f => f.type?.startsWith('image/'))
+    // Chrome gives HEIC (Mac and iPhone screenshots) no type, so go by the name too
+    const typed = [...files].map(f => (f.type ? f : /\.hei[cf]$/i.test(f.name) ? new File([f], f.name, { type: `image/${f.name.split('.').pop().toLowerCase()}` }) : f))
+    const images = typed.filter(f => f.type?.startsWith('image/'))
+    setError(images.length < typed.length ? 'Only images can go in, like screenshots or photos' : '')
     if (!images.length) return
-    setError('')
     const room = MAX_SHOTS - shots.length
     if (images.length > room) setError(`Up to ${MAX_SHOTS} screenshots`)
     const small = await Promise.all(images.slice(0, Math.max(0, room)).map(f => shrinkImage(f).catch(() => f)))
@@ -130,7 +132,8 @@ function Screenshots({ shots, setShots, setError }) {
       >
         {shots.map(s => (
           <div key={s.id} className="relative">
-            <img src={s.url} alt={s.file.name} className="h-20 w-28 rounded-xl object-cover" />
+            <img src={s.url} alt={s.file.name} onError={e => { e.currentTarget.style.display = 'none'; e.currentTarget.nextSibling.style.display = 'flex' }} className="h-20 w-28 rounded-xl object-cover" />
+            <span style={{ display: 'none' }} className="h-20 w-28 items-center justify-center break-all rounded-xl bg-sage p-2 text-center text-xs">{s.file.name}</span>
             <button type="button" onClick={() => remove(s.id)} aria-label={`Remove ${s.file.name}`} className="absolute -right-2 -top-2 rounded-full bg-ink p-1 text-white"><X size={12} /></button>
           </div>
         ))}
@@ -146,7 +149,7 @@ function Screenshots({ shots, setShots, setError }) {
 }
 
 function NewRequest({ site, onCreate, onDone, onCancel }) {
-  const [form, setForm] = useState({ title: '', details: '', page: '', urgency: 'whenever' })
+  const [form, setForm] = useState({ title: '', details: '', page: '', urgency: DEFAULT_URGENCY })
   const [shots, setShots] = useState([])
   const [state, setState] = useState({ sending: false, error: '' })
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }))
@@ -156,8 +159,8 @@ function NewRequest({ site, onCreate, onDone, onCancel }) {
     setState({ sending: true, error: '' })
     try {
       const screenshots = await Promise.all(shots.map(async s => ({ name: s.file.name, type: s.file.type, data: await toBase64(s.file) })))
-      await onCreate({ ...form, screenshots })
-      onDone()
+      const answer = await onCreate({ ...form, screenshots })
+      onDone(answer)
     } catch (err) {
       setState({ sending: false, error: err.message || 'That didn’t send. Try again.' })
     }
@@ -185,7 +188,7 @@ function NewRequest({ site, onCreate, onDone, onCancel }) {
         </label>
         <Screenshots shots={shots} setShots={setShots} setError={error => setState(s => ({ ...s, error }))} />
         <fieldset className="grid gap-2">
-          <legend className="mb-1.5 text-sm font-medium">How soon</legend>
+          <legend className="mb-1.5 text-sm font-medium">Priority</legend>
           <div className="flex flex-wrap gap-2">
             {URGENCY.map(u => (
               <label key={u.id} className={`cursor-pointer rounded-full border px-4 py-2 text-sm ${form.urgency === u.id ? 'border-ink bg-ink text-white' : 'border-sage-line'}`}>
@@ -237,7 +240,7 @@ export default function HubView({ data, onCreate, onSignOut, onRefresh, embedded
 
   const show = t => { setTab(t); setOpen(null); setAsking(false) }
   const ask = () => { setTab('requests'); setOpen(null); setAsking(true); setSent(false) }
-  const done = () => { setAsking(false); setSent(true); onRefresh?.() }
+  const done = answer => { setAsking(false); setSent({ missed: (answer?.sent || 0) - (answer?.attached || 0) }); onRefresh?.() }
 
   const tabs = [{ id: 'dashboard', label: 'Dashboard' }, ...(data.connected ? [{ id: 'requests', label: 'Requests' }] : [])]
 
@@ -309,7 +312,7 @@ export default function HubView({ data, onCreate, onSignOut, onRefresh, embedded
                     <h1 className="text-3xl font-extralight tracking-tight">Requests</h1>
                     <button type="button" onClick={ask} className="inline-flex items-center gap-2 rounded-full bg-pink px-5 py-2.5 text-sm font-medium text-white hover:bg-pink-dark"><Plus size={16} /> New request</button>
                   </div>
-                  {sent && <p className="mb-2 rounded-2xl bg-pink-50 px-4 py-3 text-sm">Got it, thanks. It's with the team and will show here in a moment.</p>}
+                  {sent && <p className="mb-2 rounded-2xl bg-pink-50 px-4 py-3 text-sm">Got it, thanks. It's with the team and will show here in a moment.{sent.missed > 0 ? ` ${sent.missed === 1 ? 'A screenshot' : `${sent.missed} screenshots`} didn't make it though, so email ${sent.missed === 1 ? 'it' : 'them'} to your account manager.` : ''}</p>}
                   {requests.length > 0
                     ? <ul>{requests.map(r => <RequestRow key={r.id} r={r} onOpen={setOpen} />)}</ul>
                     : <p className="text-ink-soft">Nothing yet. Anything you need, send it through here.</p>}

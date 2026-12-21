@@ -10,12 +10,31 @@
 
 export const HUB_PATH = '/hub'
 
-/** How soon, picked on a new request. */
+/** Priority, picked on a new request. The label is set on the board's Priority column. */
 export const URGENCY = [
-  { id: 'whenever', label: 'Whenever suits' },
-  { id: 'week', label: 'This week' },
-  { id: 'today', label: 'Today, it’s urgent' },
+  { id: 'low', label: 'Low' },
+  { id: 'medium', label: 'Medium' },
+  { id: 'high', label: 'High' },
+  { id: 'urgent', label: 'Urgent' },
 ]
+export const DEFAULT_URGENCY = 'medium'
+
+/**
+ * The board's Priority status column and the label to set on it, if the board
+ * has one with that label: { columnId, label } or null.
+ */
+export function priorityValue(columns = [], urgency) {
+  const label = URGENCY.find(u => u.id === urgency)?.label
+  if (!label) return null
+  for (const c of columns) {
+    if (c?.type !== 'status' || !/priority|urgency/i.test(c.title || '')) continue
+    let labels = {}
+    try { labels = JSON.parse(c.settings_str || '{}').labels || {} } catch { labels = {} }
+    const match = Object.values(labels).find(l => String(l).trim().toLowerCase() === label.toLowerCase())
+    if (match) return { columnId: c.id, label: match }
+  }
+  return null
+}
 
 // Monday status labels, matched loosely, to the four things a client needs
 const STATUS_RULES = [
@@ -132,17 +151,17 @@ export function cleanRequest(input = {}, site = '') {
   const title = String(input.title || '').replace(/\s+/g, ' ').trim().slice(0, 120)
   const details = String(input.details || '').trim().slice(0, 4000)
   const page = pageUrl(input.page, site)
-  const urgency = URGENCY.some(u => u.id === input.urgency) ? input.urgency : 'whenever'
+  const urgency = URGENCY.some(u => u.id === input.urgency) ? input.urgency : DEFAULT_URGENCY
   if (!title) return { error: 'Give it a short title' }
   return { title, details, page, urgency }
 }
 
-/** The update the hub posts on a new item: who asked, how soon, the detail. */
+/** The update the hub posts on a new item: who asked, the priority, the detail. */
 export function requestUpdateBody(req, from = '') {
   const urgency = URGENCY.find(u => u.id === req.urgency)?.label || ''
   const lines = [
     `<p><strong>New request from the client hub</strong>${from ? ` (${esc(from)})` : ''}</p>`,
-    urgency ? `<p>How soon: ${esc(urgency)}</p>` : '',
+    urgency ? `<p>Priority: ${esc(urgency)}</p>` : '',
     req.page ? `<p>Page: ${esc(req.page)}</p>` : '',
     req.screenshots ? `<p>Screenshots: ${req.screenshots}, in the files</p>` : '',
     req.details ? `<p>${esc(req.details).replace(/\n/g, '<br>')}</p>` : '',

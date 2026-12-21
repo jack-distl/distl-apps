@@ -110,6 +110,7 @@ export default function HubApp() {
     const r = await hubFetch('/api/hub?op=request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) })
     const j = await r.json().catch(() => ({}))
     if (!r.ok) throw new Error(j.error || 'That didn’t send. Try again.')
+    return j
   }
 
   if (session === undefined) return <div className="min-h-screen bg-cream" />
