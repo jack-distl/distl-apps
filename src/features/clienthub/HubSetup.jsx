@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ExternalLink, UserPlus } from 'lucide-react'
+import { UserPlus } from 'lucide-react'
 import { LoadingSpinner } from '../../components'
-import { Fold } from '../../components/Fold'
 import { ClientTabs } from '../../components/ClientTabs'
 import { useClientRoute } from '../../hooks'
 import { useAccess } from '../../hooks/useAccess'
 import { useClientView } from '../../hooks/useClientView'
 import { supabase } from '../../lib/supabase'
 import { apiFetch } from '../../lib/apiFetch'
-import { HUB_PATH, looksLikeEmail } from '../../lib/clientHub'
+import { looksLikeEmail } from '../../lib/clientHub'
 import HubView from './HubView'
 import WfmHours, { useWfmStatus, wfmSummary } from './WfmHours'
 
@@ -124,6 +123,33 @@ function Logins({ clientId, logins, onChange }) {
   )
 }
 
+/**
+ * The Support tab's setup as one row of three: Monday board, WorkflowMax
+ * hours, Users. Each says at a glance whether it's set up (a green dot);
+ * click one to open it underneath, click again to close.
+ */
+function SetupRow({ cards, initial }) {
+  const [open, setOpen] = useState(initial)
+  const current = cards.find(c => c.id === open)
+  return (
+    <div className="grid gap-3">
+      <div className="grid gap-3 md:grid-cols-3">
+        {cards.map(c => (
+          <button key={c.id} type="button" onClick={() => setOpen(o => (o === c.id ? null : c.id))} aria-expanded={open === c.id}
+            className={`flex items-start gap-3 rounded-[1.75rem] border p-5 text-left transition-colors ${open === c.id ? 'border-pink bg-white' : 'border-sage-line bg-white hover:border-pink'}`}>
+            <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${c.ok ? 'bg-emerald-500' : 'bg-sage-deep'}`} aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="block text-sm text-ink-soft">{c.title}</span>
+              <span className="mt-0.5 block truncate text-lg font-light text-ink">{c.value}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      {current && <div className="rounded-[1.75rem] border border-sage-line bg-white p-5">{current.body}</div>}
+    </div>
+  )
+}
+
 export default function HubSetup() {
   const { client, clientId, clientsLoading } = useClientRoute()
   const { clientView } = useClientView()
@@ -167,26 +193,29 @@ export default function HubSetup() {
     <div className="w-full max-w-[1860px]">
       <ClientTabs client={client} />
       {clientView ? clientSees : (
-      <section className="mb-6 rounded-[2rem] border border-sage-line bg-white p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="max-w-2xl">
-              <h1 className="text-3xl font-extralight tracking-tight text-ink">Support</h1>
-              <p className="mt-1 text-sm text-ink-soft">Where {client.name} signs in to see their requests and send new ones, instead of a Monday link. The team keeps working in Monday.</p>
-            </div>
-            <a href={HUB_PATH} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-pink hover:text-pink-dark"><ExternalLink size={14} /> Open the hub</a>
-          </div>
-          <div className="mt-5 grid gap-3">
-            <Fold title="Monday board" summary={hub?.monday_board_name ? `${hub.monday_board_name}${hub.monday_group_name ? `, ${hub.monday_group_name}` : ''}` : 'Not picked yet'}>
-              <Connect clientId={clientId} hub={hub} onSaved={saved} />
-            </Fold>
-            <Fold title="WorkflowMax hours" summary={wfmSummary(wfm, hub)} defaultOpen={new URLSearchParams(window.location.search).has('wfm')}>
-              <WfmHours client={client} clientId={clientId} hub={hub} status={wfm} reload={() => { reloadWfm(); loadPreview() }} onLinked={() => { loadRows(); reloadWfm(); loadPreview() }} />
-            </Fold>
-            <Fold title="Users" summary={logins.length ? `${live} of ${logins.length} on` : 'Nobody yet'}>
-              <Logins clientId={clientId} logins={logins} onChange={loadRows} />
-            </Fold>
-          </div>
-        </section>
+        <SetupRow
+          cards={[
+            {
+              id: 'board', title: 'Monday board',
+              ok: !!hub?.monday_board_id,
+              value: hub?.monday_board_id ? (hub.monday_board_name || 'Connected') : 'Not connected',
+              body: <Connect clientId={clientId} hub={hub} onSaved={saved} />,
+            },
+            {
+              id: 'wfm', title: 'WorkflowMax hours',
+              ok: !!hub?.wfm_client_uuid && !wfm?.connection?.needs_reconnect && !!wfm?.connection,
+              value: wfmSummary(wfm, hub),
+              body: <WfmHours client={client} clientId={clientId} hub={hub} status={wfm} reload={() => { reloadWfm(); loadPreview() }} onLinked={() => { loadRows(); reloadWfm(); loadPreview() }} />,
+            },
+            {
+              id: 'users', title: 'Users',
+              ok: live > 0,
+              value: logins.length ? `${live} ${live === 1 ? 'person' : 'people'}${logins.length > live ? `, ${logins.length - live} off` : ''}` : 'Nobody yet',
+              body: <Logins clientId={clientId} logins={logins} onChange={loadRows} />,
+            },
+          ]}
+          initial={new URLSearchParams(window.location.search).has('wfm') ? 'wfm' : null}
+        />
       )}
     </div>
   )
