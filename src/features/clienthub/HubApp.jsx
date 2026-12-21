@@ -33,7 +33,9 @@ function GoogleMark() {
 function SignIn() {
   const [email, setEmail] = useState('')
   const [state, setState] = useState({ sending: false, sent: false, error: '' })
-  const redirectTo = `${window.location.origin}/hub`
+  // Trailing slash: the hub project allows /hub/** as a return address, which
+  // a bare /hub doesn't match, and Supabase then falls back to the Site URL
+  const redirectTo = `${window.location.origin}/hub/`
 
   const google = async () => {
     const { error } = await hubSupabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } })

@@ -235,7 +235,7 @@ export default async function handler(req, res) {
       let emailed = false
       if (HUB_URL && HUB_SERVICE) {
         const origin = req.headers.origin || `https://${req.headers.host}`
-        const r = await fetch(`${HUB_URL}/auth/v1/invite?redirect_to=${encodeURIComponent(`${origin}/hub`)}`, {
+        const r = await fetch(`${HUB_URL}/auth/v1/invite?redirect_to=${encodeURIComponent(`${origin}/hub/`)}`, {
           method: 'POST',
           headers: { apikey: HUB_SERVICE, Authorization: `Bearer ${HUB_SERVICE}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, data: name ? { name } : {} }),
