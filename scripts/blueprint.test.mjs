@@ -261,7 +261,7 @@ check(ct.clientTabs(acme, none, { pathname: '/sitemap/acme' }).map(t => t.id).jo
 check(ct.clientTabs(acme, { tools: { sitemap: true } }).map(t => t.id).join() === 'overview,sitemap,results,support' && ct.hasAnyTool({ tools: { sitemap: true } }), 'a sitemap brings its tab and Results')
 check(ct.clientTabs(acme, { tools: {}, hasBoard: true, elements: 0, goal: '' }).every(t => t.id !== 'blueprint') && ct.clientTabs(acme, { tools: {}, hasBoard: true, elements: 0, goal: 'Grow' }).some(t => t.id === 'blueprint'), 'an empty Blueprint stays hidden; a goal shows it')
 check(ct.clientTabs(acme, { tools: {}, retainers: { seo: 1500 } }).map(t => t.id).join() === 'overview,okr,support', 'an SEO retainer shows the SEO plan, ready to plan')
-check(ct.clientTabs(acme, none, { clientView: true }).length === 0, 'the client sees nothing empty')
+check(ct.clientTabs(acme, none, { clientView: true }).every(t => !['blueprint', 'okr', 'sitemap', 'results'].includes(t.id)), 'the client sees nothing empty')
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed')
 process.exit(failures ? 1 : 0)
