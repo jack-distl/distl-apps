@@ -1,14 +1,15 @@
 import { useState, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { RotateCcw, Plus, Loader2 } from 'lucide-react'
+import { RotateCcw, Plus, Loader2, Sparkles, Map as MapIcon, Compass } from 'lucide-react'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel } from '@/components/ui/dropdown-menu'
 import { ConfirmDialog } from './ConfirmDialog'
 import { cn } from '@/lib/utils'
 import { useActiveServices, invalidateActiveServices } from '../hooks/useActiveServices'
 import { useClientView } from '../hooks/useClientView'
 import { useAccess } from '../hooks/useAccess'
-import { clientTabs, activeTab, PLANNER_SERVICES, TAB_FEATURES, plannerTabLabel } from '../lib/clientTools'
+import { clientTabs, activeTab, hasAnyTool, PLANNER_SERVICES, TAB_FEATURES, plannerTabLabel } from '../lib/clientTools'
+import { clientPath } from '../lib/clientRoutes'
 import { clientStage } from '../lib/blueprint'
 import { plannerHref } from '../lib/servicePlanner'
 import { addServiceToBlueprint } from '../lib/addService'
@@ -18,9 +19,10 @@ import { resetExample } from '../lib/exampleReset'
 
 /**
  * The row of tabs at the top of every client screen: Overview, Blueprint,
- * SEO plan, Sitemap, the plans that are running, Results, each as Team
- * access allows. One click between a client's tools. On the Example every
- * screen says so above the tabs, Client view included.
+ * SEO plan, Sitemap, the plans that are running, Results, each as
+ * Team access allows and only once it has something in it. One click between
+ * a client's tools. A client with nothing yet gets Get started. On the Example
+ * every screen says so above the tabs, Client view included.
  */
 export function ClientTabs({ client, className }) {
   const { pathname } = useLocation()
@@ -29,7 +31,8 @@ export function ClientTabs({ client, className }) {
   const { can, isAdmin } = useAccess()
   const band = useBandHeight()
   if (!client) return null
-  const tabs = clientTabs(client, forClient(client.id), { clientView, can })
+  const sources = forClient(client.id)
+  const tabs = clientTabs(client, sources, { clientView, can, pathname })
   const current = activeTab(tabs, pathname)
   const nav = (
     <nav aria-label={`${client.name}`} className={cn('flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-sage-line print:hidden', className)}>
@@ -43,6 +46,7 @@ export function ClientTabs({ client, className }) {
           {t.label}
         </Link>
       ))}
+      {!clientView && !hasAnyTool(sources) && clientStage(client) !== 'prospect' && <GetStarted client={client} can={can} />}
       {!clientView && <AddService client={client} tabs={tabs} can={can} />}
     </nav>
   )
@@ -89,6 +93,44 @@ export function ClientToolbar({ children }) {
   const [slot, setSlot] = useState(null)
   useLayoutEffect(() => { setSlot(document.getElementById(TOOLBAR_SLOT)) }, [])
   return slot ? createPortal(children, slot) : null
+}
+
+/**
+ * A client with nothing yet (no Blueprint, SEO plan, Sitemap or plan) gets
+ * Get started at the end of the tabs: what are we doing for them? Planning a
+ * new site starts SEO Foundations on the Sitemap; building out the Blueprint
+ * opens it. Either way that tab shows from then on.
+ */
+function GetStarted({ client, can }) {
+  const navigate = useNavigate()
+  const options = [
+    can('sitemap') && { id: 'site', icon: MapIcon, label: 'Planning a new site', line: 'SEO Foundations: the sitemap, keywords, templates and copy', href: `${clientPath('sitemap', client)}?start=foundations` },
+    can('blueprint') && { id: 'blueprint', icon: Compass, label: 'Build out their Blueprint', line: 'The goal, the services and what comes next', href: clientPath('clients', client, 'blueprint') },
+  ].filter(Boolean)
+  if (!options.length) return null
+  return (
+    <div className="ml-auto flex items-center pb-2">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className="inline-flex items-center gap-1.5 rounded-full bg-pink px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-pink-dark">
+            <Sparkles size={14} /> Get started
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-72">
+          <DropdownMenuLabel className="text-xs font-normal text-ink-faint">What are we doing for {client.name}?</DropdownMenuLabel>
+          {options.map(o => (
+            <DropdownMenuItem key={o.id} onClick={() => navigate(o.href)} className="items-start gap-2.5 py-2">
+              <o.icon size={16} className="mt-0.5 shrink-0 text-pink" />
+              <span>
+                <span className="block text-sm font-medium text-ink">{o.label}</span>
+                <span className="block text-xs text-ink-faint">{o.line}</span>
+              </span>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
 }
 
 /**

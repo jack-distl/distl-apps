@@ -28,6 +28,19 @@ export function useAuth() {
     return { data, error }
   }
 
+  // Google sign-in. Only @distl.com.au accounts get in: the database refuses
+  // any other new login (migration 040), this hint just picks the account.
+  const signInWithGoogle = async () => {
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+        queryParams: { prompt: 'select_account' },
+      },
+    })
+    return { data, error }
+  }
+
   const signOut = async () => {
     const { error } = await supabase.auth.signOut()
     return { error }
@@ -41,5 +54,5 @@ export function useAuth() {
     return { error }
   }
 
-  return { user, loading, signIn, signOut, resetPassword }
+  return { user, loading, signIn, signInWithGoogle, signOut, resetPassword }
 }

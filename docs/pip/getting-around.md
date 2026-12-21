@@ -26,7 +26,11 @@ Use Edit client (the pencil on the client's card or row on the Clients page). Ea
 
 ## What are the tabs on a client
 Also: tab row, client tabs, tools
-Every client screen has the same tab row: Overview, Blueprint, Results, SEO plan, Sitemap, and a tab for each service plan (Google Ads, Paid social, Organic social, Email) when the client runs that service, has a retainer for it, or already has a plan. You only see the tabs your Team access switches open.
+Every client screen has the same tab row: Overview, Blueprint, Results, SEO plan, Sitemap, and a tab for each service plan (Google Ads, Paid social, Organic social, Email) when the client runs that service, has a retainer for it, or already has a plan. You only see the tabs your Team access switches open. Blueprint, SEO plan, Sitemap and Results only show once there's something in them.
+
+## How do I get started with a new client
+Also: get started, empty client, no tabs, nothing there
+A client with nothing yet shows just Overview, with Get started at the end of the tabs. It asks what we're doing: Planning a new site starts SEO Foundations on their Sitemap, Build out their Blueprint opens the Blueprint. That tab stays from then on.
 
 ## What is Client view
 Also: client mode, present to client, what the client sees, presenting
