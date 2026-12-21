@@ -64,7 +64,13 @@ export function clientUpdate(u, hubUserId) {
 /** A Monday item as a client's request. */
 export function requestFromItem(item, hubUserId) {
   const cols = item.column_values || []
-  const statusCol = cols.find(c => c.type === 'status') || cols[0] || null
+  // The item's status: a status column named like a status (not Priority),
+  // then any status column; a group called Resolved / Done / Complete wins.
+  const named = c => /status|stage|progress/i.test(c.column?.title || '')
+  const statusCol = cols.find(c => c.type === 'status' && named(c))
+    || cols.find(c => c.type === 'status' && !/priority|urgen/i.test(c.column?.title || ''))
+    || null
+  const groupDone = /resolved|done|complete|closed/i.test(item.group?.title || '')
   const updates = (item.updates || [])
     .map(u => clientUpdate(u, hubUserId))
     .filter(Boolean)
@@ -72,7 +78,7 @@ export function requestFromItem(item, hubUserId) {
   return {
     id: String(item.id),
     name: String(item.name || 'Request'),
-    status: clientStatus(statusCol?.text),
+    status: groupDone ? clientStatus('Done') : clientStatus(statusCol?.text),
     createdAt: item.created_at || null,
     updatedAt: item.updated_at || item.created_at || null,
     updates,

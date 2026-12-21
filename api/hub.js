@@ -84,7 +84,8 @@ export function boardIdFromLink(link) {
 }
 
 const ITEM_FIELDS = `id name created_at updated_at state
-  column_values(types: [status]) { id type text }
+  group { title }
+  column_values(types: [status]) { id type text column { title } }
   updates(limit: 25) { id body text_body created_at creator { id } }`
 
 /** The client's requests from their board (or one group of it). */
