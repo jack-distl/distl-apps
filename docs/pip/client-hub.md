@@ -30,3 +30,7 @@ An admin opens any client's hub setup, WorkflowMax hours, and clicks Connect Wor
 ## How do clients send a page or screenshots with a request
 Page: /clients
 Add the client's website on the Monday board card in the Support tab (or it uses the sitemap's domain). The client then only types the end of the address, like "about", and the request carries the full link. They can add up to five screenshots (pick, drop or paste); they're shrunk before sending and land in the item's Files column on Monday. If requests don't land, make help@distl an owner of the board on Monday.
+
+## Where do I see a client's support requests
+Page: /clients
+On the client's Support tab, under the three setup cards: their requests as the client sees them, click one for its updates, or Open on Monday for the board. Open the hub, top right, opens the client hub itself.

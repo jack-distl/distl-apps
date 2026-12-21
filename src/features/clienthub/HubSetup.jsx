@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { UserPlus } from 'lucide-react'
+import { ExternalLink, UserPlus } from 'lucide-react'
 import { LoadingSpinner } from '../../components'
 import { ClientTabs } from '../../components/ClientTabs'
 import { useClientRoute } from '../../hooks'
@@ -8,7 +8,7 @@ import { useClientView } from '../../hooks/useClientView'
 import { supabase } from '../../lib/supabase'
 import { apiFetch } from '../../lib/apiFetch'
 import { looksLikeEmail } from '../../lib/clientHub'
-import HubView from './HubView'
+import HubView, { TeamRequests } from './HubView'
 import WfmHours, { useWfmStatus, wfmSummary } from './WfmHours'
 
 // The client hub, for the team (the Support tab, /clients/:client/support): which Monday board
@@ -224,34 +224,42 @@ export default function HubSetup() {
     <div className="w-full max-w-[1860px]">
       <ClientTabs client={client} />
       {clientView ? clientSees : (
-        <SetupRow
-          cards={[
-            {
-              id: 'board', title: 'Monday board',
-              ok: !!hub?.monday_board_id && preview.data?.canAdd !== false,
-              value: hub?.monday_board_id ? (preview.data?.canAdd === false ? 'Can’t add requests yet' : (hub.monday_board_name || 'Connected')) : 'Not connected',
-              body: (
-                <div className="grid gap-6">
-                  <Connect clientId={clientId} hub={hub} canAdd={preview.data?.canAdd} onSaved={saved} />
-                  <Website clientId={clientId} hub={hub} site={preview.data?.client?.site} onSaved={saved} />
-                </div>
-              ),
-            },
-            {
-              id: 'wfm', title: 'WorkflowMax hours',
-              ok: !!hub?.wfm_client_uuid && !wfm?.connection?.needs_reconnect && !!wfm?.connection,
-              value: wfmSummary(wfm, hub),
-              body: <WfmHours client={client} clientId={clientId} hub={hub} status={wfm} reload={() => { reloadWfm(); loadPreview() }} onLinked={() => { loadRows(); reloadWfm(); loadPreview() }} />,
-            },
-            {
-              id: 'users', title: 'Users',
-              ok: live > 0,
-              value: logins.length ? `${live} ${live === 1 ? 'person' : 'people'}${logins.length > live ? `, ${logins.length - live} off` : ''}` : 'Nobody yet',
-              body: <Logins clientId={clientId} logins={logins} onChange={loadRows} />,
-            },
-          ]}
-          initial={new URLSearchParams(window.location.search).has('wfm') ? 'wfm' : null}
-        />
+        <div className="grid gap-5">
+          <div className="flex justify-end">
+            <a href="/hub/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-sage-line px-4 py-2 text-sm hover:border-ink"><ExternalLink size={14} /> Open the hub</a>
+          </div>
+          <SetupRow
+            cards={[
+              {
+                id: 'board', title: 'Monday board',
+                ok: !!hub?.monday_board_id && preview.data?.canAdd !== false,
+                value: hub?.monday_board_id ? (preview.data?.canAdd === false ? 'Can’t add requests yet' : (hub.monday_board_name || 'Connected')) : 'Not connected',
+                body: (
+                  <div className="grid gap-6">
+                    <Connect clientId={clientId} hub={hub} canAdd={preview.data?.canAdd} onSaved={saved} />
+                    <Website clientId={clientId} hub={hub} site={preview.data?.client?.site} onSaved={saved} />
+                  </div>
+                ),
+              },
+              {
+                id: 'wfm', title: 'WorkflowMax hours',
+                ok: !!hub?.wfm_client_uuid && !wfm?.connection?.needs_reconnect && !!wfm?.connection,
+                value: wfmSummary(wfm, hub),
+                body: <WfmHours client={client} clientId={clientId} hub={hub} status={wfm} reload={() => { reloadWfm(); loadPreview() }} onLinked={() => { loadRows(); reloadWfm(); loadPreview() }} />,
+              },
+              {
+                id: 'users', title: 'Users',
+                ok: live > 0,
+                value: logins.length ? `${live} ${live === 1 ? 'person' : 'people'}${logins.length > live ? `, ${logins.length - live} off` : ''}` : 'Nobody yet',
+                body: <Logins clientId={clientId} logins={logins} onChange={loadRows} />,
+              },
+            ]}
+            initial={new URLSearchParams(window.location.search).has('wfm') ? 'wfm' : null}
+          />
+          {preview.data?.connected && (
+            <TeamRequests requests={preview.data.requests} boardUrl={hub?.monday_board_id ? `https://distl.monday.com/boards/${hub.monday_board_id}` : ''} />
+          )}
+        </div>
       )}
     </div>
   )

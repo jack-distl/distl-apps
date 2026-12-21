@@ -208,6 +208,24 @@ function NewRequest({ site, onCreate, onDone, onCancel }) {
   )
 }
 
+/** The client's requests for the team's Support tab: the same list and detail the client sees. */
+export function TeamRequests({ requests = [], boardUrl }) {
+  const [open, setOpen] = useState(null)
+  const shown = open && requests.find(r => r.id === open.id)
+  if (shown) return <RequestDetail r={shown} onBack={() => setOpen(null)} />
+  return (
+    <section className="rounded-[2rem] bg-white p-6 sm:p-8">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-3xl font-extralight tracking-tight">Requests</h2>
+        {boardUrl && <a href={boardUrl} target="_blank" rel="noreferrer" className="text-sm font-medium text-pink">Open on Monday</a>}
+      </div>
+      {requests.length > 0
+        ? <ul>{requests.map(r => <RequestRow key={r.id} r={r} onOpen={setOpen} />)}</ul>
+        : <p className="text-ink-soft">No requests yet.</p>}
+    </section>
+  )
+}
+
 export default function HubView({ data, onCreate, onSignOut, onRefresh, embedded = false }) {
   const [tab, setTab] = useState('dashboard')
   const [open, setOpen] = useState(null)
