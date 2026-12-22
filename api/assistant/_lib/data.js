@@ -57,6 +57,9 @@ export const TABLES = {
   service_plan_metrics: { plans: true, child: true, cols: 'plan_id, label, unit, target, actual, lower_is_better, is_primary, note', note: 'Targets and results.' },
   service_plan_log: { plans: true, child: true, cols: 'plan_id, kind, body, is_client, created_at', note: '' },
 
+  journey_audiences: { feature: 'customer_journey', cols: 'id, client_id, name, who, moments (what sets them off, one per line), stages (jsonb keyed awareness = Get known, consideration = Get considered, conversion = Get chosen, retention = Get passed on; each thinking, hold_back, signal, next_step), sort_order', note: 'Customer journey: who the client is talking to.' },
+  journey_messages: { feature: 'customer_journey', cols: 'id, audience_id, stage, message, proof, places, element_ids (Blueprint items carrying it), sort_order', note: 'Messages per audience and stage. Plan items carry them through service_plan_items.detail.messages.' },
+
   client_checklists: { feature: 'onboarding', cols: 'client_id, kind, services, groups, ticks, completed_at', note: 'Onboarding checklists.' },
   team_members: { feature: null, cols: 'email, name, role, last_seen_at', note: 'Only admins see everyone.' },
 }

@@ -10,7 +10,7 @@ Also: plan hours, specialist split, am split
 The retainer is turned into hours at $180 an hour, with no buffers, then split AM and specialist: 30 / 70, Email all AM. Internal only.
 
 ## Can I add my own option to a list in a plan
-Also: custom, custom option, own value, funnel stage, platform
+Also: custom, custom option, own value, stage, funnel stage, platform
 Yes. Every pick from a list ends in Custom…, which turns it into a box to type your own. Tier, unit and status stay fixed because the maths reads them.
 
 ## Do campaign targets add up
