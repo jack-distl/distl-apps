@@ -81,12 +81,12 @@ const groups = m.groupItems([
   { id: '4', kind: 'pillar', detail: {} },
   { id: '5', kind: 'campaign', detail: {} },
 ], camp)
-check(groups.map(g => g.id).join(',') === 'awareness,conversion,own-Launch week,other', 'campaigns grouped by funnel stage in funnel order, then stages typed as Custom, then unset ones')
+check(groups.map(g => g.id).join(',') === 'awareness,conversion,own-Launch week,other', 'campaigns grouped by stage in journey order, then stages typed as Custom, then unset ones')
 check(groups.find(g => g.id === 'own-Launch week').label === 'Launch week', 'a custom stage is headed by what was typed')
-check(m.optionLabel(m.FUNNEL_STAGES, 'awareness') === 'Awareness' && m.optionLabel(m.FUNNEL_STAGES, 'Launch week') === 'Launch week' && m.optionLabel(m.FUNNEL_STAGES, null) === '', 'a custom value reads as itself')
+check(m.optionLabel(m.FUNNEL_STAGES, 'awareness') === 'Get known' && m.optionLabel(m.FUNNEL_STAGES, 'Launch week') === 'Launch week' && m.optionLabel(m.FUNNEL_STAGES, null) === '', 'a custom value reads as itself')
 check(groups.every(g => g.items.every(i => i.kind === 'campaign')), 'other kinds are left out of the group')
 const item = m.createItem(camp)
-check(item.kind === 'campaign' && item.detail.stage === 'awareness' && item.status === 'planned', 'new campaign defaults to the first funnel stage')
+check(item.kind === 'campaign' && item.detail.stage === 'awareness' && item.status === 'planned', 'new campaign defaults to the first stage')
 const withLog = { log: [{ id: 'a', kind: 'action', body: 'x', isClient: true }, { id: 'b', kind: 'action', body: 'y', isClient: false }, { id: 'c', kind: 'learning', body: 'z', isClient: true }, { id: 'd', kind: 'outcome', body: 'w', isClient: true }] }
 check(m.logEntries(withLog, 'action').length === 2 && m.logEntries(withLog, 'action', true).length === 1, 'client-only filter hides internal entries')
 check(m.LOG_KINDS.map(k => k.id).join(',') === 'action,outcome,recommendation' && m.LOG_KINDS.every(k => k.client), 'three review questions, each shareable per note')

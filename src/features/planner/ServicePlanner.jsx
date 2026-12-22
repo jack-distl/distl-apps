@@ -21,6 +21,7 @@ import { ResultsPanel, ItemsPanel, NotesPanel, LandedPanel } from './components/
 import { PlanOverview } from './components/PlanOverview'
 import { cn } from '../../lib/utils'
 import { planHours } from '../../lib/planHours'
+import { JourneyLinks } from '../journey/JourneyLinks'
 import { ProcessButton } from '../processes/ProcessButton'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -218,6 +219,7 @@ export default function ServicePlanner({ appId }) {
   const clientPlan = isClientView ? (visiblePlans.find(p => p.id === clientPlanId) || visiblePlans.find(p => p.id === selectedId) || visiblePlans[0] || null) : null
 
   return (
+    <JourneyLinks client={client}>
     <div className={isClientView ? '' : 'max-w-[106rem] mx-auto'}>
       <ClientTabs client={client} />
 
@@ -388,6 +390,7 @@ export default function ServicePlanner({ appId }) {
         />
       )}
     </div>
+    </JourneyLinks>
   )
 }
 

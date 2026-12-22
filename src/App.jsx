@@ -19,6 +19,7 @@ import ServicePlanner from './features/planner/ServicePlanner'
 import LibraryManager from './features/blueprint/LibraryManager'
 import PlatformSettings from './features/settings/PlatformSettings'
 import ProcessesPage from './features/processes/ProcessesPage'
+import CustomerJourney from './features/journey/CustomerJourney'
 import ClientSnapshot from './features/snapshot/ClientSnapshot'
 import PublicSnapshot from './features/snapshot/PublicSnapshot'
 import HubApp from './features/clienthub/HubApp'
@@ -123,6 +124,7 @@ export default function App() {
                   <Route path="/clients" element={<Clients />} />
                   <Route path="/clients/:clientRef" element={<ClientOverview />} />
                   <Route path="/clients/:clientRef/blueprint" element={<Gate feature="blueprint"><ClientPage /></Gate>} />
+                  <Route path="/clients/:clientRef/journey" element={<Gate feature="customer_journey"><CustomerJourney /></Gate>} />
                   <Route path="/clients/:clientRef/snapshot" element={<Gate feature="snapshot"><ClientSnapshot /></Gate>} />
                   <Route path="/clients/:clientRef/support" element={<Gate feature="client_hub"><HubSetup /></Gate>} />
                   <Route path="/clients/:clientRef/hub" element={<Gate feature="client_hub"><HubSetup /></Gate>} />

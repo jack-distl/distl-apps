@@ -10,6 +10,7 @@ import { resultsForElement } from '@/lib/results'
 import { StatusDot, StatusChip, Linkified } from './components/Bits'
 import { ClientOnboardingLines } from '../hub/ClientChecklists'
 import { ServiceResultsSummary } from '../hub/ServiceResultsSummary'
+import { ElementMessages } from '../journey/JourneyLinks'
 
 /** The detail a client reads on an item: what, why, what it includes. */
 const detailFields = el => [
@@ -115,6 +116,7 @@ export function ClientElementSheet({ element: el, attachments = [], log = [], re
           )}
         </div>
         <div className="space-y-6">
+          <ElementMessages element={el} readOnly />
           {(results.length > 0 || links.length > 0) && (
             <section className="rounded-3xl border border-sage-line bg-white p-5 sm:p-6">
               <h3 className="mb-4 text-base font-medium text-ink">{results.length ? 'Results so far' : 'See more'}</h3>
@@ -156,12 +158,12 @@ export function ClientElementSheet({ element: el, attachments = [], log = [], re
  * props-driven, so a snapshot renders through exactly the same component
  * as the live board.
  */
-export default function BlueprintClientView({ client, clientName, goal, summary, elements = [], attachments = [], log = [], results = null, snapshotLabel = null, prospect = false, onboarding = [] }) {
+export default function BlueprintClientView({ client, clientName, goal, summary, elements = [], attachments = [], log = [], results = null, snapshotLabel = null, prospect = false, onboarding = [], openItem = null }) {
   const groups = groupByDomain(elements)
   const next = nextMoves(elements)
   const journey = buildJourney(log, { clientOnly: true })
   const forElement = id => attachments.filter(a => a.element_id === id)
-  const [openId, setOpenId] = useState(null)
+  const [openId, setOpenId] = useState(openItem)
 
   const open = openId ? elements.find(e => e.id === openId) || null : null
   useEffect(() => { if (openId && !elements.some(e => e.id === openId)) setOpenId(null) }, [elements, openId])

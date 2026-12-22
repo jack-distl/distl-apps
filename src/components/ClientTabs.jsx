@@ -1,14 +1,14 @@
 import { useState, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { RotateCcw, Plus, Loader2, Sparkles, Map as MapIcon, Compass } from 'lucide-react'
+import { RotateCcw, Plus, Loader2, Sparkles, Map as MapIcon, Compass, Route as RouteIcon } from 'lucide-react'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel } from '@/components/ui/dropdown-menu'
 import { ConfirmDialog } from './ConfirmDialog'
 import { cn } from '@/lib/utils'
 import { useActiveServices, invalidateActiveServices } from '../hooks/useActiveServices'
 import { useClientView } from '../hooks/useClientView'
 import { useAccess } from '../hooks/useAccess'
-import { clientTabs, activeTab, hasAnyTool, PLANNER_SERVICES, TAB_FEATURES, plannerTabLabel } from '../lib/clientTools'
+import { clientTabs, activeTab, hasAnyTool, PLANNER_SERVICES, TAB_FEATURES, TAB_LABELS, plannerTabLabel } from '../lib/clientTools'
 import { clientPath } from '../lib/clientRoutes'
 import { clientStage } from '../lib/blueprint'
 import { plannerHref } from '../lib/servicePlanner'
@@ -19,7 +19,7 @@ import { resetExample } from '../lib/exampleReset'
 
 /**
  * The row of tabs at the top of every client screen: Overview, Blueprint,
- * SEO plan, Sitemap, the plans that are running, Results, Support, each as
+ * Customer journey, SEO plan, Sitemap, the plans that are running, Results, Support, each as
  * Team access allows and only once it has something in it. One click between
  * a client's tools. A client with nothing yet gets Get started. On the Example
  * every screen says so above the tabs, Client view included.
@@ -106,6 +106,7 @@ function GetStarted({ client, can }) {
   const options = [
     can('sitemap') && { id: 'site', icon: MapIcon, label: 'Planning a new site', line: 'SEO Foundations: the sitemap, keywords, templates and copy', href: `${clientPath('sitemap', client)}?start=foundations` },
     can('blueprint') && { id: 'blueprint', icon: Compass, label: 'Build out their Blueprint', line: 'The goal, the services and what comes next', href: clientPath('clients', client, 'blueprint') },
+    can('customer_journey') && { id: 'journey', icon: RouteIcon, label: 'Map their Customer journey', line: 'Who they’re talking to and what to say at each stage', href: clientPath('clients', client, 'journey') },
   ].filter(Boolean)
   if (!options.length) return null
   return (
@@ -134,7 +135,7 @@ function GetStarted({ client, can }) {
 }
 
 /**
- * The + at the end of the tabs: start a plan for a service the client
+ * The + at the end of the tabs: start a Customer journey (prospects too), or a plan for a service the client
  * doesn't have yet. It goes on their Blueprint as On track, which is what
  * makes its tab show (lib/addService.js), then opens the new plan.
  */
@@ -143,8 +144,10 @@ function AddService({ client, tabs, can }) {
   const [adding, setAdding] = useState(null)
   const [error, setError] = useState(null)
   const shown = new Set(tabs.map(t => t.id))
-  const options = PLANNER_SERVICES.filter(id => !shown.has(id) && can(TAB_FEATURES[id]))
-  if (!can('blueprint') || clientStage(client) === 'prospect' || !options.length) return null
+  const services = can('blueprint') && clientStage(client) !== 'prospect'
+  const options = services ? PLANNER_SERVICES.filter(id => !shown.has(id) && can(TAB_FEATURES[id])) : []
+  const journey = can('customer_journey') && !shown.has('journey')
+  if (!options.length && !journey) return null
 
   async function add(id) {
     setAdding(id)
@@ -168,12 +171,13 @@ function AddService({ client, tabs, can }) {
       {error && <span className="text-xs text-red-600">{error}</span>}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" disabled={!!adding} className="inline-flex items-center gap-1 text-sm text-ink-faint transition-colors hover:text-ink disabled:opacity-50" title="Add a service to this client and their Blueprint">
+          <button type="button" disabled={!!adding} className="inline-flex items-center gap-1 text-sm text-ink-faint transition-colors hover:text-ink disabled:opacity-50" title={options.length ? 'Add a Customer journey, or a service to their Blueprint' : 'Add a Customer journey'}>
             {adding ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuLabel className="text-xs font-normal text-ink-faint">Adds it to their Blueprint as on track</DropdownMenuLabel>
+          {journey && <DropdownMenuItem onClick={() => navigate(clientPath('clients', client, 'journey'))}>{TAB_LABELS.journey}</DropdownMenuItem>}
+          {options.length > 0 && <DropdownMenuLabel className="text-xs font-normal text-ink-faint">Adds it to their Blueprint as on track</DropdownMenuLabel>}
           {options.map(id => (
             <DropdownMenuItem key={id} onClick={() => add(id)}>{plannerTabLabel(id)}</DropdownMenuItem>
           ))}

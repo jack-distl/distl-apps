@@ -33,11 +33,13 @@ import { resolveList } from './optionLists.js'
 // Keys are fixed; the words in these three lists are editable in Settings.
 const fromKeys = list => list.map(({ key, ...m }) => ({ id: key, ...m }))
 
+// The stages of the customer journey: campaigns are grouped by them and the
+// Customer journey tab lays its messages out along them, in the same words.
 export const FUNNEL_STAGES = fromKeys(resolveList('planner.funnel_stages', [
-  { key: 'awareness', label: 'Awareness', hint: 'Reach new people who match the audience.' },
-  { key: 'consideration', label: 'Consideration', hint: 'Bring interested people to the site or profile.' },
-  { key: 'conversion', label: 'Conversion', hint: 'Turn interest into enquiries, bookings or sales.' },
-  { key: 'retention', label: 'Retention', hint: 'Keep existing customers buying and referring.' },
+  { key: 'awareness', label: 'Get known', hint: 'Reach new people who match the audience.' },
+  { key: 'consideration', label: 'Get considered', hint: 'Bring interested people to the site or profile.' },
+  { key: 'conversion', label: 'Get chosen', hint: 'Turn interest into enquiries, bookings or sales.' },
+  { key: 'retention', label: 'Get passed on', hint: 'Keep existing customers buying and referring.' },
 ]))
 
 const ITEM_STATUS_COLORS = { planned: 'bg-sage text-ink-soft', live: 'bg-green-50 text-green-700', paused: 'bg-amber-50 text-amber-700', ended: 'bg-sage text-ink-faint' }
@@ -95,12 +97,12 @@ const paidCampaignKind = service => ({
   kind: 'campaign',
   label: 'Campaign',
   plural: 'Campaigns',
-  hint: 'How the account is structured. One card per campaign the specialist runs; the funnel stage is what the client view groups by.',
+  hint: 'How the account is structured. One card per campaign the specialist runs; the stage is what the client view groups by, and the same four stages run along the Customer journey.',
   groupBy: 'stage',
   // Campaigns can carry their own targets, which add up into the account's.
   targets: true,
   fields: [
-    { key: 'stage', label: 'Funnel stage', type: 'select', options: FUNNEL_STAGES, client: true },
+    { key: 'stage', label: 'Stage', type: 'select', options: FUNNEL_STAGES, client: true },
     { key: 'type', label: 'Type', type: 'select', options: asOptions(PLATFORM_TYPES[service]), client: true },
     { key: 'audience', label: 'Targeting', type: 'text', placeholder: 'e.g. Perth metro, in-market for renovations', client: true },
     { key: 'share', label: 'Budget share', type: 'percent', client: true },

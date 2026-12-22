@@ -25,6 +25,7 @@ export const FEATURES = [
   // Moved across from the WordPress build (December 2026): beta until Jack switches them on for Everyone
   { key: 'blueprint', group: 'apps', label: 'Blueprint', description: 'The Blueprint tab on every client, and prospects', beta: true },
   { key: 'blueprint_library', group: 'apps', label: 'Blueprint library', description: 'Editing what Distl can put on a Blueprint, and the starting points', beta: true },
+  { key: 'customer_journey', group: 'apps', label: 'Customer journey', description: 'The Customer journey tab on every client and prospect: who we’re talking to, what we say at each stage, and what carries it', beta: true },
   { key: 'results', group: 'apps', label: 'Results', description: 'The Results tab on every client', beta: true },
   { key: 'settings', group: 'apps', label: 'Settings', description: 'The lists and wording page (only admins can change it)', beta: true },
   { key: 'processes', group: 'apps', label: 'Retainers and processes', description: 'How each retainer works, the client emails and onboarding, plus Process on every plan (only admins edit)', beta: true },

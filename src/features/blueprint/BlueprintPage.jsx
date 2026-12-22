@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Loader2, Check, Circle, AlertTriangle, Printer, Sparkles, Plus, Library } from 'lucide-react'
 import { Badge } from '../../components/ui/badge'
 import { UndoToast, Hint, ClientToolbar } from '../../components'
@@ -48,7 +48,10 @@ export default function BlueprintPage({ backTo = '/' }) {
 
   const [snapshotId, setSnapshotId] = useState('live')
   const [snapshot, setSnapshot] = useState(null)
-  const [selectedId, setSelectedId] = useState(null)
+  // ?item=<id> opens one (the Customer journey links in this way)
+  const [searchParams] = useSearchParams()
+  const openItem = searchParams.get('item')
+  const [selectedId, setSelectedId] = useState(openItem)
   const [adding, setAdding] = useState(null)
   const [removed, setRemoved] = useState(null)
   const [exporting, setExporting] = useState(false)
@@ -72,7 +75,7 @@ export default function BlueprintPage({ backTo = '/' }) {
   const snapshotLabel = readOnly ? bp.snapshots.find(s => s.id === snapshotId)?.label || null : null
 
   const selected = selectedId ? elements.find(e => e.id === selectedId) || null : null
-  useEffect(() => { if (selectedId && !elements.some(e => e.id === selectedId)) setSelectedId(null) }, [elements, selectedId])
+  useEffect(() => { if (!bp.loading && selectedId && !elements.some(e => e.id === selectedId)) setSelectedId(null) }, [elements, selectedId, bp.loading])
   const siblings = useMemo(() => (selected ? groupByDomain(elements)[selected.domain] || [] : []), [elements, selected])
   const selectedIndex = selected ? siblings.findIndex(e => e.id === selected.id) : -1
 
@@ -216,6 +219,7 @@ export default function BlueprintPage({ backTo = '/' }) {
               snapshotLabel={snapshotLabel}
               prospect={stage === 'prospect'}
               onboarding={readOnly ? [] : onboarding}
+              openItem={openItem}
             />
           )}
         </div>

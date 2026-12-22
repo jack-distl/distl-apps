@@ -8,6 +8,7 @@ import { StatusPicker, NextMoveFlag, Linkified } from './Bits'
 import { ServicePicker } from './ServicePicker'
 import { AttachmentsEditor } from './AttachmentsEditor'
 import { JourneyLog } from './JourneyLog'
+import { ElementMessages } from '../../journey/JourneyLinks'
 import { ServiceResultsSummary } from '../../hub/ServiceResultsSummary'
 
 function Card({ title, hint, children, className }) {
@@ -104,6 +105,8 @@ export function ElementSheet({ element: el, attachments = [], log = [], library 
 
         {/* How we run it */}
         <div className="space-y-6">
+          <ElementMessages element={el} readOnly={readOnly} />
+
           {(links.length > 0 || results.length > 0) && (
             <Card title="Zoom in" hint="The results so far, and the plan behind this item">
               <ServiceResultsSummary services={results} client={client} className="mb-4" />

@@ -15,6 +15,7 @@ import {
 import { formatCurrency, generateId } from '../../../lib/constants'
 import { cn } from '../../../lib/utils'
 import { ResultPicker } from './PlanEditorParts'
+import { ItemMessages } from '../../journey/JourneyLinks'
 
 const TONE = {
   met: { bar: 'bg-emerald-500', text: 'text-emerald-700', label: 'On target' },
@@ -256,6 +257,7 @@ function ItemCard({ item, kindConfig, plan, noun, colour, presets, handle, onUpd
           </div>
         ))}
       </dl>
+      <ItemMessages item={item} kindConfig={kindConfig} onUpdate={onUpdate} className="mt-3" />
       {shareField && (
         <div className="mt-3 flex flex-wrap items-baseline gap-x-2 text-sm">
           <span className={cn('h-2.5 w-2.5 self-center rounded-full', colour || 'bg-sage-deep')} />
@@ -273,7 +275,7 @@ function ItemCard({ item, kindConfig, plan, noun, colour, presets, handle, onUpd
   )
 }
 
-/** The cards for one kind, grouped like the client view (by funnel stage for campaigns). */
+/** The cards for one kind, grouped like the client view (by stage for campaigns). */
 function ItemCards({ kindConfig, plan, noun, presets, onChangeItems, onRemoveItem }) {
   const items = plan.items || []
   const mine = items.filter(i => i.kind === kindConfig.kind)

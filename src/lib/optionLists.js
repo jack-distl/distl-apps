@@ -101,7 +101,7 @@ export const LISTS = [
     fields: [text('label', 'Name')],
   },
   {
-    id: 'planner.funnel_stages', group: 'planner', mode: 'labels', title: 'Funnel stages',
+    id: 'planner.funnel_stages', group: 'planner', mode: 'labels', title: 'Customer journey stages',
     fields: [text('label', 'Name'), long('hint', 'Hint')],
   },
   {

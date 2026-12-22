@@ -118,7 +118,7 @@ check(all.services.map(s => s.id).join() === 'seo,google_ads,paid_social,organic
 console.log('Tabs')
 const retainers = Object.fromEntries(T.client_retainers.map(r => [r.service_type, r.monthly_amount]))
 const tabs = ct.clientTabs(T.clients[0], { active: services, retainers, plans: byService })
-check(tabs.map(t => t.id).join() === 'overview,blueprint,okr,sitemap,google_ads,paid_social,organic_social,email,results,support', 'the Example has every tab')
+check(tabs.map(t => t.id).join() === 'overview,blueprint,journey,okr,sitemap,google_ads,paid_social,organic_social,email,results,support', 'the Example has every tab')
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed')
 process.exit(failures ? 1 : 0)

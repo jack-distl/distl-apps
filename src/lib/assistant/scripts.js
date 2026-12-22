@@ -110,6 +110,7 @@ export function clientPage(question, client, can, service) {
   const q = norm(question)
   const pages = [
     { id: 'blueprint', feature: 'blueprint', label: 'Blueprint', path: `/clients/${clientSlug(client)}/blueprint`, re: /\b(blueprint|strategy|board|next up|next moves?)\b/ },
+    { id: 'journey', feature: 'customer_journey', label: 'Customer journey', path: `/clients/${clientSlug(client)}/journey`, re: /\b(customer journey|messag(e|es|ing)|audiences?)\b/ },
     { id: 'results', feature: 'results', label: 'Results', path: `/clients/${clientSlug(client)}/results`, re: /\b(results|performance|how .* going|reporting)\b/ },
     { id: 'sitemap', feature: 'sitemap', label: 'Sitemap', path: `/sitemap/${clientSlug(client)}`, re: /\b(sitemap|pages|keywords?|rankings?|search console|copywriting|templates?|url)\b/ },
     { id: 'okr', feature: 'seo_plan', label: 'SEO plan', path: `/okr/${clientSlug(client)}`, re: /\b(seo plan|okrs?|objectives?|tasks?|future tasks)\b/ },

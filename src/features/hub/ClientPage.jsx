@@ -2,6 +2,7 @@ import { useClientRoute } from '../../hooks'
 import { useClientView } from '../../hooks/useClientView'
 import { ClientTabs } from '../../components'
 import Results from './Results'
+import { JourneyLinks } from '../journey/JourneyLinks'
 import BlueprintPage from '../blueprint/BlueprintPage'
 
 /**
@@ -15,7 +16,7 @@ export default function ClientPage({ results = false }) {
   return (
     <>
       <ClientTabs client={client} />
-      {results ? <Results clientView={clientView} /> : <BlueprintPage backTo="/clients" />}
+      {results ? <Results clientView={clientView} /> : <JourneyLinks client={client}><BlueprintPage backTo="/clients" /></JourneyLinks>}
     </>
   )
 }

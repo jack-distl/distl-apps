@@ -10,6 +10,7 @@ import {
 } from '../../lib/servicePlanner'
 import { formatCurrency } from '../../lib/constants'
 import { cn } from '../../lib/utils'
+import { ItemMessages } from '../journey/JourneyLinks'
 
 const STATUS_TONE = { met: 'text-emerald-600', close: 'text-amber-600', missed: 'text-red-500' }
 const STATUS_BAR = { met: 'bg-emerald-500', close: 'bg-amber-400', missed: 'bg-red-400' }
@@ -269,6 +270,7 @@ function ItemCard({ item, kindConfig }) {
           })}
         </dl>
       )}
+      <ItemMessages item={item} kindConfig={kindConfig} className="mt-3" />
       {share && !Number.isNaN(shareValue) && shareValue > 0 && (
         <div className="mt-auto pt-3">
           <div className="mb-1 flex justify-between text-xs text-ink-faint"><span>{share.label}</span><span>{shareValue}%</span></div>

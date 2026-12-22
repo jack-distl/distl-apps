@@ -1,11 +1,12 @@
-// A client's tabs: Overview, Blueprint, SEO plan, Sitemap, one tab per plan
+// A client's tabs: Overview, Blueprint, Customer journey, SEO plan, Sitemap, one tab per plan
 // that is running (Google Ads, Paid social, Organic social, Email), then
 // Results. Each tab follows its switch in Team access (lib/features.js).
 //
 // A planner tab shows when the service is running on the Blueprint (green or
 // amber), when the client has a retainer for it, or when a plan already
 // exists, so the board is a guide and never a lock. Prospects get their
-// Blueprint only (or their Overview while the Blueprint is switched off).
+// Blueprint (or their Overview while the Blueprint is switched off) and a
+// Customer journey once it's started.
 
 import { SERVICES, SERVICE_LIST, clientStage } from './blueprint.js'
 import { PLANNER_APPS, plannerHref } from './servicePlanner.js'
@@ -14,13 +15,13 @@ import { clientPath } from './clientRoutes.js'
 /** Planner service ids, in tab order: every service a Service Planner covers. */
 export const PLANNER_SERVICES = PLANNER_APPS.flatMap(a => a.services)
 
-export const TAB_LABELS = { overview: 'Overview', blueprint: 'Blueprint', okr: 'SEO plan', sitemap: 'Sitemap', results: 'Results', support: 'Support' }
+export const TAB_LABELS = { overview: 'Overview', blueprint: 'Blueprint', journey: 'Customer journey', okr: 'SEO plan', sitemap: 'Sitemap', results: 'Results', support: 'Support' }
 
 export const plannerTabLabel = id => SERVICES[id]?.label || id
 
 /** The Team access switch behind each tab. */
 export const TAB_FEATURES = {
-  blueprint: 'blueprint', okr: 'seo_plan', sitemap: 'sitemap', results: 'results', support: 'client_hub',
+  blueprint: 'blueprint', journey: 'customer_journey', okr: 'seo_plan', sitemap: 'sitemap', results: 'results', support: 'client_hub',
   google_ads: 'plan_google_ads', paid_social: 'plan_paid_social', organic_social: 'plan_organic_social', email: 'plan_email',
 }
 
@@ -56,7 +57,8 @@ export const INTERNAL_TABS = ['overview']
  * useActiveServices gives: a Blueprint with a goal or anything on it, an SEO
  * plan with a period (or an SEO retainer, or SEO running on the Blueprint, so
  * there's a plan to make), a sitemap, and Results once any of those or a plan
- * exists. `sources.tools` is { seo_plan, sitemap } (null while loading).
+ * exists. A Customer journey counts once it has an audience.
+ * `sources.tools` is { seo_plan, sitemap, journey } (null while loading).
  */
 export function toolsWithContent(sources = {}) {
   const tools = sources.tools || {}
@@ -65,16 +67,17 @@ export function toolsWithContent(sources = {}) {
     blueprint: !!sources.hasBoard && (Number(sources.elements) > 0 || !!String(sources.goal || '').trim()),
     okr: !!tools.seo_plan || Number(sources.retainers?.seo) > 0 || running.has('seo'),
     sitemap: !!tools.sitemap,
+    journey: !!tools.journey,
   }
   has.results = !!tools.seo_plan || has.sitemap || clientPlanners(sources).length > 0
   return has
 }
 
-/** Has the client anything yet (Blueprint, SEO plan, Sitemap or a plan)? Off: the tabs offer Get started. */
+/** Has the client anything yet (Blueprint, Customer journey, SEO plan, Sitemap or a plan)? Off: the tabs offer Get started. */
 export function hasAnyTool(sources = {}) {
   if (sources.tools == null) return true // still loading, or no presence check: don't offer it
   const has = toolsWithContent(sources)
-  return has.blueprint || has.okr || has.sitemap || clientPlanners(sources).length > 0
+  return has.blueprint || has.journey || has.okr || has.sitemap || clientPlanners(sources).length > 0
 }
 
 /**
@@ -82,7 +85,7 @@ export function hasAnyTool(sources = {}) {
  * gives for the client; `can` is useAccess().can. With `clientView` the
  * internal tabs are left out, which is the row the client sees in the room.
  *
- * Blueprint, SEO plan, Sitemap and Results only show once they have
+ * Blueprint, Customer journey, SEO plan, Sitemap and Results only show once they have
  * something in them (toolsWithContent), so a new client is Overview and
  * Support plus Get started. The tab of the page you're on always shows.
  * With no `sources.tools` at all (older callers) every tab shows.
@@ -92,10 +95,16 @@ export function clientTabs(client, sources = {}, { clientView = false, can = () 
   const allowed = t => !TAB_FEATURES[t.id] || can(TAB_FEATURES[t.id])
   const overview = { id: 'overview', label: TAB_LABELS.overview, href: clientPath('clients', client) }
   const blueprint = { id: 'blueprint', label: TAB_LABELS.blueprint, href: clientPath('clients', client, 'blueprint') }
-  if (clientStage(client) === 'prospect') return can('blueprint') ? [blueprint] : [overview]
+  const journey = { id: 'journey', label: TAB_LABELS.journey, href: clientPath('clients', client, 'journey') }
+  // A prospect has their Blueprint, and a Customer journey once it's started
+  if (clientStage(client) === 'prospect') {
+    const started = sources.tools === undefined || (sources.tools && toolsWithContent(sources).journey) || (pathname && activeTab([journey], pathname))
+    return [can('blueprint') ? blueprint : overview, ...(can('customer_journey') && started ? [journey] : [])]
+  }
   let tabs = [
     overview,
     blueprint,
+    journey,
     { id: 'okr', label: TAB_LABELS.okr, href: clientPath('okr', client) },
     { id: 'sitemap', label: TAB_LABELS.sitemap, href: clientPath('sitemap', client) },
     ...clientPlanners(sources).map(id => ({ id, label: plannerTabLabel(id), href: plannerHref(id, client) })),
@@ -105,7 +114,7 @@ export function clientTabs(client, sources = {}, { clientView = false, can = () 
   if (sources.tools !== undefined) {
     const has = sources.tools === null ? {} : toolsWithContent(sources)
     const here = pathname ? activeTab(tabs, pathname) : null
-    const optional = ['blueprint', 'okr', 'sitemap', 'results']
+    const optional = ['blueprint', 'journey', 'okr', 'sitemap', 'results']
     tabs = tabs.filter(t => !optional.includes(t.id) || has[t.id] || t.id === here)
   }
   return clientView ? tabs.filter(t => !INTERNAL_TABS.includes(t.id)) : tabs

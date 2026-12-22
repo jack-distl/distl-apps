@@ -1081,6 +1081,141 @@ const PLANS = [
   }],
 ]
 
+// ─── The Customer journey ───────────────────────────────────────
+// Two audiences over the four stages. `plan` names items in the plans
+// running now ([plan key, title]), `board` names Blueprint items, `places`
+// is anything outside the app. One stage is left as a gap on purpose, so a
+// demo shows what one looks like.
+
+const NOW_ADS = 'google_ads:2026-7'
+const NOW_SOCIAL = 'paid_social:2026-7'
+const NOW_ORGANIC = 'organic_social:2026-7'
+const NOW_EMAIL = 'email:2026-7'
+
+const JOURNEY = [
+  {
+    key: 'rebuilders', name: 'Knockdown rebuilders', who: 'Families who love their street and are done with the house.',
+    moments: ['Another big quote to fix the old place', 'A second baby and no third bedroom', 'A rebuild going up a few doors down'],
+    stages: {
+      awareness: {
+        thinking: 'We don’t want to move. But this house is falling apart.',
+        hold_back: 'Prices, inclusions and “book a consult”. They haven’t decided to do anything yet.',
+        signal: 'They watch a good chunk of a walkthrough, or look Saltbrook up by name.',
+        messages: [
+          { message: 'Keep the street. Change the house.', proof: 'A walkthrough of a finished rebuild, in a suburb they’d know.', plan: [[NOW_SOCIAL, 'Build walkthroughs · Reels']], board: ['physical_brand'] },
+          { message: 'Your block’s worth more than the house on it.', proof: 'A rough land and house value for a few suburbs they’d know.' },
+          { message: 'You don’t have to leave to get the house you want.', proof: 'A past client on why they stayed put.' },
+        ],
+      },
+      consideration: {
+        thinking: 'Is rebuilding actually smarter than renovating?',
+        hold_back: 'Why Saltbrook beats other builders. They’re choosing what to do, not who with.',
+        signal: 'They read the cost guide, or come back to the knockdown rebuild page.',
+        messages: [
+          { message: 'What a knockdown rebuild really costs, start to finish.', proof: 'The cost guide, with real ranges and what pushes them up.', plan: [[NOW_ADS, 'Follow-up ads for past visitors'], [NOW_EMAIL, 'Not ready yet']], board: ['content'] },
+          { message: 'Renovate or rebuild? Here’s how to tell.', proof: 'A short checklist of when each one makes sense.' },
+          { message: 'Where you’ll live while we build.', proof: 'What past families did, and roughly what it cost them.' },
+        ],
+      },
+      conversion: {
+        thinking: 'Which builder won’t muck us around?',
+        hold_back: 'More pretty kitchens. They’re sold on the idea and need to trust the builder.',
+        signal: 'They book a design consult.',
+        messages: [
+          { message: 'One supervisor from slab to keys, and a date you can plan around.', proof: 'Reviews from families who’ve done it, and a finished build they can visit.', plan: [[NOW_ADS, 'Knockdown rebuild · Search'], [NOW_SOCIAL, 'Book a design consult · Lead form'], [NOW_EMAIL, 'Welcome for new enquiries']] },
+          { message: 'Come and walk through one we’ve finished.', proof: 'The display home, open on weekends.', plan: [[NOW_SOCIAL, 'Display home opening · Event']] },
+        ],
+      },
+      retention: {
+        thinking: 'We love it. Everyone keeps asking who built it.',
+        hold_back: 'The referral ask on handover day. Give them three months to settle in.',
+        signal: 'A new enquiry says a past client sent them.',
+        messages: [
+          { message: 'Know someone who loves their street too?', proof: 'A care guide for the home first, then a thank-you gift for a referral.', plan: [[NOW_EMAIL, 'After the keys']] },
+          { message: 'Come back and see us at the display home.', proof: 'An early invite for past clients.', plan: [[NOW_EMAIL, 'Display home invitation']] },
+        ],
+      },
+    },
+  },
+  {
+    key: 'extenders', name: 'Extending families', who: 'Families who need more room, not a new address.',
+    moments: ['Teenagers sharing a bedroom', 'Working from the kitchen table', 'A parent moving in'],
+    stages: {
+      awareness: {
+        thinking: 'We’re on top of each other in here.',
+        hold_back: 'Costs and timeframes. Let them picture it first.',
+        signal: 'They save or share a post, or visit the extensions page.',
+        messages: [
+          { message: 'The room you need might be above you.', proof: 'Before and after photos of a second storey.', plan: [[NOW_ORGANIC, 'Finished homes']] },
+          { message: 'Your house, with a door that shuts.', proof: 'A study and teenage retreat, before and after.' },
+        ],
+      },
+      consideration: {
+        thinking: 'Could we even live here while it’s happening?',
+        hold_back: 'The hard sell. The mess is what’s stopping them, so talk about that.',
+        signal: 'They read the guide, or come back to the extensions page.',
+        next_step: 'An extension guide with a real build diary in it, and follow-up ads to send people there.',
+        messages: [
+          { message: 'What living through an extension is like, week by week.', proof: 'One family’s build diary, dust and all.' },
+          { message: 'Extend or move? Do the sums first.', proof: 'The costs of selling, buying and moving next to an extension.' },
+        ],
+      },
+      conversion: {
+        thinking: 'Will it look bolted on?',
+        hold_back: 'New home content. It makes them wonder if they’ve got the wrong builder.',
+        signal: 'They book a design consult.',
+        messages: [
+          { message: 'An extension that looks like it was always there.', proof: 'Finished second storeys, shot from the street.', plan: [[NOW_ADS, 'Extensions · Search']] },
+          { message: 'Meet the person running your build.', proof: 'A short video with the site supervisor.' },
+        ],
+      },
+      retention: {
+        thinking: 'It’s done. What do we do if something needs a look?',
+        hold_back: 'Asking for anything back in the first few weeks.',
+        signal: 'They leave a review, or send someone our way.',
+        messages: [
+          { message: 'Here’s how to look after it, and who to call.', proof: 'The care guide, with a real person’s number on it.', plan: [[NOW_EMAIL, 'After the keys']] },
+        ],
+      },
+    },
+  },
+]
+
+const journeyMessages = JOURNEY.flatMap(a => Object.entries(a.stages).flatMap(([stage, s]) =>
+  s.messages.map((m, i) => ({ ...m, id: exampleId(`journey-message:${a.key}:${stage}:${i}`), audience: a.key, stage, sort: i }))))
+
+/** The messages an item in a plan carries. */
+const messagesOn = (planKey, title) => journeyMessages.filter(m => (m.plan || []).some(([k, t]) => k === planKey && t === title)).map(m => m.id)
+
+function journeyRows() {
+  const made = at(2026, 7, 6)
+  return {
+    journey_audiences: JOURNEY.map((a, i) => ({
+      id: exampleId(`journey-audience:${a.key}`),
+      client_id: EXAMPLE_CLIENT_ID,
+      name: a.name,
+      who: a.who,
+      moments: a.moments.join('\n'),
+      stages: Object.fromEntries(Object.entries(a.stages).map(([stage, { messages, ...text }]) => [stage, text])),
+      sort_order: i,
+      created_at: made,
+      updated_at: made,
+    })),
+    journey_messages: journeyMessages.map(m => ({
+      id: m.id,
+      audience_id: exampleId(`journey-audience:${m.audience}`),
+      stage: m.stage,
+      message: m.message,
+      proof: m.proof,
+      places: '',
+      element_ids: (m.board || []).map(k => exampleId(`element:${k}`)),
+      sort_order: m.sort,
+      created_at: made,
+      updated_at: made,
+    })),
+  }
+}
+
 function planRows() {
   const plans = []
   const items = []
@@ -1121,7 +1256,7 @@ function planRows() {
       kind: it.kind,
       title: it.title,
       description: it.description,
-      detail: it.detail,
+      detail: messagesOn(key, it.title).length ? { ...it.detail, messages: messagesOn(key, it.title) } : it.detail,
       status: it.status || 'planned',
       sort_order: i,
       created_at: made,
@@ -1166,6 +1301,7 @@ export const EXAMPLE_TABLES = [
   'okr_objective_pages',
   'service_plans', 'service_plan_items', 'service_plan_metrics', 'service_plan_log',
   'blueprints', 'blueprint_elements', 'blueprint_log', 'blueprint_snapshots', 'blueprint_notes',
+  'journey_audiences', 'journey_messages',
   'okr_future_objectives', 'okr_future_key_results',
 ]
 
@@ -1175,7 +1311,7 @@ export const EXAMPLE_TABLES = [
  */
 export function exampleClient() {
   const { libraryTitles, startingPoint, ...blueprint } = blueprintRows()
-  const all = { ...clientRows(), ...blueprint, ...sitemapRows(), ...okrRows(), ...planRows() }
+  const all = { ...clientRows(), ...blueprint, ...sitemapRows(), ...okrRows(), ...planRows(), ...journeyRows() }
   return {
     version: EXAMPLE_VERSION,
     client_id: EXAMPLE_CLIENT_ID,
